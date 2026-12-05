@@ -38,6 +38,7 @@
 
 .finance-stack { display: grid; gap: .875rem; min-width: 0; }
 .finance-stack h2 { font-size: 1.5rem; font-weight: 740; margin: 0; }
+.finance-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .finance-stack h3 { font-size: 1.0625rem; font-weight: 700; margin-top: .25rem; }
 .finance-empty { padding: 1rem 0; color: var(--muted); }
 .finance-list, .finance-audit, .finance-shares { list-style: none; margin: 0; padding: 0; }

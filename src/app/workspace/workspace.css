@@ -5,9 +5,10 @@
 }
 
 .team-header h1 { margin: .75rem 0 .375rem; overflow-wrap: anywhere; }
-.team-header-row, .team-row { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1.25rem; flex-wrap: wrap; }
-.team-header-row + .team-section, .team-header + .team-section { margin-top: 1.625rem; }
-.team-finance { display: inline-flex; align-items: center; }
+.team-row { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1.25rem; flex-wrap: wrap; }
+.team-navigation { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.team-navigation a { color: var(--brand); border: 1px solid var(--line); border-radius: .5rem; padding: .625rem .875rem; font-weight: 650; }
+.team-navigation a:hover { background: #e8eef9; }
 .team-section { display: grid; gap: .75rem; margin-top: 1.75rem; }
 .team-section h2, .personal-workspace h2 { font-size: 1.5rem; font-weight: 740; }
 .team-muted, .team-assignment p { color: var(--muted); }

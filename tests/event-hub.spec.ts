@@ -91,7 +91,9 @@ test("progress diajukan, ditinjau sekali, dan dicatat dalam histori", async () =
   await expect(write(staff, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true })).rejects.toThrow();
   expect((await hub(staff, workspace, first)).tasks[0].progress).toBe(0);
 
-  await write(admin, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true });
+  const decisions = await Promise.allSettled([1, 2].map(() =>
+    write(admin, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true })));
+  expect(decisions.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
   await expect(write(admin, workspace, first, "PROGRESS_REVIEW", { id: update, approve: false, note: "DEMO ulang" })).rejects.toThrow();
   const custom = await write(expert, workspace, first, "PROGRESS_PROPOSE", { task, progress: 82 });
   await expect(write(admin, workspace, first, "PROGRESS_REVIEW", { id: custom, approve: false })).rejects.toThrow();

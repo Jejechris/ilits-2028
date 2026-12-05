@@ -31,10 +31,11 @@ export default async function WorkspacePage() {
         <ul>
           {workspaces.map((item) => (
             <li key={item.workspace_id} className="workspace-list-item">
-              <Link className="workspace-link" href={`/workspace/${item.workspace_id}/finance`}>{item.workspaces.name}</Link>
+              <Link className="workspace-link" href={item.workspace_kind === "PERSONAL"
+                ? `/workspace/${item.workspace_id}/finance` : `/workspace/${item.workspace_id}`}>{item.workspaces.name}</Link>
               <div className="workspace-row-links">
                 <span>{positionLabels[item.position]}</span>
-                {item.workspace_kind === "ORGANISASI" && <Link href={`/workspace/${item.workspace_id}`}>
+                {item.workspace_kind === "ORGANISASI" && <Link href={`/workspace/${item.workspace_id}${item.role === "ADMIN" ? "#anggota" : "#sub-event"}`}>
                   {item.role === "ADMIN" ? "Kelola workspace" : "Sub-event"}
                 </Link>}
               </div>

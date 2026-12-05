@@ -60,7 +60,7 @@ function Report({ data }: { data: FinanceDetail }) {
 
 export default async function FinancePage({ params, searchParams }: {
   params: Promise<{ workspaceId: string }>;
-  searchParams: Promise<{ view?: string; page?: string }>;
+  searchParams: Promise<{ view?: string; page?: string; form?: string }>;
 }) {
   const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
   const { supabase, user, membership, name } = await requireWorkspace(workspaceId);
@@ -78,7 +78,9 @@ export default async function FinancePage({ params, searchParams }: {
   return (
     <main className="finance">
       <header className="finance-header">
-        <Link href="/workspace" className="finance-back">Semua workspace</Link>
+        <Link href={personal ? "/workspace" : `/workspace/${workspaceId}`} className="finance-back">
+          {personal ? "Semua workspace" : "Beranda workspace"}
+        </Link>
         <h1>Keuangan</h1>
         <p>{name} · {positionLabels[membership.position]}</p>
       </header>
@@ -101,7 +103,8 @@ export default async function FinancePage({ params, searchParams }: {
         view === "iuran" ? <Dues workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "kategori" ? <Categories workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "laporan" ? <Report data={detail.data} /> :
-        <Ledger workspace={workspaceId} data={detail.data} admin={admin} personal={personal} user={user.id} page={page} />
+        <Ledger workspace={workspaceId} data={detail.data} admin={admin} personal={personal} user={user.id}
+          page={page} showForm={query.form === "pengajuan"} />
       )}
     </main>
   );

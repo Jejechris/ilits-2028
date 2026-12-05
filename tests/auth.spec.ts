@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 
-const mailpit = "http://127.0.0.1:54324";
+const mailpit = "http://127.0.0.1:24324";
 const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
@@ -14,7 +14,7 @@ test("Auth menolak domain luar langsung di GoTrue", async () => {
 });
 
 test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async ({ page }) => {
-  test.setTimeout(50_000);
+  test.setTimeout(60_000);
   const email = `demo_kadiv_${randomUUID()}@student.its.ac.id`;
   const permittedWorkspace = randomUUID();
   const foreignWorkspace = randomUUID();
@@ -66,6 +66,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     }
 
     await page.getByRole("link", { name: "DEMO Operasional" }).click();
+    await page.getByRole("navigation", { name: "Workspace organisasi" }).getByRole("link", { name: "Keuangan" }).click();
     await expect(page.getByRole("heading", { name: "Keuangan" })).toBeVisible();
     await page.getByRole("link", { name: "Kategori", exact: true }).click();
     await page.locator("summary").filter({ hasText: /^Tambah kategori$/ }).click();
@@ -77,6 +78,8 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
 
     await page.getByRole("link", { name: "Transaksi", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Transaksi", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Kategori", { exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Pengajuan baru" }).click();
     await page.getByLabel("Kategori", { exact: true }).selectOption({ label: "DEMO Sponsor · Pemasukan" });
     await page.getByLabel("Nominal (Rp)").fill("250000.50");
     await page.getByLabel("Tanggal transaksi").fill("2026-12-05");
@@ -94,12 +97,13 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
       console.log(`Tampilan keuangan ${width}px terverifikasi.`);
     }
 
+    await page.getByRole("link", { name: "Tutup formulir" }).click();
+    await expect(page.getByLabel("Kategori", { exact: true })).toHaveCount(0);
     const financeUrl = page.url();
     const newMember = randomUUID();
     const newEmail = `demo_staff_${newMember}@student.its.ac.id`;
     await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())", [newMember, newEmail]);
-    await page.getByRole("link", { name: "Semua workspace" }).click();
-    await page.getByRole("link", { name: "Kelola workspace" }).click();
+    await page.getByRole("link", { name: "Beranda workspace" }).click();
     await expect(page.getByRole("heading", { name: "DEMO Operasional" })).toBeVisible();
 
     const subEvent = page.locator("details.team-panel").filter({ hasText: "Tambah sub-event" });
@@ -126,7 +130,52 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     }
     console.log("Admin membuat sub-event dan menugaskan Staff melalui antarmuka.");
 
-    await db.query("update public.workspace_members set role = 'MEMBER', position = 'STAFF' where user_id = $1", [user.rows[0].id]);
+    await page.getByRole("link", { name: "DEMO Safari", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "DEMO Safari" })).toBeVisible();
+    const eventUrl = page.url();
+    const hub = page.getByRole("navigation", { name: "Event Hub" });
+    await hub.getByRole("link", { name: "Pos lapangan" }).click();
+    await expect(page.getByRole("heading", { name: "Pos lapangan" })).toBeVisible();
+    await page.locator("summary").filter({ hasText: /^Tambah pos$/ }).click();
+    await page.getByLabel("Nama pos", { exact: true }).fill("DEMO Registrasi");
+    await page.getByLabel("Lokasi pos (opsional)").fill("DEMO Pintu utama");
+    await page.getByRole("button", { name: "Simpan pos" }).click();
+    await expect(page.getByRole("heading", { name: "DEMO Registrasi" })).toBeVisible();
+    await page.getByRole("button", { name: "Tandai siap" }).click();
+    await expect(page.getByText("Siap", { exact: true })).toBeVisible();
+
+    await hub.getByRole("link", { name: "Progres tugas" }).click();
+    await expect(page.getByRole("heading", { name: "Progres tugas" })).toBeVisible();
+    await page.locator("summary").filter({ hasText: /^Tambah tugas$/ }).click();
+    await page.getByLabel("Nama tugas").fill("DEMO Siapkan meja");
+    await page.getByLabel("Penanggung jawab").selectOption(newMember);
+    await page.getByLabel("Pos tugas (opsional)").selectOption({ label: "DEMO Registrasi" });
+    await page.getByRole("button", { name: "Simpan tugas" }).click();
+    await expect(page.getByRole("heading", { name: "DEMO Siapkan meja" })).toBeVisible();
+    await page.locator("summary").filter({ hasText: /^Ajukan progres$/ }).click();
+    await page.getByRole("radio", { name: "Kustom" }).check();
+    await page.getByLabel("Progres kustom (%)").fill("82");
+    await page.getByRole("button", { name: "Kirim pengajuan" }).click();
+    await expect(page.getByText("Usulan 82%")).toBeVisible();
+    await page.getByRole("button", { name: "Setujui progres" }).click();
+    await expect(page.getByRole("progressbar")).toHaveAttribute("value", "82");
+    await page.locator("summary").filter({ hasText: /^Riwayat progres$/ }).click();
+    await expect(page.getByText("0% → 82% · Disetujui")).toBeVisible();
+
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: 850 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: `test-results/layout/event-${width}.png`, timeout: 8000 });
+    }
+    console.log("Admin mengecek pos, menyetujui progres, dan melihat riwayat di Event Hub.");
+
+    const eventId = new URL(eventUrl).pathname.split("/").at(-1);
+    await db.query("update public.workspace_members set role = 'MEMBER', position = 'STAFF', sub_event_id = $2 where user_id = $1", [user.rows[0].id, eventId]);
+    await page.goto(eventUrl);
+    await expect(page.getByRole("heading", { name: "DEMO Siapkan meja" })).toBeVisible();
+    await expect(page.getByText("Tambah tugas", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Ajukan progres", { exact: true })).toBeVisible();
     await page.goto(financeUrl);
     await expect(page.getByRole("heading", { name: "Keuangan" })).toBeVisible();
     await expect(page.getByText("Saldo berjalan")).toBeVisible();

@@ -58,31 +58,40 @@ function Entry({ workspace, entry, user, admin, personal }: {
   );
 }
 
-export function Ledger({ workspace, data, user, admin, personal, page }: {
-  workspace: string; data: FinanceDetail; user: string; admin: boolean; personal: boolean; page: number;
+export function Ledger({ workspace, data, user, admin, personal, page, showForm }: {
+  workspace: string; data: FinanceDetail; user: string; admin: boolean; personal: boolean; page: number; showForm: boolean;
 }) {
   const activeCategories = data.categories.filter((category) => !category.archived).map((item) => ({
     ...item,
     name: `${item.name} · ${kindLabels[item.kind]}`,
     details: item.details.filter((detail) => !detail.archived),
   }));
+  const pageQuery = page ? `&page=${page}` : "";
+  const entries = [...data.transactions].sort((left, right) =>
+    Number(right.status === "PENDING") - Number(left.status === "PENDING"));
   return (
     <section aria-labelledby="ledger-heading" className="finance-stack">
       <div className="finance-section-head">
         <h2 id="ledger-heading">Transaksi</h2>
+        {activeCategories.length > 0 && (
+          <Link className={showForm ? "secondary" : "primary"} href={`?view=transaksi${pageQuery}${showForm ? "" : "&form=pengajuan"}`}>
+            {showForm ? "Tutup formulir" : personal ? "Pencatatan baru" : "Pengajuan baru"}
+          </Link>
+        )}
       </div>
-      {activeCategories.length ? (
+      {showForm && activeCategories.length > 0 && (
         <div className="finance-entry-form">
           <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()} submitLabel={personal ? "Catat transaksi" : undefined}
             transaction={{ categories: activeCategories, goals: data.goals.filter((goal) => !goal.completed) }}
             fields={[amount, day, { name: "note", label: "Keterangan", maxLength: 500 }]} />
         </div>
-      ) : <p className="finance-empty">
+      )}
+      {!activeCategories.length && <p className="finance-empty">
         {admin ? <Link href="?view=kategori">Tambah kategori untuk membuka pengajuan transaksi.</Link> : "Minta admin membuat kategori agar transaksi bisa diajukan."}
       </p>}
-      {data.transactions.length ? (
+      {entries.length ? (
         <ul className="finance-list">
-          {data.transactions.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} personal={personal} />)}
+          {entries.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} personal={personal} />)}
         </ul>
       ) : <p className="finance-empty">Belum ada transaksi di halaman ini.</p>}
       {(page > 0 || data.has_next) && <nav className="finance-pages" aria-label="Halaman transaksi">

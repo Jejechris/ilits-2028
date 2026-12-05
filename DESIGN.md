@@ -11,3 +11,7 @@ Ringkasan kas berada dalam satu bidang biru tua. Izin detail menentukan apakah n
 ## Workspace dan jabatan
 
 Daftar workspace memberi jalur langsung ke keuangan serta tautan ke pengelolaan organisasi atau sub-event. Halaman organisasi mengelompokkan sub-event dan anggota dalam dua bagian dengan baris tanpa kartu. Pada desktop jabatan dan penugasan sejajar dengan nama anggota. Pada ponsel keduanya berada di bawah nama. Formulir pencabutan akses dibuka dari baris anggota terkait.
+
+## Event Hub
+
+Workspace organisasi menjadi beranda untuk Sub-event, Keuangan, dan pengelolaan anggota. Tampilkan daftar sebelum formulir. Keuangan membuka formulir dari tombol pengajuan. Event Hub memperlihatkan progres resmi, kesiapan pos, dan jumlah pengajuan menunggu di bagian atas. Gunakan status tertulis untuk membedakan nilai yang disetujui dan usulan. Rundown memakai WIB dan tetap satu kolom pada ponsel.

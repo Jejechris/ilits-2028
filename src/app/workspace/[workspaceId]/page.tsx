@@ -22,31 +22,33 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
       <header className="team-header">
         <Link className="workspace-link" href="/workspace">Semua workspace</Link>
         <h1>{name}</h1>
-        <div className="team-header-row">
-          <p className="team-muted">{positionLabels[membership.position]}</p>
-          <Link className="secondary team-finance" href={`/workspace/${workspaceId}/finance`}>Buka keuangan</Link>
-        </div>
+        <p className="team-muted">{positionLabels[membership.position]}</p>
       </header>
 
-      <section aria-labelledby="workspace-events" className="team-section">
+      <nav className="team-navigation" aria-label="Workspace organisasi">
+        <a href="#sub-event">Sub-event</a>
+        <Link href={`/workspace/${workspaceId}/finance`}>Keuangan</Link>
+        {admin && <a href="#anggota">Anggota</a>}
+      </nav>
+
+      <section id="sub-event" aria-labelledby="workspace-events" className="team-section">
         <h2 id="workspace-events">Sub-event</h2>
         {subEvents.error ? <p role="alert" className="error">Sub-event belum dapat dimuat.</p> :
           events.length ? (
             <ul className="team-list">
-              {events.map((event) => <li key={event.id}><strong>{event.name}</strong></li>)}
+              {events.map((event) => (
+                <li key={event.id}>
+                  <Link className="workspace-link" href={`/workspace/${workspaceId}/events/${event.id}`}>{event.name}</Link>
+                </li>
+              ))}
             </ul>
           ) : <p className="team-muted">{membership.position === "STAFF" ? "Belum ada sub-event yang ditugaskan." : "Belum ada sub-event."}</p>}
         {admin && <details className="team-panel"><summary>Tambah sub-event</summary><NameForm workspace={workspaceId} /></details>}
       </section>
 
       {admin && (
-        <section aria-labelledby="workspace-members" className="team-section">
+        <section id="anggota" aria-labelledby="workspace-members" className="team-section">
           <h2 id="workspace-members">Anggota</h2>
-          <details className="team-panel">
-            <summary>Tambah anggota</summary>
-            <p className="team-muted">Anggota perlu masuk dengan email ITS sekali untuk memverifikasi akunnya.</p>
-            <MemberForm workspace={workspaceId} events={events} />
-          </details>
           {roster?.error && <p role="alert" className="error">Daftar anggota belum dapat dimuat.</p>}
           <ul className="team-list">
             {roster?.data?.map((member) => (
@@ -73,6 +75,11 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
               </li>
             ))}
           </ul>
+          <details className="team-panel">
+            <summary>Tambah anggota</summary>
+            <p className="team-muted">Anggota perlu masuk dengan email ITS sekali untuk memverifikasi akunnya.</p>
+            <MemberForm workspace={workspaceId} events={events} />
+          </details>
         </section>
       )}
     </main>

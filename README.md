@@ -1,6 +1,6 @@
 # INI LHO ITS! 2028
 
-Platform operasional panitia ILITS. Fase 2 menyediakan workspace organisasi dan personal, pengelolaan anggota dan penugasan sub-event, serta pencatatan kas dengan jejak audit.
+Platform operasional panitia ILITS. Fase 3 menambahkan Event Hub dengan rundown, pos lapangan, dan persetujuan progres tugas. Platform juga menyediakan pengelolaan anggota serta pencatatan kas organisasi dan personal.
 
 ## Menjalankan lokal
 
@@ -44,7 +44,15 @@ RLS membatasi pembacaan workspace ke anggota dengan email ITS terverifikasi. Pil
 
 Di `Kelola workspace`, admin dapat menambah anggota yang sudah memverifikasi email ITS, mengganti jabatan atau penugasan, dan mencabut akses. Staff ditugaskan ke satu sub-event organisasi. Staff Ahli dan admin melihat semua sub-event di workspace, sedangkan Staff lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi ditolak.
 
-Setiap akun ITS terverifikasi dapat membuat satu workspace personal. Hanya pemilik yang dapat membukanya, dan transaksi pribadi langsung dicatat dengan audit `PERSONAL_RECORD`. Iuran dan pengelolaan anggota tersedia di workspace organisasi. Rundown dan progres sub-event masuk Fase 3.
+Setiap akun ITS terverifikasi dapat membuat satu workspace personal. Hanya pemilik yang dapat membukanya, dan transaksi pribadi langsung dicatat dengan audit `PERSONAL_RECORD`. Iuran dan pengelolaan anggota tersedia di workspace organisasi.
+
+## Event Hub
+
+Buka workspace organisasi dan pilih sub-event. Kadiv dan Wakadiv membuat atau mengubah rundown, pos lapangan, serta tugas dengan PIC dan pos opsional. Jadwal ditampilkan dalam WIB. Admin dapat menandai pos siap atau belum siap. Pemeriksaan pos menyimpan pelaku dan waktu.
+
+Staff Ahli dapat mengajukan perubahan progres untuk sub-event di workspace yang sama. Staff dapat mengajukan progres untuk sub-event yang ditugaskan. Pilihan progres tersedia pada 0%, 25%, 50%, 75%, 100%, dan angka bulat kustom. Setiap tugas bisa mempunyai satu pengajuan menunggu. Kadiv atau Wakadiv menyetujui atau menolak pengajuan, termasuk pengajuan progres mereka sendiri. Penolakan memerlukan alasan. Nilai terakhir yang disetujui tetap menjadi progres resmi, dan riwayat menyimpan nilai sebelum dan sesudah, pelaku, serta waktu.
+
+Event Hub memakai konfigurasi Supabase yang sama dengan modul lain. CI menguji akses lintas sub-event, keputusan progres serentak, rundown, dan kesiapan pos dengan data sintetis. Integrasi Drive/Sheets dan migrasi data operasional lama dijadwalkan terpisah.
 
 Semua transaksi organisasi dimulai sebagai `PENDING`. Persetujuan biasa memerlukan admin lain dengan `approved_by != created_by`. Fallback tersedia **24 jam** sejak pengajuan selama transaksi masih `PENDING`. Admin pembuat harus memilih persetujuan sendiri dan memasukkan alasan. Audit menyimpan `self_approved: true`, pelaku, waktu, dan alasan. Transaksi `VOID` tetap tercatat di audit dan keluar dari realisasi kas.
 

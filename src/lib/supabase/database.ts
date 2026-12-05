@@ -1,4 +1,5 @@
 import type { Membership, OrganizationPosition, WorkspaceKind } from "@/modules/access/policy";
+import type { EventCommand, EventDetail } from "@/modules/events/types";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 
 export interface Database {
@@ -34,6 +35,14 @@ export interface Database {
     };
     Views: Record<never, never>;
     Functions: {
+      event_hub_detail: { Args: { p_workspace: string; p_event: string }; Returns: EventDetail };
+      event_hub_write: {
+        Args: {
+          p_workspace: string; p_event: string; p_command: EventCommand;
+          p_input: Record<string, string | boolean | number>; p_request: string;
+        };
+        Returns: string;
+      };
       workspace_personal_create: { Args: { p_name: string }; Returns: string };
       workspace_sub_event_create: { Args: { p_workspace: string; p_name: string }; Returns: string };
       workspace_roster: {
