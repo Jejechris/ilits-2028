@@ -134,5 +134,6 @@ test("transfer serentak, target simpanan, dan pencatatan iuran", async () => {
   ]));
   expect(report.goals).toEqual([expect.objectContaining({ id: goal, collected: "25" })]);
   expect(report.dues).toEqual([expect.objectContaining({ id: due, paid: 1, participants: 1 })]);
+  expect(report.monthly).toEqual([{ month: "2026-12", income: "50", outgoing: "55", balance: "-5" }]);
   expect(await read(expert, workspace)).toEqual({ income: "50", outgoing: "55", balance: "-5" });
 });

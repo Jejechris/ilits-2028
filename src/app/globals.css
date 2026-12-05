@@ -99,6 +99,7 @@ input::placeholder { color: var(--muted); }
 .workspace ul { padding: 0; margin: 0; border-top: 1px solid var(--line); }
 .workspace li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .workspace li strong { overflow-wrap: anywhere; }
+.workspace-link { color: var(--brand); text-decoration: underline; text-underline-offset: .2em; font-weight: 700; overflow-wrap: anywhere; }
 .workspace li span { flex-shrink: 0; color: var(--muted); }
 .empty { padding-block: 1rem; border-top: 1px solid var(--line); color: var(--muted); }
 .empty strong { display: block; color: var(--ink); }

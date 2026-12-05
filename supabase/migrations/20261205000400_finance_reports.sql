@@ -33,6 +33,18 @@ begin
   end if;
 
   return jsonb_build_object(
+    'monthly', (
+      select coalesce(jsonb_agg(to_jsonb(month_totals) order by month_totals.month desc), '[]')
+      from (
+        select to_char(entry.day, 'YYYY-MM') as month,
+          trim_scale(coalesce(sum(entry.amount) filter (where entry.kind = 'INCOME'), 0))::text as income,
+          trim_scale(coalesce(sum(entry.amount) filter (where entry.kind in ('EXPENSE', 'SETORAN')), 0))::text as outgoing,
+          trim_scale(sum(case when entry.kind = 'INCOME' then entry.amount else -entry.amount end))::text as balance
+        from finance.transactions entry
+        where entry.workspace_id = p_workspace and entry.status = 'APPROVED'
+        group by to_char(entry.day, 'YYYY-MM')
+      ) month_totals
+    ),
     'transactions', (
       select coalesce(jsonb_agg(to_jsonb(page_row) order by page_row.day desc, page_row.created_at desc, page_row.id desc), '[]')
       from (

@@ -3,3 +3,7 @@
 Layar akses memakai bidang biru tua untuk identitas ILITS 2028 dan panel terang untuk formulir. Pada desktop keduanya berdampingan. Pada ponsel identitas berada di atas formulir. Formulir memakai satu kolom, label selalu terlihat, dan status muncul tepat sebelum isian. Daftar workspace menggunakan baris berjudul dengan jabatan di sisi kanan.
 
 Warna utama biru `#183e87`, latar identitas `#102858`, dan latar halaman `#f4f6fb`. Gunakan teks sistem untuk keterbacaan dan fokus keyboard biru kontras.
+
+## Keuangan
+
+Ringkasan kas berada dalam satu bidang biru tua. Izin detail menentukan apakah navigasi modul dan riwayat transaksi ditampilkan. Baris transaksi menempatkan keterangan dan nominal dalam dua kolom pada desktop dan menumpuknya di ponsel. Formulir pengelolaan dan jejak audit dapat dibuka dari bagian yang terkait. Gunakan teks status agar informasi tetap terbaca tanpa mengandalkan warna.

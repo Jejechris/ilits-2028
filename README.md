@@ -1,6 +1,6 @@
 # INI LHO ITS! 2028
 
-Platform operasional panitia ILITS. Fase 0 menyediakan login email ITS, daftar workspace, dan kontrak akses minimum untuk fase berikutnya.
+Platform operasional panitia ILITS. Fase 1 menyediakan pencatatan kas untuk workspace organisasi, termasuk kategori, anggaran, target simpanan, iuran, laporan, dan jejak audit transaksi.
 
 ## Menjalankan lokal
 
@@ -34,9 +34,13 @@ Pendaftaran email tidak memberi keanggotaan. Pada Fase 0, operator proyek menyia
 | Staff Ahli | `MEMBER` | Ya | Ya | — |
 | Staff | `MEMBER` | Ya | — | — |
 
-Fase 0 menguji kontrak izin dan memeriksa keanggotaan pada setiap akses workspace. RLS membatasi pembacaan ke keanggotaan pengguna dengan email ITS terverifikasi. Operasi keuangan dibuat pada Fase 1. Ringkasan Staff hanya memuat total masuk, total keluar, dan saldo berjalan. Penugasan Staff ke satu sub-event dan pengelolaan anggota dibuat di Fase 2.
+RLS membatasi pembacaan workspace ke pengguna dengan email ITS terverifikasi. Pilih workspace dari halaman awal untuk membuka modul keuangan. Staff hanya melihat total masuk, total keluar, dan saldo berjalan. Staff Ahli dapat membaca detail dan mengajukan transaksi. Kadiv dan Wakadiv mengurus kategori, anggaran, transfer limit, target, dan iuran. Penugasan Staff ke satu sub-event dan pengelolaan anggota dijadwalkan untuk Fase 2.
 
-Untuk Fase 1, persetujuan biasa memerlukan admin lain dengan `approved_by != created_by`. Usulan fallback adalah setelah **24 jam** sejak pengajuan, selama transaksi masih `PENDING` dan belum ada keputusan admin lain. Self-approval harus eksplisit, menyimpan `self_approved: true`, pelaku, waktu, dan alasan di audit log. Threshold ini dicatat sebagai usulan, untuk dikonfirmasi sebelum alur keuangan dibuka.
+Semua transaksi organisasi dimulai sebagai `PENDING`. Persetujuan biasa memerlukan admin lain dengan `approved_by != created_by`. Fallback tersedia **24 jam** sejak pengajuan selama transaksi masih `PENDING`. Admin pembuat harus memilih persetujuan sendiri dan memasukkan alasan. Audit menyimpan `self_approved: true`, pelaku, waktu, dan alasan. Transaksi `VOID` tetap tercatat di audit dan keluar dari realisasi kas.
+
+Total keluar mencakup pengeluaran dan alokasi ke simpanan, mengikuti cara ITSEWU menghitung saldo tersedia. Laporan hanya menghitung transaksi yang disetujui. Pembayaran iuran diajukan dengan nominal tetap per peserta dan menjadi lunas setelah transaksi disetujui. Mutasi kas dikerjakan lewat RPC SQL dengan sesi pengguna, sehingga aplikasi cukup memakai URL dan publishable key Supabase. Database memeriksa jabatan untuk setiap operasi, menyimpan nominal sebagai desimal, dan menserialisasi perubahan dalam satu workspace agar keputusan serentak dan transfer limit konsisten.
+
+CI menjalankan pengujian persetujuan serentak, fallback 24 jam, audit `VOID`, percobaan akses lintas workspace, transfer serentak, simpanan, dan iuran, serta menjalankan pengajuan dari layar keuangan dengan akun sintetis.
 
 ## Atribusi
 

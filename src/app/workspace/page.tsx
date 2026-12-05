@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { can, isItsEmail, positionLabels, type Membership } from "@/modules/access/policy";
@@ -40,7 +41,7 @@ export default async function WorkspacePage() {
         <ul>
           {workspaces.map((item) => (
             <li key={item.workspace_id}>
-              <strong>{item.workspaces.name}</strong>
+              <Link className="workspace-link" href={`/workspace/${item.workspace_id}/finance`}>{item.workspaces.name}</Link>
               <span>{positionLabels[item.position]}</span>
             </li>
           ))}

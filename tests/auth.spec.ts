@@ -63,8 +63,41 @@ test("email ITS terverifikasi dan RLS hanya menampilkan workspace milik pengguna
       await db.query("rollback");
     }
 
-    await db.query("delete from public.workspace_members where user_id = $1", [user.rows[0].id]);
+    await page.getByRole("link", { name: "DEMO Operasional" }).click();
+    await expect(page.getByRole("heading", { name: "Keuangan" })).toBeVisible();
+    await page.getByRole("link", { name: "Kategori", exact: true }).click();
+    await page.locator("summary").filter({ hasText: /^Tambah kategori$/ }).click();
+    await page.getByLabel("Nama", { exact: true }).fill("DEMO Sponsor");
+    await page.getByLabel("Jenis transaksi").selectOption("INCOME");
+    await page.getByRole("button", { name: "Tambah kategori", exact: true }).click();
+    await expect(page.getByRole("list").getByText("DEMO Sponsor", { exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "Transaksi", exact: true }).click();
+    await page.locator("summary").filter({ hasText: /^Ajukan transaksi$/ }).click();
+    await page.getByLabel("Kategori", { exact: true }).selectOption({ label: "DEMO Sponsor · Pemasukan" });
+    await page.getByLabel("Nominal (Rp)").fill("250000.50");
+    await page.getByLabel("Tanggal transaksi").fill("2026-12-05");
+    await page.getByLabel("Keterangan").fill("DEMO Pengajuan sponsor");
+    await page.getByRole("button", { name: "Ajukan transaksi", exact: true }).click();
+    await expect(page.getByText("DEMO Pengajuan sponsor")).toBeVisible();
+    await expect(page.getByText("Menunggu admin lain.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Setujui", exact: true })).toHaveCount(0);
+
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: 850 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.screenshot({ path: `test-results/layout/finance-${width}.png`, fullPage: true });
+    }
+
+    await db.query("update public.workspace_members set role = 'MEMBER', position = 'STAFF' where user_id = $1", [user.rows[0].id]);
     await page.reload();
+    await expect(page.getByRole("heading", { name: "Keuangan" })).toBeVisible();
+    await expect(page.getByText("Saldo berjalan")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toHaveCount(0);
+    await expect(page.getByText("DEMO Pengajuan sponsor")).toHaveCount(0);
+
+    await db.query("delete from public.workspace_members where user_id = $1", [user.rows[0].id]);
+    await page.goto("/workspace");
     await expect(page.getByText("Belum ada workspace yang ditugaskan")).toBeVisible();
     await page.getByRole("button", { name: "Keluar" }).click();
     await expect(page).toHaveURL(/\/login$/);

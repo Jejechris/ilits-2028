@@ -1,4 +1,4 @@
-name: Fase 0
+name: CI ILITS
 
 on:
   push:
@@ -57,3 +57,10 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium
       - name: Auth and workspace smoke tests
         run: npm run test:smoke
+      - name: Save finance layout captures
+        uses: actions/upload-artifact@v7
+        with:
+          name: finance-layout
+          path: test-results/layout/
+          retention-days: 5
+          if-no-files-found: error

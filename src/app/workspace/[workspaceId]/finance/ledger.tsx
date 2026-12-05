@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { randomUUID } from "node:crypto";
+import { actionLabels, calendarDay, kindLabels, rupiah, statusLabels, type FinanceDetail, type LedgerEntry } from "@/modules/finance/types";
+import { FinanceForm } from "./finance-form";
+import { amount, ChangeForm, day, Expand, reason } from "./forms";
+
+const auditTime = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+const fallbackWindow = 24 * 60 * 60 * 1000;
+
+function Entry({ workspace, entry, user, admin }: { workspace: string; entry: LedgerEntry; user: string; admin: boolean }) {
+  const own = entry.created_by === user;
+  const canFallback = Date.now() >= Date.parse(entry.created_at) + fallbackWindow;
+  const hidden = { id: entry.id };
+
+  return (
+    <li className="ledger-entry">
+      <div className="ledger-line">
+        <div>
+          <strong>{entry.note}</strong>
+          <p>{calendarDay(entry.day)} · {entry.category}{entry.category_detail ? ` / ${entry.category_detail}` : ""} · {entry.maker}</p>
+        </div>
+        <div className="ledger-value">
+          <strong>{rupiah(entry.amount)}</strong>
+          <span className="finance-status" data-status={entry.status}>
+            {statusLabels[entry.status]}{entry.self_approved ? " sendiri" : ""}
+          </span>
+        </div>
+      </div>
+      <Expand label="Jejak audit">
+        <ol className="finance-audit">
+          {entry.audit.map((event, index) => (
+            <li key={`${event.at}-${index}`}>
+              <strong>{actionLabels[event.action]}</strong>
+              <span>{event.actor} · {auditTime.format(new Date(event.at))} WIB</span>
+              {event.reason && <p>{event.reason}</p>}
+            </li>
+          ))}
+        </ol>
+      </Expand>
+      {admin && entry.status === "PENDING" && (
+        <div className="finance-review">
+          {!own && <ChangeForm action="APPROVE" workspace={workspace} hidden={hidden} compact />}
+          {own && canFallback && <Expand label="Persetujuan sendiri">
+            <ChangeForm action="SELF_APPROVE" workspace={workspace} hidden={hidden} fields={[reason]} compact />
+          </Expand>}
+          {own && !canFallback && <p>Menunggu admin lain. Persetujuan sendiri tersedia setelah 24 jam.</p>}
+          <Expand label="Penolakan"><ChangeForm action="REJECT" workspace={workspace} hidden={hidden} fields={[reason]} compact /></Expand>
+        </div>
+      )}
+      {admin && entry.status === "APPROVED" && (
+        <Expand label="Pembatalan">
+          <ChangeForm action="VOID" workspace={workspace} hidden={hidden} fields={[reason]} compact />
+        </Expand>
+      )}
+    </li>
+  );
+}
+
+export function Ledger({ workspace, data, user, admin, page }: {
+  workspace: string; data: FinanceDetail; user: string; admin: boolean; page: number;
+}) {
+  return (
+    <section aria-labelledby="ledger-heading" className="finance-stack">
+      <div className="finance-section-head">
+        <h2 id="ledger-heading">Transaksi</h2>
+      </div>
+      {data.categories.length ? (
+        <Expand label="Ajukan transaksi">
+          <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()}
+            transaction={{ categories: data.categories.map((item) => ({ ...item, name: `${item.name} · ${kindLabels[item.kind]}` })), goals: data.goals }}
+            fields={[amount, day, { name: "note", label: "Keterangan", maxLength: 500 }]} />
+        </Expand>
+      ) : <p className="finance-empty">
+        {admin ? <Link href="?view=kategori">Tambah kategori untuk membuka pengajuan transaksi.</Link> : "Minta admin membuat kategori agar transaksi bisa diajukan."}
+      </p>}
+      {data.transactions.length ? (
+        <ul className="finance-list">
+          {data.transactions.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} />)}
+        </ul>
+      ) : <p className="finance-empty">Belum ada transaksi di halaman ini.</p>}
+      {(page > 0 || data.has_next) && <nav className="finance-pages" aria-label="Halaman transaksi">
+        {page > 0 && <Link href={`?view=transaksi&page=${page - 1}`}>Sebelumnya</Link>}
+        <span>Halaman {page + 1}</span>
+        {data.has_next && <Link href={`?view=transaksi&page=${page + 1}`}>Berikutnya</Link>}
+      </nav>}
+    </section>
+  );
+}
