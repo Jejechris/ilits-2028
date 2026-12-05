@@ -70,11 +70,11 @@ export function Ledger({ workspace, data, user, admin, page }: {
         <h2 id="ledger-heading">Transaksi</h2>
       </div>
       {activeCategories.length ? (
-        <Expand label="Ajukan transaksi">
+        <div className="finance-entry-form">
           <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()}
             transaction={{ categories: activeCategories, goals: data.goals.filter((goal) => !goal.completed) }}
             fields={[amount, day, { name: "note", label: "Keterangan", maxLength: 500 }]} />
-        </Expand>
+        </div>
       ) : <p className="finance-empty">
         {admin ? <Link href="?view=kategori">Tambah kategori untuk membuka pengajuan transaksi.</Link> : "Minta admin membuat kategori agar transaksi bisa diajukan."}
       </p>}

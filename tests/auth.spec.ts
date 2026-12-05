@@ -76,7 +76,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     console.log("Kategori tersimpan melalui formulir.");
 
     await page.getByRole("link", { name: "Transaksi", exact: true }).click();
-    await page.locator("summary").filter({ hasText: /^Ajukan transaksi$/ }).click();
+    await expect(page.getByRole("heading", { name: "Transaksi", exact: true })).toBeVisible();
     await page.getByLabel("Kategori", { exact: true }).selectOption({ label: "DEMO Sponsor · Pemasukan" });
     await page.getByLabel("Nominal (Rp)").fill("250000.50");
     await page.getByLabel("Tanggal transaksi").fill("2026-12-05");
