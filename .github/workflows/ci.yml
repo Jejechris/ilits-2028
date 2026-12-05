@@ -34,9 +34,13 @@ jobs:
       - name: Apply migrations on disposable Supabase
         run: |
           npx --no-install supabase start --exclude imgproxy,edge-runtime,realtime,storage-api,postgres-meta,studio,logflare,vector,supavisor --output json > /tmp/ilits-supabase-status.json
+          publishable_key="$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY // .publishable_key // .anon_key' /tmp/ilits-supabase-status.json)"
+          database_url="$(jq -er '.DB_URL // .db_url' /tmp/ilits-supabase-status.json)"
+          echo "::add-mask::$publishable_key"
+          echo "::add-mask::$database_url"
           echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV"
-          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY // .publishable_key // .anon_key' /tmp/ilits-supabase-status.json)" >> "$GITHUB_ENV"
-          echo "TEST_DATABASE_URL=$(jq -er '.DB_URL // .db_url' /tmp/ilits-supabase-status.json)" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$publishable_key" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=$database_url" >> "$GITHUB_ENV"
       - name: Verify applied migrations
         run: npx --no-install supabase migration list
       - name: Build
