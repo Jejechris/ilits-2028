@@ -1,0 +1,138 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+
+type Input = Record<string, string | string[]>;
+const DATABASE = process.env.TEST_DATABASE_URL;
+
+async function asUser<T>(user: string, operation: (db: Client) => Promise<T>): Promise<T> {
+  const db = new Client({ connectionString: DATABASE });
+  await db.connect();
+  try {
+    await db.query("begin");
+    await db.query("set local role authenticated");
+    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: user })]);
+    const result = await operation(db);
+    await db.query("commit");
+    return result;
+  } finally {
+    await db.end();
+  }
+}
+
+async function command(user: string, workspace: string, action: string, input: Input, request = randomUUID()) {
+  return asUser(user, async (db) => (await db.query(
+    "select public.finance_write($1, $2, $3, $4) as id",
+    [workspace, action, JSON.stringify(input), request],
+  )).rows[0].id as string);
+}
+
+async function read(user: string, workspace: string, detail = false) {
+  return asUser(user, async (db) => (await db.query(
+    detail
+      ? "select public.finance_detail($1, 0) as result"
+      : "select public.finance_summary($1) as result",
+    [workspace],
+  )).rows[0].result);
+}
+
+async function fixture() {
+  const db = new Client({ connectionString: DATABASE });
+  await db.connect();
+  try {
+    const workspace = randomUUID();
+    const otherWorkspace = randomUUID();
+    const users = { maker: randomUUID(), checker: randomUUID(), expert: randomUUID(), staff: randomUUID() };
+    await db.query("insert into public.workspaces (id, name) values ($1, 'DEMO Kas'), ($2, 'DEMO Lain')", [workspace, otherWorkspace]);
+    for (const [key, id] of Object.entries(users)) {
+      await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())", [id, `demo_${id}@student.its.ac.id`]);
+      const position = { maker: "KADIV", checker: "WAKADIV", expert: "STAFF_AHLI", staff: "STAFF" }[key];
+      await db.query("insert into public.workspace_members values ($1, $2, $3, $4)", [
+        workspace, id, key === "maker" || key === "checker" ? "ADMIN" : "MEMBER", position,
+      ]);
+    }
+    return { workspace, otherWorkspace, ...users };
+  } finally {
+    await db.end();
+  }
+}
+
+test("maker-checker, idempotensi, isolasi, audit VOID, dan fallback 24 jam", async () => {
+  const { workspace, otherWorkspace, maker, checker, expert, staff } = await fixture();
+  const category = await command(maker, workspace, "CATEGORY_CREATE", { name: "Sponsor", kind: "INCOME" });
+  const request = randomUUID();
+  const entry = { category, amount: "100000.25", day: "2026-12-05", note: "DEMO Sponsor" };
+  const pending = await command(expert, workspace, "TRANSACTION_SUBMIT", entry, request);
+  expect(await command(expert, workspace, "TRANSACTION_SUBMIT", entry, request)).toBe(pending);
+  await expect(command(expert, workspace, "TRANSACTION_SUBMIT", { ...entry, amount: "10" }, request)).rejects.toThrow();
+  await expect(command(staff, workspace, "TRANSACTION_SUBMIT", entry)).rejects.toThrow();
+  await expect(read(staff, workspace, true)).rejects.toThrow();
+  await expect(read(staff, otherWorkspace)).rejects.toThrow();
+  await expect(asUser(staff, (db) => db.query("select * from finance.transactions"))).rejects.toThrow();
+  expect(await read(staff, workspace)).toEqual({ income: "0", outgoing: "0", balance: "0" });
+  const results = await Promise.allSettled([
+    command(maker, workspace, "APPROVE", { id: pending }),
+    command(checker, workspace, "REJECT", { id: pending, reason: "DEMO review" }),
+  ]);
+  expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+
+  const own = await command(maker, workspace, "TRANSACTION_SUBMIT", entry);
+  await expect(command(maker, workspace, "APPROVE", { id: own })).rejects.toThrow();
+  await expect(command(maker, workspace, "SELF_APPROVE", { id: own, reason: "Admin lain belum merespons" })).rejects.toThrow();
+
+  const db = new Client({ connectionString: DATABASE });
+  await db.connect();
+  try {
+    await db.query("update finance.transactions set created_at = now() - interval '25 hours' where id = $1", [own]);
+  } finally { await db.end(); }
+
+  await expect(command(maker, workspace, "SELF_APPROVE", { id: own })).rejects.toThrow();
+  await command(maker, workspace, "SELF_APPROVE", { id: own, reason: "Admin lain belum merespons" });
+  const detail = await read(expert, workspace, true);
+  expect(detail.transactions.find((item: { id: string }) => item.id === own)).toMatchObject({
+    status: "APPROVED",
+    audit: expect.arrayContaining([expect.objectContaining({ action: "SELF_APPROVE", self_approved: true })]),
+  });
+  const before = await read(staff, workspace);
+  await command(checker, workspace, "VOID", { id: own, reason: "DEMO koreksi" });
+  const after = await read(staff, workspace);
+  expect(Number(before.balance) - Number(after.balance)).toBe(100000.25);
+  expect((await read(expert, workspace, true)).transactions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: own, status: "VOID" }),
+  ]));
+});
+
+test("transfer serentak, target simpanan, dan pencatatan iuran", async () => {
+  const { workspace, maker, checker, expert } = await fixture();
+  const expense = await command(maker, workspace, "CATEGORY_CREATE", { name: "Logistik", kind: "EXPENSE" });
+  const other = await command(maker, workspace, "CATEGORY_CREATE", { name: "Perjalanan", kind: "EXPENSE" });
+  const income = await command(maker, workspace, "CATEGORY_CREATE", { name: "Iuran", kind: "INCOME" });
+  const saving = await command(maker, workspace, "CATEGORY_CREATE", { name: "Simpanan", kind: "SETORAN" });
+  const period = { start: "2026-12-01", end: "2026-12-31", amount: "100" };
+  const source = await command(maker, workspace, "BUDGET_CREATE", { ...period, category: expense, name: "Logistik" });
+  const destination = await command(maker, workspace, "BUDGET_CREATE", { ...period, category: other, name: "Perjalanan" });
+  await expect(command(maker, workspace, "BUDGET_CREATE", { ...period, category: expense, name: "Tumpang tindih" })).rejects.toThrow();
+  const spend = await command(expert, workspace, "TRANSACTION_SUBMIT", { category: expense, amount: "30", day: "2026-12-05", note: "DEMO belanja" });
+  await command(checker, workspace, "APPROVE", { id: spend });
+  const results = await Promise.allSettled([1, 2].map(() =>
+    command(maker, workspace, "BUDGET_TRANSFER", { source, destination, amount: "40" })));
+  expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+
+  const goal = await command(maker, workspace, "GOAL_CREATE", { name: "Cadangan", amount: "200" });
+  const contribution = await command(expert, workspace, "TRANSACTION_SUBMIT", { category: saving, goal, amount: "25", day: "2026-12-05", note: "DEMO setoran" });
+  await command(checker, workspace, "APPROVE", { id: contribution });
+  const due = await command(maker, workspace, "DUES_CREATE", { category: income, name: "Kas", amount: "50", members: [expert] });
+  const payment = { dues: due, member: expert, day: "2026-12-05" };
+  const pending = await command(maker, workspace, "DUES_PAYMENT", payment);
+  await expect(command(maker, workspace, "DUES_PAYMENT", payment)).rejects.toThrow();
+  await command(checker, workspace, "APPROVE", { id: pending });
+  const report = await read(expert, workspace, true);
+
+  expect(report.budgets).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: source, amount: "60", realized: "30" }),
+    expect.objectContaining({ id: destination, amount: "140" }),
+  ]));
+  expect(report.goals).toEqual([expect.objectContaining({ id: goal, collected: "25" })]);
+  expect(report.dues).toEqual([expect.objectContaining({ id: due, paid: 1, participants: 1 })]);
+  expect(await read(expert, workspace)).toEqual({ income: "50", outgoing: "55", balance: "-5" });
+});
