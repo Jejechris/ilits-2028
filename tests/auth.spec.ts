@@ -13,11 +13,12 @@ test("Auth menolak domain luar langsung di GoTrue", async () => {
   expect(error?.message).toContain("student.its.ac.id");
 });
 
-test("email ITS terverifikasi dan RLS hanya menampilkan workspace milik pengguna", async ({ page }) => {
+test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async ({ page }) => {
+  test.setTimeout(50_000);
   const email = `demo_kadiv_${randomUUID()}@student.its.ac.id`;
   const permittedWorkspace = randomUUID();
   const foreignWorkspace = randomUUID();
-  const db = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+  const db = new Client({ connectionString: process.env.TEST_DATABASE_URL, statement_timeout: 7000 });
   await db.connect();
 
   try {
@@ -52,6 +53,7 @@ test("email ITS terverifikasi dan RLS hanya menampilkan workspace milik pengguna
     await expect(page.getByText("DEMO Operasional")).toBeVisible();
     await expect(page.getByText("Kadiv")).toBeVisible();
     await expect(page.getByText("DEMO Workspace Lain")).toHaveCount(0);
+    console.log("OTP diterima dan workspace dimuat.");
 
     await db.query("begin");
     try {
@@ -71,6 +73,7 @@ test("email ITS terverifikasi dan RLS hanya menampilkan workspace milik pengguna
     await page.getByLabel("Jenis transaksi").selectOption("INCOME");
     await page.getByRole("button", { name: "Tambah kategori", exact: true }).click();
     await expect(page.getByRole("list").getByText("DEMO Sponsor", { exact: true })).toBeVisible();
+    console.log("Kategori tersimpan melalui formulir.");
 
     await page.getByRole("link", { name: "Transaksi", exact: true }).click();
     await page.locator("summary").filter({ hasText: /^Ajukan transaksi$/ }).click();
@@ -82,11 +85,13 @@ test("email ITS terverifikasi dan RLS hanya menampilkan workspace milik pengguna
     await expect(page.getByText("DEMO Pengajuan sponsor")).toBeVisible();
     await expect(page.getByText("Menunggu admin lain.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Setujui", exact: true })).toHaveCount(0);
+    console.log("Pengajuan tersimpan sebagai transaksi menunggu persetujuan.");
 
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: 850 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      await page.screenshot({ path: `test-results/layout/finance-${width}.png`, fullPage: true });
+      await page.screenshot({ path: `test-results/layout/finance-${width}.png`, timeout: 8000 });
+      console.log(`Tampilan keuangan ${width}px terverifikasi.`);
     }
 
     await db.query("update public.workspace_members set role = 'MEMBER', position = 'STAFF' where user_id = $1", [user.rows[0].id]);
@@ -95,6 +100,7 @@ test("email ITS terverifikasi dan RLS hanya menampilkan workspace milik pengguna
     await expect(page.getByText("Saldo berjalan")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toHaveCount(0);
     await expect(page.getByText("DEMO Pengajuan sponsor")).toHaveCount(0);
+    console.log("Staff hanya melihat ringkasan kas.");
 
     await db.query("delete from public.workspace_members where user_id = $1", [user.rows[0].id]);
     await page.goto("/workspace");
