@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { jakartaDateTime, type EventDetail, type EventScope, type RundownItem, type Station } from "@/modules/events/types";
 import { EventForm } from "./event-form";
-import { EventDisclosure } from "./progress";
+import { EventDisclosure } from "./disclosure";
 
 function localDateTime(value: string): string {
   return jakartaDateTime.format(new Date(`${value}:00+07:00`));
@@ -42,7 +42,7 @@ export function Rundown({ scope, detail, admin }: { scope: EventScope; detail: E
                 <h3>{item.title}</h3>
                 {item.station && <p className="team-muted">{item.station}</p>}
                 {item.note && <p>{item.note}</p>}
-                {admin && <details><summary>Edit agenda</summary><RundownForm scope={scope} detail={detail} item={item} /></details>}
+                {admin && <EventDisclosure label="Edit agenda" quiet><RundownForm scope={scope} detail={detail} item={item} /></EventDisclosure>}
               </div>
             </li>
           ))}
@@ -69,7 +69,7 @@ export function Stations({ scope, detail, admin }: { scope: EventScope; detail: 
               <div className="event-review-actions">
                 <EventForm scope={scope} command="STATION_CHECK" request={randomUUID()} label={station.ready ? "Tandai belum siap" : "Tandai siap"}
                   hidden={{ id: station.id, ready: String(!station.ready) }} />
-                <details><summary>Edit pos</summary><StationForm scope={scope} station={station} /></details>
+                <EventDisclosure label="Edit pos" quiet><StationForm scope={scope} station={station} /></EventDisclosure>
               </div>
             )}
           </li>

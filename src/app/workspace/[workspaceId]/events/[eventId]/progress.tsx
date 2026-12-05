@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { jakartaDateTime, progressStatus, type EventDetail, type EventScope, type EventTask } from "@/modules/events/types";
 import { EventForm, type Field } from "./event-form";
-
-export function EventDisclosure({ label, children }: { label: string; children: React.ReactNode }) {
-  return <details className="team-panel event-disclosure"><summary>{label}</summary>{children}</details>;
-}
+import { EventDisclosure } from "./disclosure";
 
 function TaskForm({ scope, detail, task }: { scope: EventScope; detail: EventDetail; task?: EventTask }) {
   const fields: Field[] = [
@@ -54,8 +51,8 @@ function TaskRow({ scope, task, detail, admin }: { scope: EventScope; task: Even
         </EventDisclosure>
       )}
       {task.history.length > 0 && (
-        <details className="event-history"><summary>Riwayat progres</summary>
-          <ol>
+        <EventDisclosure label="Riwayat progres" quiet>
+          <ol className="event-history">
             {task.history.map((update) => (
               <li key={update.id}>
                 <strong>{update.previous_progress}% → {update.progress}% · {progressStatus[update.status]}</strong>
@@ -68,11 +65,11 @@ function TaskRow({ scope, task, detail, admin }: { scope: EventScope; task: Even
               </li>
             ))}
           </ol>
-        </details>
+        </EventDisclosure>
       )}
-      {admin && <details className="event-history"><summary>Edit tugas</summary>
+      {admin && <EventDisclosure label="Edit tugas" quiet>
         <TaskForm scope={scope} detail={detail} task={task} />
-      </details>}
+      </EventDisclosure>}
     </li>
   );
 }
