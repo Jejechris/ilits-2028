@@ -47,14 +47,14 @@ function MemberInputs({ events, existing, values }: { events: SubEvent[]; existi
           <label htmlFor={id + "position"}>Jabatan</label>
           <select id={id + "position"} name="position" required value={position}
             onChange={(event) => setPosition(event.target.value as OrganizationPosition | "")}>
-            <option value="" disabled>Pilih jabatan</option>
+            <option value="">Pilih jabatan</option>
             {organizationPositions.map((value) => <option key={value} value={value}>{positionLabels[value]}</option>)}
           </select>
         </div>
         {position === "STAFF" && <div className="team-field">
           <label htmlFor={id + "event"}>Sub-event penugasan</label>
           <select id={id + "event"} name="sub_event" required defaultValue={values.subEvent}>
-            <option value="" disabled>Pilih sub-event</option>
+            <option value="">Pilih sub-event</option>
             {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
           </select>
           {!events.length && <p className="team-muted">Tambahkan sub-event sebelum menugaskan Staff.</p>}
