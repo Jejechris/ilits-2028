@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { FormNotice } from "@/components/form-notice";
 import { organizationPositions } from "@/modules/access/organization-positions";
 import { positionLabels, type OrganizationPosition } from "@/modules/access/policy";
 import { changeMember, createPersonal, createSubEvent, type MemberFields, type WorkspaceFormState } from "./membership-actions";
@@ -8,12 +9,7 @@ import { changeMember, createPersonal, createSubEvent, type MemberFields, type W
 type SubEvent = { id: string; name: string };
 
 function Feedback({ state }: { state: WorkspaceFormState }) {
-  return (
-    <>
-      {state.error && <p className="error" role="alert">{state.error}</p>}
-      {state.message && <p className="team-success" role="status">{state.message}</p>}
-    </>
-  );
+  return <FormNotice error={state.error} message={state.message} />;
 }
 
 export function NameForm({ workspace }: { workspace?: string }) {

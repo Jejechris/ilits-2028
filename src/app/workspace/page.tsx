@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireItsSession } from "@/modules/access/server";
-import { logout } from "./actions";
 import { NameForm } from "./workspace-forms";
 
 export default async function WorkspacePage() {
@@ -17,24 +16,24 @@ export default async function WorkspacePage() {
   const hasPersonal = workspaces?.some((item) => item.workspace_kind === "PERSONAL");
 
   return (
-    <main className="workspace">
-      <header>
-        <div>
-          <p className="workspace-brand">INI LHO ITS! 2028</p>
-          <h1>Workspace panitia</h1>
-        </div>
-        <form action={logout}><button className="secondary">Keluar</button></form>
+    <main id="konten" className="workspace page-surface" tabIndex={-1}>
+      <header className="page-heading">
+        <h1>Workspace panitia</h1>
+        <p className="description">Pilih workspace untuk membuka sub-event atau catatan kas.</p>
       </header>
       {error ? (
         <p role="alert" className="error">Daftar workspace belum dapat dimuat. Muat ulang halaman.</p>
       ) : workspaces?.length ? (
-        <ul>
+        <ul className="workspace-list">
           {workspaces.map((item) => (
             <li key={item.workspace_id} className="workspace-list-item">
-              <Link className="workspace-link" href={item.workspace_kind === "PERSONAL"
-                ? `/workspace/${item.workspace_id}/finance` : `/workspace/${item.workspace_id}`}>{item.workspaces.name}</Link>
+              <div className="workspace-row-title">
+                <span className="workspace-type">{item.workspace_kind === "PERSONAL" ? "Personal" : "Organisasi"}</span>
+                <Link className="workspace-link" href={item.workspace_kind === "PERSONAL"
+                  ? `/workspace/${item.workspace_id}/finance` : `/workspace/${item.workspace_id}`}>{item.workspaces.name}</Link>
+              </div>
               <div className="workspace-row-links">
-                <span>{positionLabels[item.position]}</span>
+                <span className="role-label">{positionLabels[item.position]}</span>
                 {item.workspace_kind === "ORGANISASI" && <Link href={`/workspace/${item.workspace_id}${item.role === "ADMIN" ? "#anggota" : "#sub-event"}`}>
                   {item.role === "ADMIN" ? "Kelola workspace" : "Sub-event"}
                 </Link>}

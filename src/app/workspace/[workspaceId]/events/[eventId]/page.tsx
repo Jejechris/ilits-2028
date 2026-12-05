@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
 import { Progress } from "./progress";
@@ -35,8 +36,8 @@ export default async function EventPage({ params, searchParams }: {
   const pending = detail?.tasks.filter((task) => task.history.some(({ status }) => status === "PENDING")).length;
 
   return (
-    <main className="team event-shell">
-      <header className="event-header">
+    <main id="konten" className="team event-shell page-surface" tabIndex={-1}>
+      <header className="event-header page-heading">
         <Link className="workspace-link" href={`/workspace/${workspaceId}#sub-event`}>{name}</Link>
         <h1>{event.data.name}</h1>
         <p className="team-muted">{positionLabels[membership.position]}</p>
@@ -46,9 +47,7 @@ export default async function EventPage({ params, searchParams }: {
         <div><dt>Pos siap</dt><dd>{ready}/{detail.stations.length}</dd></div>
         <div><dt>Menunggu tinjauan</dt><dd>{pending}</dd></div>
       </dl>}
-      <nav className="event-tabs" aria-label="Event Hub">
-        {tabs.map(({ id, label }) => <Link key={id} href={`?view=${id}`} aria-current={tab === id ? "page" : undefined}>{label}</Link>)}
-      </nav>
+      <ViewNav label="Event Hub" current={tab} views={tabs} />
       {detail ? (
         tab === "rundown" ? <Rundown scope={scope} detail={detail} admin={admin} opened={open} /> :
         tab === "pos" ? <Stations scope={scope} detail={detail} admin={admin} opened={open} /> :

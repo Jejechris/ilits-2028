@@ -24,6 +24,15 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
   try {
     await page.goto("/workspace");
     await expect(page).toHaveURL(/\/login$/);
+    await page.getByLabel("Email mahasiswa ITS").fill("demo_wrong@example.test");
+    await page.getByRole("button", { name: "Kirim kode masuk" }).click();
+    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.getByLabel("Email mahasiswa ITS")).toHaveValue("demo_wrong@example.test");
+    await page.screenshot({ path: "test-results/layout/login-desktop.png", timeout: 8000 });
+    await page.setViewportSize({ width: 390, height: 850 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await page.screenshot({ path: "test-results/layout/login-mobile.png", timeout: 8000 });
+    await page.setViewportSize({ width: 1366, height: 850 });
     await page.getByLabel("Email mahasiswa ITS").fill(email);
     await page.getByRole("button", { name: "Kirim kode masuk" }).click();
     await expect(page.getByRole("status")).toContainText("Kode masuk dikirim");
@@ -53,6 +62,9 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page.getByText("DEMO Operasional")).toBeVisible();
     await expect(page.getByText("Kadiv")).toBeVisible();
     await expect(page.getByText("DEMO Workspace Lain")).toHaveCount(0);
+    await page.getByRole("link", { name: "Lewati ke konten" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
     console.log("OTP diterima dan workspace dimuat.");
 
     await db.query("begin");
@@ -81,9 +93,14 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page.getByLabel("Kategori", { exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Pengajuan baru" }).click();
     await page.getByLabel("Kategori", { exact: true }).selectOption({ label: "DEMO Sponsor · Pemasukan" });
-    await page.getByLabel("Nominal (Rp)").fill("250000.50");
+    await page.getByLabel("Nominal (Rp)").fill("0");
     await page.getByLabel("Tanggal transaksi").fill("2026-12-05");
     await page.getByLabel("Keterangan").fill("DEMO Pengajuan sponsor");
+    await page.getByRole("button", { name: "Ajukan transaksi", exact: true }).click();
+    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.getByLabel("Keterangan")).toHaveValue("DEMO Pengajuan sponsor");
+    await expect(page.getByLabel("Tanggal transaksi")).toHaveValue("2026-12-05");
+    await page.getByLabel("Nominal (Rp)").fill("250000,50");
     await page.getByRole("button", { name: "Ajukan transaksi", exact: true }).click();
     await expect(page.getByText("DEMO Pengajuan sponsor")).toBeVisible();
     await expect(page.getByText("Menunggu admin lain.")).toBeVisible();
@@ -94,7 +111,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page.getByLabel("Kategori", { exact: true })).toHaveCount(0);
     const financeUrl = page.url();
 
-    for (const width of [390, 1366]) {
+    for (const width of [320, 390, 1366]) {
       await page.setViewportSize({ width, height: 850 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await page.screenshot({ path: `test-results/layout/finance-${width}.png`, timeout: 8000 });
@@ -124,9 +141,10 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(invite.getByLabel("Jabatan", { exact: true })).toHaveValue("");
     await expect(invite.getByLabel("Sub-event penugasan")).toHaveCount(0);
 
-    for (const width of [390, 1366]) {
+    for (const width of [320, 390, 1366]) {
       await page.setViewportSize({ width, height: 850 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `test-results/layout/workspace-${width}.png`, timeout: 8000 });
     }
     console.log("Admin membuat sub-event dan menugaskan Staff melalui antarmuka.");
@@ -164,7 +182,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await page.getByRole("link", { name: "Riwayat progres" }).click();
     await expect(page.getByText("0% → 82% · Disetujui")).toBeVisible();
 
-    for (const width of [390, 1366]) {
+    for (const width of [320, 390, 1366]) {
       await page.setViewportSize({ width, height: 850 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await page.evaluate(() => window.scrollTo(0, 0));

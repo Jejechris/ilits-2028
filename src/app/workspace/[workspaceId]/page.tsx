@@ -18,18 +18,12 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
   const eventNames = new Map(events.map((event) => [event.id, event.name]));
 
   return (
-    <main className="team">
-      <header className="team-header">
+    <main id="konten" className="team page-surface" tabIndex={-1}>
+      <header className="team-header page-heading">
         <Link className="workspace-link" href="/workspace">Semua workspace</Link>
         <h1>{name}</h1>
         <p className="team-muted">{positionLabels[membership.position]}</p>
       </header>
-
-      <nav className="team-navigation" aria-label="Workspace organisasi">
-        <a href="#sub-event">Sub-event</a>
-        <Link href={`/workspace/${workspaceId}/finance`}>Keuangan</Link>
-        {admin && <a href="#anggota">Anggota</a>}
-      </nav>
 
       <section id="sub-event" aria-labelledby="workspace-events" className="team-section">
         <h2 id="workspace-events">Sub-event</h2>
@@ -37,8 +31,10 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
           events.length ? (
             <ul className="team-list">
               {events.map((event) => (
-                <li key={event.id}>
-                  <Link className="workspace-link" href={`/workspace/${workspaceId}/events/${event.id}`}>{event.name}</Link>
+                <li key={event.id} className="sub-event-row">
+                  <Link className="workspace-link sub-event-link" href={`/workspace/${workspaceId}/events/${event.id}`}>
+                    {event.name}<span aria-hidden="true">↗</span>
+                  </Link>
                 </li>
               ))}
             </ul>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
 import { calendarDay, kindLabels, rupiah, statusLabels, type EntryStatus, type FinanceDetail } from "@/modules/finance/types";
@@ -76,8 +77,8 @@ export default async function FinancePage({ params, searchParams }: {
   ]);
 
   return (
-    <main className="finance">
-      <header className="finance-header">
+    <main id="konten" className="finance page-surface" tabIndex={-1}>
+      <header className="finance-header page-heading">
         <Link href={personal ? "/workspace" : `/workspace/${workspaceId}`} className="finance-back">
           {personal ? "Semua workspace" : "Beranda workspace"}
         </Link>
@@ -86,16 +87,12 @@ export default async function FinancePage({ params, searchParams }: {
       </header>
       {summary.data ? (
         <dl className="finance-summary" aria-label="Ringkasan kas">
+          <div className="finance-balance"><dt>Saldo berjalan</dt><dd>{rupiah(summary.data.balance)}</dd></div>
           <div><dt>Total masuk</dt><dd>{rupiah(summary.data.income)}</dd></div>
           <div><dt>Total keluar</dt><dd>{rupiah(summary.data.outgoing)}</dd></div>
-          <div><dt>Saldo berjalan</dt><dd>{rupiah(summary.data.balance)}</dd></div>
         </dl>
       ) : <p role="alert" className="error">Ringkasan kas belum dapat dimuat. Muat ulang halaman.</p>}
-      {showDetail && <nav className="finance-tabs" aria-label="Modul keuangan">
-        {tabs.map(([key, label]) => (
-          <Link key={key} aria-current={key === view ? "page" : undefined} href={`?view=${key}`}>{label}</Link>
-        ))}
-      </nav>}
+      {showDetail && <ViewNav label="Modul keuangan" current={view} views={tabs.map(([id, label]) => ({ id, label }))} />}
       {showDetail && !detail?.data && <p role="alert" className="error">Detail keuangan belum dapat dimuat. Muat ulang halaman.</p>}
       {detail?.data && (
         view === "anggaran" ? <Budgets workspace={workspaceId} data={detail.data} admin={admin} /> :

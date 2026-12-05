@@ -15,14 +15,18 @@ function Entry({ workspace, entry, user, admin, personal }: {
   const hidden = { id: entry.id };
 
   return (
-    <li className="ledger-entry">
+    <li className="ledger-entry cash-entry">
       <div className="ledger-line">
-        <div>
+        <div className="ledger-date">
+          <time dateTime={entry.day}>{calendarDay(entry.day)}</time>
+          <p>{kindLabels[entry.kind]}</p>
+        </div>
+        <div className="ledger-copy">
           <strong>{entry.note}</strong>
-          <p>{calendarDay(entry.day)} · {entry.category}{entry.category_detail ? ` / ${entry.category_detail}` : ""} · {entry.maker}</p>
+          <p>{entry.category}{entry.category_detail ? ` / ${entry.category_detail}` : ""} · {entry.maker}</p>
         </div>
         <div className="ledger-value">
-          <strong>{rupiah(entry.amount)}</strong>
+          <strong className="ledger-amount" data-kind={entry.kind}>{rupiah(entry.amount)}</strong>
           <span className="finance-status" data-status={entry.status}>
             {personal && entry.status === "APPROVED" ? "Tercatat" : statusLabels[entry.status]}{entry.self_approved ? " sendiri" : ""}
           </span>

@@ -60,7 +60,7 @@ jobs:
       - name: Save layout captures
         uses: actions/upload-artifact@v7
         with:
-          name: event-hub-layout
+          name: ilits-ui-layout
           path: test-results/layout/
           retention-days: 5
           if-no-files-found: error
