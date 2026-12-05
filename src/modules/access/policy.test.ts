@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { can, isItsEmail, type Membership } from "./policy";
+
+describe("domain email ITS", () => {
+  it.each(["demo@student.its.ac.id", "DEMO@STUDENT.ITS.AC.ID"])("menerima %s", (email) => {
+    expect(isItsEmail(email)).toBe(true);
+  });
+
+  it.each(["demo@example.test", "demo@student.its.ac.id.example.test", "x@y@student.its.ac.id", " @student.its.ac.id"])(
+    "menolak %s",
+    (email) => expect(isItsEmail(email)).toBe(false),
+  );
+});
+
+describe("akses workspace", () => {
+  const admin: Membership = { workspaceId: "a", role: "ADMIN", position: "KADIV" };
+  const deputy: Membership = { ...admin, position: "WAKADIV" };
+  const staff: Membership = { workspaceId: "a", role: "MEMBER", position: "STAFF" };
+  const expert: Membership = { ...staff, position: "STAFF_AHLI" };
+
+  it("membatasi akses berdasarkan keanggotaan workspace", () => {
+    expect(can(undefined, "a", "workspace.read")).toBe(false);
+    expect(can(admin, "b", "workspace.read")).toBe(false);
+    expect(can(staff, "a", "workspace.read")).toBe(true);
+  });
+
+  it("memberi Staff akses ringkasan, memisahkan detail dan pengajuan", () => {
+    expect(can(staff, "a", "finance.summary")).toBe(true);
+    expect(can(staff, "a", "finance.detail")).toBe(false);
+    expect(can(staff, "a", "finance.submit")).toBe(false);
+    expect(can(expert, "a", "finance.detail")).toBe(true);
+    expect(can(expert, "a", "finance.submit")).toBe(true);
+    expect(can(expert, "a", "finance.approve")).toBe(false);
+  });
+
+  it("memberi jabatan admin izin mengelola workspace dan memeriksa transaksi", () => {
+    expect(can(admin, "a", "workspace.manage")).toBe(true);
+    expect(can(deputy, "a", "finance.approve")).toBe(true);
+    expect(can(expert, "a", "workspace.manage")).toBe(false);
+  });
+
+  it("menolak kombinasi ADMIN dan STAFF", () => {
+    expect(can({ ...staff, role: "ADMIN" }, "a", "finance.approve")).toBe(false);
+  });
+});
