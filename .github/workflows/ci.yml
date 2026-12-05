@@ -33,9 +33,17 @@ jobs:
         run: npm test
       - name: Apply migrations on disposable Supabase
         run: |
-          npx --no-install supabase start --exclude imgproxy,edge-runtime,realtime,storage-api,postgres-meta,studio,logflare,vector,supavisor --output json > /tmp/ilits-supabase-status.json
-          publishable_key="$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY // .publishable_key // .anon_key' /tmp/ilits-supabase-status.json)"
-          database_url="$(jq -er '.DB_URL // .db_url' /tmp/ilits-supabase-status.json)"
+          npx --no-install supabase start --exclude imgproxy,edge-runtime,realtime,storage-api,postgres-meta,studio,logflare,vector,supavisor > /dev/null
+          status="$(npx --no-install supabase status --output env)"
+          publishable_key="$(sed -n 's/^PUBLISHABLE_KEY="\([^"]*\)"$/\1/p' <<< "$status")"
+          if [ -z "$publishable_key" ]; then
+            publishable_key="$(sed -n 's/^ANON_KEY="\([^"]*\)"$/\1/p' <<< "$status")"
+          fi
+          database_url="$(sed -n 's/^DB_URL="\([^"]*\)"$/\1/p' <<< "$status")"
+          test -n "$publishable_key" && test -n "$database_url" || {
+            echo 'Supabase status did not return the API key and database URL.' >&2
+            exit 1
+          }
           echo "::add-mask::$publishable_key"
           echo "::add-mask::$database_url"
           echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV"
