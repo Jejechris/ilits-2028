@@ -176,8 +176,13 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await db.query("update public.workspace_members set role = 'MEMBER', position = 'STAFF', sub_event_id = $2 where user_id = $1", [user.rows[0].id, eventId]);
     await page.goto(eventUrl);
     await expect(page.getByRole("heading", { name: "DEMO Siapkan meja" })).toBeVisible();
-    await expect(page.getByText("Tambah tugas", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Ajukan progres", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Tambah tugas", exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Ajukan progres", exact: true }).click();
+    await page.getByRole("radio", { name: "100%", exact: true }).check();
+    await page.getByRole("button", { name: "Kirim pengajuan" }).click();
+    await expect(page.getByText("Usulan 100%")).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveAttribute("value", "82");
+    await expect(page.getByRole("button", { name: "Setujui progres" })).toHaveCount(0);
     await page.goto(financeUrl);
     await expect(page.getByRole("heading", { name: "Keuangan" })).toBeVisible();
     await expect(page.getByText("Saldo berjalan")).toBeVisible();
