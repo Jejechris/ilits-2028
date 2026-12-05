@@ -1,30 +1,20 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { can, isItsEmail, positionLabels, type Membership } from "@/modules/access/policy";
+import { can, positionLabels } from "@/modules/access/policy";
+import { requireItsSession } from "@/modules/access/server";
 import { logout } from "./actions";
+import { NameForm } from "./workspace-forms";
 
 export default async function WorkspacePage() {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) redirect("/login");
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) redirect("/login");
-
+  const { supabase, user } = await requireItsSession();
   const { data, error } = await supabase
     .from("workspace_members")
-    .select("workspace_id, role, position, workspaces!inner(name)")
-    .eq("user_id", user.id)
-    .returns<Array<{
-      workspace_id: string;
-      role: Membership["role"];
-      position: Membership["position"];
-      workspaces: { name: string };
-    }>>();
+    .select("workspace_id, role, position, workspace_kind, workspaces!inner(name)")
+    .eq("user_id", user.id);
 
-  const workspaces = data?.filter(({ workspace_id: workspaceId, role, position }) =>
-    can({ workspaceId, role, position }, workspaceId, "workspace.read"),
+  const workspaces = data?.filter(({ workspace_id: workspaceId, role, position, workspace_kind: kind }) =>
+    can({ workspaceId, role, position, kind }, workspaceId, "workspace.read"),
   ).sort((a, b) => a.workspaces.name.localeCompare(b.workspaces.name, "id"));
+  const hasPersonal = workspaces?.some((item) => item.workspace_kind === "PERSONAL");
 
   return (
     <main className="workspace">
@@ -40,9 +30,14 @@ export default async function WorkspacePage() {
       ) : workspaces?.length ? (
         <ul>
           {workspaces.map((item) => (
-            <li key={item.workspace_id}>
+            <li key={item.workspace_id} className="workspace-list-item">
               <Link className="workspace-link" href={`/workspace/${item.workspace_id}/finance`}>{item.workspaces.name}</Link>
-              <span>{positionLabels[item.position]}</span>
+              <div className="workspace-row-links">
+                <span>{positionLabels[item.position]}</span>
+                {item.workspace_kind === "ORGANISASI" && <Link href={`/workspace/${item.workspace_id}`}>
+                  {item.role === "ADMIN" ? "Kelola workspace" : "Sub-event"}
+                </Link>}
+              </div>
             </li>
           ))}
         </ul>
@@ -52,6 +47,11 @@ export default async function WorkspacePage() {
           Hubungi pengelola panitia untuk mendapatkan akses.
         </p>
       )}
+      {!error && !hasPersonal && <section className="personal-workspace" aria-labelledby="personal-workspace-heading">
+        <h2 id="personal-workspace-heading">Workspace personal</h2>
+        <p className="team-muted">Catat kas pribadi di workspace yang hanya bisa kamu akses.</p>
+        <NameForm />
+      </section>}
     </main>
   );
 }

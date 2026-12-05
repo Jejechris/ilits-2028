@@ -7,7 +7,9 @@ import { amount, ChangeForm, day, Expand, reason } from "./forms";
 const auditTime = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 const fallbackWindow = 24 * 60 * 60 * 1000;
 
-function Entry({ workspace, entry, user, admin }: { workspace: string; entry: LedgerEntry; user: string; admin: boolean }) {
+function Entry({ workspace, entry, user, admin, personal }: {
+  workspace: string; entry: LedgerEntry; user: string; admin: boolean; personal: boolean;
+}) {
   const own = entry.created_by === user;
   const canFallback = Date.now() >= Date.parse(entry.created_at) + fallbackWindow;
   const hidden = { id: entry.id };
@@ -22,7 +24,7 @@ function Entry({ workspace, entry, user, admin }: { workspace: string; entry: Le
         <div className="ledger-value">
           <strong>{rupiah(entry.amount)}</strong>
           <span className="finance-status" data-status={entry.status}>
-            {statusLabels[entry.status]}{entry.self_approved ? " sendiri" : ""}
+            {personal && entry.status === "APPROVED" ? "Tercatat" : statusLabels[entry.status]}{entry.self_approved ? " sendiri" : ""}
           </span>
         </div>
       </div>
@@ -56,8 +58,8 @@ function Entry({ workspace, entry, user, admin }: { workspace: string; entry: Le
   );
 }
 
-export function Ledger({ workspace, data, user, admin, page }: {
-  workspace: string; data: FinanceDetail; user: string; admin: boolean; page: number;
+export function Ledger({ workspace, data, user, admin, personal, page }: {
+  workspace: string; data: FinanceDetail; user: string; admin: boolean; personal: boolean; page: number;
 }) {
   const activeCategories = data.categories.filter((category) => !category.archived).map((item) => ({
     ...item,
@@ -71,7 +73,7 @@ export function Ledger({ workspace, data, user, admin, page }: {
       </div>
       {activeCategories.length ? (
         <div className="finance-entry-form">
-          <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()}
+          <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()} submitLabel={personal ? "Catat transaksi" : undefined}
             transaction={{ categories: activeCategories, goals: data.goals.filter((goal) => !goal.completed) }}
             fields={[amount, day, { name: "note", label: "Keterangan", maxLength: 500 }]} />
         </div>
@@ -80,7 +82,7 @@ export function Ledger({ workspace, data, user, admin, page }: {
       </p>}
       {data.transactions.length ? (
         <ul className="finance-list">
-          {data.transactions.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} />)}
+          {data.transactions.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} personal={personal} />)}
         </ul>
       ) : <p className="finance-empty">Belum ada transaksi di halaman ini.</p>}
       {(page > 0 || data.has_next) && <nav className="finance-pages" aria-label="Halaman transaksi">

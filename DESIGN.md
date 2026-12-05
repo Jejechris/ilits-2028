@@ -7,3 +7,7 @@ Warna utama biru `#183e87`, latar identitas `#102858`, dan latar halaman `#f4f6f
 ## Keuangan
 
 Ringkasan kas berada dalam satu bidang biru tua. Izin detail menentukan apakah navigasi modul dan riwayat transaksi ditampilkan. Baris transaksi menempatkan keterangan dan nominal dalam dua kolom pada desktop dan menumpuknya di ponsel. Formulir pengelolaan dan jejak audit dapat dibuka dari bagian yang terkait. Gunakan teks status agar informasi tetap terbaca tanpa mengandalkan warna.
+
+## Workspace dan jabatan
+
+Daftar workspace memberi jalur langsung ke keuangan serta tautan ke pengelolaan organisasi atau sub-event. Halaman organisasi mengelompokkan sub-event dan anggota dalam dua bagian dengan baris tanpa kartu. Pada desktop jabatan dan penugasan sejajar dengan nama anggota. Pada ponsel keduanya berada di bawah nama. Formulir pencabutan akses dibuka dari baris anggota terkait.

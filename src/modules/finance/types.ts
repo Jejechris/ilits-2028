@@ -53,7 +53,7 @@ export interface LedgerEntry {
   category_detail: string | null;
   maker: string;
   self_approved: boolean;
-  audit: Array<{ action: FinanceAction; at: string; actor: string; reason: string | null; self_approved: boolean }>;
+  audit: Array<{ action: FinanceAction | "PERSONAL_RECORD"; at: string; actor: string; reason: string | null; self_approved: boolean }>;
 }
 export interface FinanceDetail {
   transactions: LedgerEntry[];
@@ -81,7 +81,7 @@ export const statusLabels: Record<EntryStatus, string> = {
   VOID: "Dibatalkan",
 };
 
-export const actionLabels: Record<FinanceAction, string> = {
+export const actionLabels: Record<FinanceAction | "PERSONAL_RECORD", string> = {
   CATEGORY_CREATE: "Tambah kategori",
   CATEGORY_RENAME: "Simpan nama kategori",
   CATEGORY_ARCHIVE: "Arsipkan kategori",
@@ -100,6 +100,7 @@ export const actionLabels: Record<FinanceAction, string> = {
   SELF_APPROVE: "Setujui pengajuan sendiri",
   REJECT: "Tolak transaksi",
   VOID: "Batalkan transaksi",
+  PERSONAL_RECORD: "Dicatat oleh pemilik",
 };
 
 const digits = new Intl.NumberFormat("id-ID");

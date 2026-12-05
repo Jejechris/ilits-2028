@@ -1,23 +1,32 @@
-import type { Membership } from "@/modules/access/policy";
+import type { Membership, OrganizationPosition, WorkspaceKind } from "@/modules/access/policy";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 
 export interface Database {
   public: {
     Tables: {
       workspace_members: {
-        Row: { workspace_id: string; user_id: string; role: Membership["role"]; position: Membership["position"] };
+        Row: {
+          workspace_id: string; user_id: string; role: Membership["role"]; position: Membership["position"];
+          workspace_kind: WorkspaceKind; sub_event_id: string | null;
+        };
         Insert: never;
         Update: never;
         Relationships: [{
           foreignKeyName: "workspace_members_workspace_id_fkey";
-          columns: ["workspace_id"];
+          columns: ["workspace_id", "workspace_kind"];
           isOneToOne: false;
           referencedRelation: "workspaces";
-          referencedColumns: ["id"];
+          referencedColumns: ["id", "kind"];
         }];
       };
       workspaces: {
-        Row: { id: string; name: string; created_at: string };
+        Row: { id: string; name: string; kind: WorkspaceKind; created_at: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      event_sub_events: {
+        Row: { id: string; workspace_id: string; workspace_kind: WorkspaceKind; name: string; created_at: string };
         Insert: never;
         Update: never;
         Relationships: [];
@@ -25,6 +34,22 @@ export interface Database {
     };
     Views: Record<never, never>;
     Functions: {
+      workspace_personal_create: { Args: { p_name: string }; Returns: string };
+      workspace_sub_event_create: { Args: { p_workspace: string; p_name: string }; Returns: string };
+      workspace_roster: {
+        Args: { p_workspace: string };
+        Returns: Array<{
+          id: string; email: string | null; role: Membership["role"]; position: OrganizationPosition;
+          sub_event_id: string | null; verified: boolean;
+        }>;
+      };
+      workspace_member_write: {
+        Args: {
+          p_workspace: string; p_member: string | null; p_email: string | null;
+          p_position: OrganizationPosition | null; p_sub_event: string | null; p_remove: boolean;
+        };
+        Returns: string;
+      };
       finance_summary: { Args: { p_workspace: string }; Returns: Summary };
       finance_detail: { Args: { p_workspace: string; p_page?: number }; Returns: FinanceDetail };
       finance_write: {

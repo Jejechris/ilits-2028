@@ -22,9 +22,10 @@ interface Props {
   hidden?: Record<string, string>;
   transaction?: { categories: Category[]; goals: Named[] };
   compact?: boolean;
+  submitLabel?: string;
 }
 
-export function FinanceForm({ workspace, action, request, fields = [], hidden, transaction, compact }: Props) {
+export function FinanceForm({ workspace, action, request, fields = [], hidden, transaction, compact, submitLabel }: Props) {
   const [state, submit, pending] = useActionState(writeFinance.bind(null, workspace, action), { request });
   const [selected, setSelected] = useState<{ request: string; id: string }>();
   const category = selected?.request === state.request
@@ -105,7 +106,7 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
         {state.error && <p role="alert" className="error">{state.error}</p>}
         {state.message && <p role="status" className="finance-success">{state.message}</p>}
         <button className={compact && action !== "APPROVE" ? "secondary" : "primary"} disabled={pending}>
-          {pending ? "Menyimpan…" : actionLabels[action]}
+          {pending ? "Menyimpan…" : submitLabel ?? actionLabels[action]}
         </button>
       </div>
     </form>

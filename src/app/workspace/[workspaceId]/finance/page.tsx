@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { can, isItsEmail, positionLabels, type Membership } from "@/modules/access/policy";
+import { can, positionLabels } from "@/modules/access/policy";
+import { requireWorkspace } from "@/modules/access/server";
 import { calendarDay, kindLabels, rupiah, statusLabels, type EntryStatus, type FinanceDetail } from "@/modules/finance/types";
 import { Budgets, Categories, Dues, Goals } from "./management";
 import { Ledger } from "./ledger";
@@ -64,23 +63,12 @@ export default async function FinancePage({ params, searchParams }: {
   searchParams: Promise<{ view?: string; page?: string }>;
 }) {
   const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(workspaceId)) notFound();
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) redirect("/login");
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) redirect("/login");
-
-  const { data: member, error: accessError } = await supabase.from("workspace_members")
-    .select("role, position, workspaces!inner(name)")
-    .eq("workspace_id", workspaceId).eq("user_id", user.id)
-    .maybeSingle<{ role: Membership["role"]; position: Membership["position"]; workspaces: { name: string } }>();
-  if (accessError) throw new Error("Keanggotaan workspace belum dapat dimuat.");
-  if (!member) notFound();
-
-  const membership = { workspaceId, role: member.role, position: member.position };
+  const { supabase, user, membership, name } = await requireWorkspace(workspaceId);
   const showDetail = can(membership, workspaceId, "finance.detail");
-  const admin = can(membership, workspaceId, "finance.approve");
-  const view = query.view && Object.hasOwn(views, query.view) ? query.view as keyof typeof views : "transaksi";
+  const admin = can(membership, workspaceId, "finance.configure");
+  const personal = membership.kind === "PERSONAL";
+  const tabs = Object.entries(views).filter(([key]) => key !== "iuran" || !personal);
+  const view = tabs.find(([key]) => key === query.view)?.[0] ?? "transaksi";
   const page = view === "transaksi" && /^\d{1,5}$/.test(query.page ?? "") ? Number(query.page) : 0;
   const [summary, detail] = await Promise.all([
     supabase.rpc("finance_summary", { p_workspace: workspaceId }),
@@ -92,7 +80,7 @@ export default async function FinancePage({ params, searchParams }: {
       <header className="finance-header">
         <Link href="/workspace" className="finance-back">Semua workspace</Link>
         <h1>Keuangan</h1>
-        <p>{member.workspaces.name} · {positionLabels[member.position]}</p>
+        <p>{name} · {positionLabels[membership.position]}</p>
       </header>
       {summary.data ? (
         <dl className="finance-summary" aria-label="Ringkasan kas">
@@ -102,7 +90,7 @@ export default async function FinancePage({ params, searchParams }: {
         </dl>
       ) : <p role="alert" className="error">Ringkasan kas belum dapat dimuat. Muat ulang halaman.</p>}
       {showDetail && <nav className="finance-tabs" aria-label="Modul keuangan">
-        {Object.entries(views).map(([key, label]) => (
+        {tabs.map(([key, label]) => (
           <Link key={key} aria-current={key === view ? "page" : undefined} href={`?view=${key}`}>{label}</Link>
         ))}
       </nav>}
@@ -113,7 +101,7 @@ export default async function FinancePage({ params, searchParams }: {
         view === "iuran" ? <Dues workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "kategori" ? <Categories workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "laporan" ? <Report data={detail.data} /> :
-        <Ledger workspace={workspaceId} data={detail.data} admin={admin} user={user.id} page={page} />
+        <Ledger workspace={workspaceId} data={detail.data} admin={admin} personal={personal} user={user.id} page={page} />
       )}
     </main>
   );

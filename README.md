@@ -1,6 +1,6 @@
 # INI LHO ITS! 2028
 
-Platform operasional panitia ILITS. Fase 1 menyediakan pencatatan kas untuk workspace organisasi, termasuk kategori, anggaran, target simpanan, iuran, laporan, dan jejak audit transaksi.
+Platform operasional panitia ILITS. Fase 2 menyediakan workspace organisasi dan personal, pengelolaan anggota dan penugasan sub-event, serta pencatatan kas dengan jejak audit.
 
 ## Menjalankan lokal
 
@@ -24,7 +24,13 @@ GitHub Actions menjalankan lint, type-check, unit test, build, beserta migration
 
 Gunakan proyek `ilits-2028` terpisah. Pastikan target `npx supabase link` adalah proyek baru sebelum menerapkan migration dengan `npx supabase db push --remote`. Aktifkan Confirm email, nonaktifkan anonymous sign-in, dan aktifkan Auth Hook **Before User Created** untuk `private.restrict_signup_email` setelah migration diterapkan. Pasang isi `supabase/templates/otp.html` untuk template **Confirm signup** dan **Magic link**, dengan panjang OTP 6 digit dan kedaluwarsa 600 detik. Gunakan SMTP terotorisasi agar email bisa diterima akun ITS. Set Site URL ke alamat aplikasi dan isi URL serta publishable key di lingkungan aplikasi. Uji domain yang ditolak dan pengiriman OTP sebelum membuka akses panitia.
 
-Pendaftaran email tidak memberi keanggotaan. Pada Fase 0, operator proyek menyiapkan workspace dan keanggotaan demo dengan akun sintetis di lingkungan uji. UI pengelolaan anggota dijadwalkan untuk Fase 2. Migration menjadi sumber perubahan skema. CI memakai database yang dapat dibuang. Jika rilis aplikasi perlu dipulihkan, kembalikan versi aplikasi dan gunakan migration koreksi untuk perubahan skema yang sudah dipakai.
+Pendaftaran email tidak memberi keanggotaan organisasi. Setelah calon admin pertama menyelesaikan login OTP, operator database dapat membuat workspace organisasi sekaligus menetapkan Kadiv dari SQL Editor proyek yang benar. Ganti nama dan email contoh sebelum menjalankan perintah berikut.
+
+```sql
+select private.bootstrap_organization('ILITS 2028', 'admin@student.its.ac.id');
+```
+
+Lakukan bootstrap sekali per workspace. Setelah itu Kadiv dan Wakadiv mengurus anggota dan sub-event dari aplikasi. Migration menjadi sumber perubahan skema. CI memakai database yang dapat dibuang. Jika rilis aplikasi perlu dipulihkan, kembalikan versi aplikasi dan gunakan migration koreksi untuk perubahan skema yang sudah dipakai.
 
 ## Kontrak akses
 
@@ -34,7 +40,11 @@ Pendaftaran email tidak memberi keanggotaan. Pada Fase 0, operator proyek menyia
 | Staff Ahli | `MEMBER` | Ya | Ya | — |
 | Staff | `MEMBER` | Ya | — | — |
 
-RLS membatasi pembacaan workspace ke pengguna dengan email ITS terverifikasi. Pilih workspace dari halaman awal untuk membuka modul keuangan. Staff hanya melihat total masuk, total keluar, dan saldo berjalan. Staff Ahli dapat membaca detail dan mengajukan transaksi. Kadiv dan Wakadiv mengurus kategori, anggaran, transfer limit, target, dan iuran. Penugasan Staff ke satu sub-event dan pengelolaan anggota dijadwalkan untuk Fase 2.
+RLS membatasi pembacaan workspace ke anggota dengan email ITS terverifikasi. Pilih nama workspace dari halaman awal untuk membuka keuangan. Staff hanya melihat total masuk, total keluar, dan saldo berjalan. Staff Ahli dapat membaca detail dan mengajukan transaksi. Kadiv dan Wakadiv mengurus kategori, anggaran, transfer limit, target, dan iuran.
+
+Di `Kelola workspace`, admin dapat menambah anggota yang sudah memverifikasi email ITS, mengganti jabatan atau penugasan, dan mencabut akses. Staff ditugaskan ke satu sub-event organisasi. Staff Ahli dan admin melihat semua sub-event di workspace, sedangkan Staff lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi ditolak.
+
+Setiap akun ITS terverifikasi dapat membuat satu workspace personal. Hanya pemilik yang dapat membukanya, dan transaksi pribadi langsung dicatat dengan audit `PERSONAL_RECORD`. Iuran dan pengelolaan anggota tersedia di workspace organisasi. Rundown dan progres sub-event masuk Fase 3.
 
 Semua transaksi organisasi dimulai sebagai `PENDING`. Persetujuan biasa memerlukan admin lain dengan `approved_by != created_by`. Fallback tersedia **24 jam** sejak pengajuan selama transaksi masih `PENDING`. Admin pembuat harus memilih persetujuan sendiri dan memasukkan alasan. Audit menyimpan `self_approved: true`, pelaku, waktu, dan alasan. Transaksi `VOID` tetap tercatat di audit dan keluar dari realisasi kas.
 

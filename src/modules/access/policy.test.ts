@@ -13,9 +13,9 @@ describe("domain email ITS", () => {
 });
 
 describe("akses workspace", () => {
-  const admin: Membership = { workspaceId: "a", role: "ADMIN", position: "KADIV" };
+  const admin: Membership = { workspaceId: "a", kind: "ORGANISASI", role: "ADMIN", position: "KADIV" };
   const deputy: Membership = { ...admin, position: "WAKADIV" };
-  const staff: Membership = { workspaceId: "a", role: "MEMBER", position: "STAFF" };
+  const staff: Membership = { workspaceId: "a", kind: "ORGANISASI", role: "MEMBER", position: "STAFF" };
   const expert: Membership = { ...staff, position: "STAFF_AHLI" };
 
   it("membatasi akses berdasarkan keanggotaan workspace", () => {
@@ -41,5 +41,14 @@ describe("akses workspace", () => {
 
   it("menolak kombinasi ADMIN dan STAFF", () => {
     expect(can({ ...staff, role: "ADMIN" }, "a", "finance.approve")).toBe(false);
+  });
+
+  it("memisahkan pemilik personal dari admin organisasi", () => {
+    const owner: Membership = { workspaceId: "p", kind: "PERSONAL", role: "ADMIN", position: "OWNER" };
+    expect(can(owner, "p", "finance.configure")).toBe(true);
+    expect(can(owner, "p", "finance.submit")).toBe(true);
+    expect(can(owner, "p", "finance.approve")).toBe(false);
+    expect(can(owner, "p", "workspace.manage")).toBe(false);
+    expect(can({ ...owner, kind: "ORGANISASI" }, "p", "finance.submit")).toBe(false);
   });
 });
