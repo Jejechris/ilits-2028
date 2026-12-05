@@ -3,7 +3,7 @@
 import { useActionState, useId, useState } from "react";
 import { organizationPositions } from "@/modules/access/organization-positions";
 import { positionLabels, type OrganizationPosition } from "@/modules/access/policy";
-import { changeMember, createPersonal, createSubEvent, type WorkspaceFormState } from "./membership-actions";
+import { changeMember, createPersonal, createSubEvent, type MemberFields, type WorkspaceFormState } from "./membership-actions";
 
 type SubEvent = { id: string; name: string };
 
@@ -32,21 +32,16 @@ export function NameForm({ workspace }: { workspace?: string }) {
   );
 }
 
-export function MemberForm({ workspace, events, member }: {
-  workspace: string;
-  events: SubEvent[];
-  member?: { id: string; position: OrganizationPosition; sub_event_id: string | null };
-}) {
-  const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member?.id ?? null, false), {});
-  const [position, setPosition] = useState<OrganizationPosition | "">(member?.position ?? "");
+function MemberInputs({ events, existing, values }: { events: SubEvent[]; existing: boolean; values: MemberFields }) {
+  const [position, setPosition] = useState(values.position);
   const id = useId();
 
   return (
-    <form action={action} className="team-form">
       <div className="team-fields">
-        {!member && <div className="team-field">
+        {!existing && <div className="team-field">
           <label htmlFor={id + "email"}>Email ITS anggota</label>
-          <input id={id + "email"} name="email" type="email" placeholder="nama@student.its.ac.id" maxLength={254} required />
+          <input id={id + "email"} name="email" type="email" placeholder="nama@student.its.ac.id" maxLength={254}
+            defaultValue={values.email} required />
         </div>}
         <div className="team-field">
           <label htmlFor={id + "position"}>Jabatan</label>
@@ -58,13 +53,27 @@ export function MemberForm({ workspace, events, member }: {
         </div>
         {position === "STAFF" && <div className="team-field">
           <label htmlFor={id + "event"}>Sub-event penugasan</label>
-          <select id={id + "event"} name="sub_event" required defaultValue={member?.sub_event_id ?? ""}>
+          <select id={id + "event"} name="sub_event" required defaultValue={values.subEvent}>
             <option value="" disabled>Pilih sub-event</option>
             {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
           </select>
           {!events.length && <p className="team-muted">Tambahkan sub-event sebelum menugaskan Staff.</p>}
         </div>}
       </div>
+  );
+}
+
+export function MemberForm({ workspace, events, member }: {
+  workspace: string;
+  events: SubEvent[];
+  member?: { id: string; position: OrganizationPosition; sub_event_id: string | null };
+}) {
+  const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member?.id ?? null, false), {});
+  const values = state.values ?? { email: "", position: member?.position ?? "", subEvent: member?.sub_event_id ?? "" };
+
+  return (
+    <form action={action} className="team-form">
+      <MemberInputs key={state.revision ?? 0} events={events} existing={Boolean(member)} values={values} />
       <Feedback state={state} />
       <button className="primary" disabled={pending}>{pending ? "Menyimpan…" : member ? "Simpan keanggotaan" : "Tambah anggota"}</button>
     </form>

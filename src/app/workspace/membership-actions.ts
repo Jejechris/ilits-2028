@@ -11,6 +11,17 @@ export interface WorkspaceFormState {
   message?: string;
 }
 
+export interface MemberFields {
+  email: string;
+  position: OrganizationPosition | "";
+  subEvent: string;
+}
+
+export interface MemberFormState extends WorkspaceFormState {
+  revision?: number;
+  values?: MemberFields;
+}
+
 function failure(error: { code: string; message: string }): WorkspaceFormState {
   if (error.code === "P0001" || error.code === "42501") return { error: error.message };
   if (error.code === "23505") return { error: "Nama atau anggota sudah terdaftar." };
@@ -39,24 +50,31 @@ export async function changeMember(
   workspace: string,
   member: string | null,
   remove: boolean,
-  _: WorkspaceFormState,
+  previous: MemberFormState,
   form: FormData,
-): Promise<WorkspaceFormState> {
+): Promise<MemberFormState> {
   const { supabase, user } = await requireItsSession();
+  const revision = (previous.revision ?? 0) + 1;
   const position = String(form.get("position") ?? "") as OrganizationPosition;
-  if (!remove && !organizationPositions.includes(position)) return { error: "Pilih jabatan organisasi." };
+  const values: MemberFields = {
+    email: String(form.get("email") ?? "").trim(),
+    position: organizationPositions.includes(position) ? position : "",
+    subEvent: position === "STAFF" ? String(form.get("sub_event") ?? "") : "",
+  };
+  if (!remove && !values.position) return { revision, values, error: "Pilih jabatan organisasi." };
   const { error } = await supabase.rpc("workspace_member_write", {
     p_workspace: workspace,
     p_member: member,
-    p_email: member ? null : String(form.get("email") ?? "").trim(),
-    p_position: remove ? null : position,
-    p_sub_event: !remove && position === "STAFF" ? String(form.get("sub_event") ?? "") || null : null,
+    p_email: member ? null : values.email,
+    p_position: !remove && values.position ? values.position : null,
+    p_sub_event: !remove ? values.subEvent || null : null,
     p_remove: remove,
   });
-  if (error) return failure(error);
+  if (error) return { revision, values, ...failure(error) };
 
   revalidatePath("/workspace");
-  revalidatePath(`/workspace/${workspace}`, "layout");
+  revalidatePath(`/workspace/${workspace}`);
+  revalidatePath(`/workspace/${workspace}/finance`);
   if (remove && member === user.id) redirect("/workspace");
-  return { message: remove ? "Akses anggota dicabut." : member ? "Jabatan dan penugasan disimpan." : "Anggota ditambahkan." };
+  return { revision, message: remove ? "Akses anggota dicabut." : member ? "Jabatan dan penugasan disimpan." : "Anggota ditambahkan." };
 }

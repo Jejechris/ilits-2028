@@ -116,6 +116,8 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await invite.getByRole("button", { name: "Tambah anggota" }).click();
     const rosterRow = page.getByRole("listitem").filter({ hasText: newEmail });
     await expect(rosterRow).toContainText("DEMO Safari");
+    await expect(invite.getByLabel("Jabatan", { exact: true })).toHaveValue("");
+    await expect(invite.getByLabel("Sub-event penugasan")).toHaveCount(0);
 
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: 850 });
