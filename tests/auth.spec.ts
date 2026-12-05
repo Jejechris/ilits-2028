@@ -137,7 +137,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     const hub = page.getByRole("navigation", { name: "Event Hub" });
     await hub.getByRole("link", { name: "Pos lapangan" }).click();
     await expect(page.getByRole("heading", { name: "Pos lapangan" })).toBeVisible();
-    await page.getByRole("button", { name: "Tambah pos" }).click();
+    await page.getByRole("link", { name: "Tambah pos" }).click();
     await page.getByLabel("Nama pos", { exact: true }).fill("DEMO Registrasi");
     await page.getByLabel("Lokasi pos (opsional)").fill("DEMO Pintu utama");
     await page.getByRole("button", { name: "Simpan pos" }).click();
@@ -147,20 +147,21 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
 
     await hub.getByRole("link", { name: "Progres tugas" }).click();
     await expect(page.getByRole("heading", { name: "Progres tugas" })).toBeVisible();
-    await page.getByRole("button", { name: "Tambah tugas" }).click();
+    await page.getByRole("link", { name: "Tambah tugas" }).click();
+    await expect(page).toHaveURL(/open=new-task/);
     await page.getByLabel("Nama tugas").fill("DEMO Siapkan meja");
     await page.getByLabel("Penanggung jawab").selectOption(newMember);
     await page.getByLabel("Pos tugas (opsional)").selectOption({ label: "DEMO Registrasi" });
     await page.getByRole("button", { name: "Simpan tugas" }).click();
     await expect(page.getByRole("heading", { name: "DEMO Siapkan meja" })).toBeVisible();
-    await page.getByRole("button", { name: "Ajukan progres" }).click();
+    await page.getByRole("link", { name: "Ajukan progres" }).click();
     await page.getByRole("radio", { name: "Kustom" }).check();
     await page.getByLabel("Progres kustom (%)").fill("82");
     await page.getByRole("button", { name: "Kirim pengajuan" }).click();
     await expect(page.getByText("Usulan 82%")).toBeVisible();
     await page.getByRole("button", { name: "Setujui progres" }).click();
     await expect(page.getByRole("progressbar")).toHaveAttribute("value", "82");
-    await page.getByRole("button", { name: "Riwayat progres" }).click();
+    await page.getByRole("link", { name: "Riwayat progres" }).click();
     await expect(page.getByText("0% → 82% · Disetujui")).toBeVisible();
 
     for (const width of [390, 1366]) {

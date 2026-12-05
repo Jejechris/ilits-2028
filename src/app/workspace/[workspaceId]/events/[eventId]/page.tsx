@@ -14,9 +14,9 @@ const tabs = [
 
 export default async function EventPage({ params, searchParams }: {
   params: Promise<{ workspaceId: string; eventId: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; open?: string }>;
 }) {
-  const [{ workspaceId, eventId }, { view }] = await Promise.all([params, searchParams]);
+  const [{ workspaceId, eventId }, { view, open }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(eventId)) notFound();
   const { supabase, membership, name } = await requireWorkspace(workspaceId);
   const scope = { workspace: workspaceId, event: eventId };
@@ -50,9 +50,9 @@ export default async function EventPage({ params, searchParams }: {
         {tabs.map(({ id, label }) => <Link key={id} href={`?view=${id}`} aria-current={tab === id ? "page" : undefined}>{label}</Link>)}
       </nav>
       {detail ? (
-        tab === "rundown" ? <Rundown scope={scope} detail={detail} admin={admin} /> :
-        tab === "pos" ? <Stations scope={scope} detail={detail} admin={admin} /> :
-        <Progress scope={scope} detail={detail} admin={admin} />
+        tab === "rundown" ? <Rundown scope={scope} detail={detail} admin={admin} opened={open} /> :
+        tab === "pos" ? <Stations scope={scope} detail={detail} admin={admin} opened={open} /> :
+        <Progress scope={scope} detail={detail} admin={admin} opened={open} />
       ) : <p role="alert" className="error">Event Hub belum dapat dimuat. Muat ulang halaman.</p>}
     </main>
   );

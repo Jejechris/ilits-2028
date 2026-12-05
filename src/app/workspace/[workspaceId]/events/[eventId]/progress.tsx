@@ -14,7 +14,9 @@ function TaskForm({ scope, detail, task }: { scope: EventScope; detail: EventDet
     fields={fields} hidden={task ? { id: task.id } : undefined} />;
 }
 
-function TaskRow({ scope, task, detail, admin }: { scope: EventScope; task: EventTask; detail: EventDetail; admin: boolean }) {
+function TaskRow({ scope, task, detail, admin, opened }: {
+  scope: EventScope; task: EventTask; detail: EventDetail; admin: boolean; opened?: string;
+}) {
   const waiting = task.history.find((update) => update.status === "PENDING");
   return (
     <li className="event-task">
@@ -36,7 +38,7 @@ function TaskRow({ scope, task, detail, admin }: { scope: EventScope; task: Even
             <div className="event-review-actions">
               <EventForm scope={scope} command="PROGRESS_REVIEW" request={randomUUID()} label="Setujui progres"
                 hidden={{ id: waiting.id, approve: "true" }} />
-              <EventDisclosure label="Tolak pengajuan">
+              <EventDisclosure label="Tolak pengajuan" view="progres" panel={`reject-${task.id}`} opened={opened}>
                 <EventForm scope={scope} command="PROGRESS_REVIEW" request={randomUUID()} label="Tolak progres"
                   hidden={{ id: waiting.id, approve: "false" }} fields={[{ key: "note", label: "Alasan penolakan", length: 500 }]} />
               </EventDisclosure>
@@ -44,14 +46,14 @@ function TaskRow({ scope, task, detail, admin }: { scope: EventScope; task: Even
           )}
         </div>
       ) : (
-        <EventDisclosure label="Ajukan progres">
+        <EventDisclosure label="Ajukan progres" view="progres" panel={`progress-${task.id}`} opened={opened}>
           <EventForm scope={scope} command="PROGRESS_PROPOSE" request={randomUUID()} label="Kirim pengajuan"
             progress hidden={{ task: task.id }}
             fields={[{ key: "note", label: "Catatan progres (opsional)", optional: true, length: 500 }]} />
         </EventDisclosure>
       )}
       {task.history.length > 0 && (
-        <EventDisclosure label="Riwayat progres" quiet>
+        <EventDisclosure label="Riwayat progres" view="progres" panel={`history-${task.id}`} opened={opened} quiet>
           <ol className="event-history">
             {task.history.map((update) => (
               <li key={update.id}>
@@ -67,14 +69,14 @@ function TaskRow({ scope, task, detail, admin }: { scope: EventScope; task: Even
           </ol>
         </EventDisclosure>
       )}
-      {admin && <EventDisclosure label="Edit tugas" quiet>
+      {admin && <EventDisclosure label="Edit tugas" view="progres" panel={`edit-task-${task.id}`} opened={opened} quiet>
         <TaskForm scope={scope} detail={detail} task={task} />
       </EventDisclosure>}
     </li>
   );
 }
 
-export function Progress({ scope, detail, admin }: { scope: EventScope; detail: EventDetail; admin: boolean }) {
+export function Progress({ scope, detail, admin, opened }: { scope: EventScope; detail: EventDetail; admin: boolean; opened?: string }) {
   const tasks = [...detail.tasks].sort((left, right) =>
     Number(right.history.some(({ status }) => status === "PENDING")) - Number(left.history.some(({ status }) => status === "PENDING")));
   return (
@@ -82,10 +84,12 @@ export function Progress({ scope, detail, admin }: { scope: EventScope; detail: 
       <h2 id="event-progress">Progres tugas</h2>
       {tasks.length ? (
         <ul className="team-list event-list">
-          {tasks.map((task) => <TaskRow key={task.id} scope={scope} task={task} detail={detail} admin={admin} />)}
+          {tasks.map((task) => <TaskRow key={task.id} scope={scope} task={task} detail={detail} admin={admin} opened={opened} />)}
         </ul>
       ) : <p className="team-muted">Belum ada tugas untuk sub-event ini.</p>}
-      {admin && <EventDisclosure label="Tambah tugas"><TaskForm scope={scope} detail={detail} /></EventDisclosure>}
+      {admin && <EventDisclosure label="Tambah tugas" view="progres" panel="new-task" opened={opened}>
+        <TaskForm scope={scope} detail={detail} />
+      </EventDisclosure>}
     </section>
   );
 }

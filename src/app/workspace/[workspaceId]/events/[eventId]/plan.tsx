@@ -26,7 +26,7 @@ function StationForm({ scope, station }: { scope: EventScope; station?: Station 
     ]} />;
 }
 
-export function Rundown({ scope, detail, admin }: { scope: EventScope; detail: EventDetail; admin: boolean }) {
+export function Rundown({ scope, detail, admin, opened }: { scope: EventScope; detail: EventDetail; admin: boolean; opened?: string }) {
   return (
     <section className="team-section event-section" aria-labelledby="event-rundown">
       <h2 id="event-rundown">Rundown <span className="event-timezone">WIB</span></h2>
@@ -42,18 +42,22 @@ export function Rundown({ scope, detail, admin }: { scope: EventScope; detail: E
                 <h3>{item.title}</h3>
                 {item.station && <p className="team-muted">{item.station}</p>}
                 {item.note && <p>{item.note}</p>}
-                {admin && <EventDisclosure label="Edit agenda" quiet><RundownForm scope={scope} detail={detail} item={item} /></EventDisclosure>}
+                {admin && <EventDisclosure label="Edit agenda" view="rundown" panel={`edit-agenda-${item.id}`} opened={opened} quiet>
+                  <RundownForm scope={scope} detail={detail} item={item} />
+                </EventDisclosure>}
               </div>
             </li>
           ))}
         </ol>
       ) : <p className="team-muted">Belum ada rundown untuk sub-event ini.</p>}
-      {admin && <EventDisclosure label="Tambah agenda"><RundownForm scope={scope} detail={detail} /></EventDisclosure>}
+      {admin && <EventDisclosure label="Tambah agenda" view="rundown" panel="new-agenda" opened={opened}>
+        <RundownForm scope={scope} detail={detail} />
+      </EventDisclosure>}
     </section>
   );
 }
 
-export function Stations({ scope, detail, admin }: { scope: EventScope; detail: EventDetail; admin: boolean }) {
+export function Stations({ scope, detail, admin, opened }: { scope: EventScope; detail: EventDetail; admin: boolean; opened?: string }) {
   return (
     <section className="team-section event-section" aria-labelledby="event-stations">
       <h2 id="event-stations">Pos lapangan</h2>
@@ -69,13 +73,17 @@ export function Stations({ scope, detail, admin }: { scope: EventScope; detail: 
               <div className="event-review-actions">
                 <EventForm scope={scope} command="STATION_CHECK" request={randomUUID()} label={station.ready ? "Tandai belum siap" : "Tandai siap"}
                   hidden={{ id: station.id, ready: String(!station.ready) }} />
-                <EventDisclosure label="Edit pos" quiet><StationForm scope={scope} station={station} /></EventDisclosure>
+                <EventDisclosure label="Edit pos" view="pos" panel={`edit-station-${station.id}`} opened={opened} quiet>
+                  <StationForm scope={scope} station={station} />
+                </EventDisclosure>
               </div>
             )}
           </li>
         ))}
       </ul> : <p className="team-muted">Belum ada pos lapangan.</p>}
-      {admin && <EventDisclosure label="Tambah pos"><StationForm scope={scope} /></EventDisclosure>}
+      {admin && <EventDisclosure label="Tambah pos" view="pos" panel="new-station" opened={opened}>
+        <StationForm scope={scope} />
+      </EventDisclosure>}
     </section>
   );
 }
