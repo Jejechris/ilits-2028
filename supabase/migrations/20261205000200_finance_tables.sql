@@ -11,6 +11,7 @@ create table finance.categories (
   workspace_id uuid not null references public.workspaces(id),
   name text not null check (char_length(name) between 1 and 120),
   kind finance.entry_kind not null,
+  archived_at timestamptz,
   unique (workspace_id, id, kind)
 );
 
@@ -20,6 +21,7 @@ create table finance.category_details (
   id uuid primary key default gen_random_uuid(),
   category_id uuid not null references finance.categories(id),
   name text not null check (char_length(name) between 1 and 120),
+  archived_at timestamptz,
   unique (category_id, id)
 );
 
@@ -34,6 +36,7 @@ create table finance.budgets (
   start_day date not null,
   end_day date not null check (end_day >= start_day),
   amount finance.money_amount not null,
+  archived_at timestamptz,
   check (isfinite(start_day) and isfinite(end_day)),
   foreign key (workspace_id, category_id, kind) references finance.categories (workspace_id, id, kind)
 );

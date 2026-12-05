@@ -40,6 +40,8 @@ Semua transaksi organisasi dimulai sebagai `PENDING`. Persetujuan biasa memerluk
 
 Total keluar mencakup pengeluaran dan alokasi ke simpanan, mengikuti cara ITSEWU menghitung saldo tersedia. Laporan hanya menghitung transaksi yang disetujui. Pembayaran iuran diajukan dengan nominal tetap per peserta dan menjadi lunas setelah transaksi disetujui. Mutasi kas dikerjakan lewat RPC SQL dengan sesi pengguna, sehingga aplikasi cukup memakai URL dan publishable key Supabase. Database memeriksa jabatan untuk setiap operasi, menyimpan nominal sebagai desimal, dan menserialisasi perubahan dalam satu workspace agar keputusan serentak dan transfer limit konsisten.
 
+Arsip kategori, subkategori, dan anggaran mempertahankan riwayat. Kategori atau subkategori yang diarsipkan tidak dapat dipilih pada transaksi baru, dan anggaran yang diarsipkan tidak dapat dipakai untuk transfer limit.
+
 CI menjalankan pengujian persetujuan serentak, fallback 24 jam, audit `VOID`, percobaan akses lintas workspace, transfer serentak, simpanan, dan iuran, serta menjalankan pengajuan dari layar keuangan dengan akun sintetis.
 
 ## Atribusi

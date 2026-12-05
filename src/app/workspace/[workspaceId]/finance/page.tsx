@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { can, isItsEmail, positionLabels, type Membership } from "@/modules/access/policy";
-import { kindLabels, rupiah, type FinanceDetail } from "@/modules/finance/types";
+import { calendarDay, kindLabels, rupiah, statusLabels, type EntryStatus, type FinanceDetail } from "@/modules/finance/types";
 import { Budgets, Categories, Dues, Goals } from "./management";
 import { Ledger } from "./ledger";
 import "./finance.css";
@@ -22,6 +22,12 @@ function Report({ data }: { data: FinanceDetail }) {
   return (
     <section className="finance-stack">
       <h2>Laporan kas</h2>
+      <h3>Status transaksi</h3>
+      <ul className="finance-list">
+        {(Object.entries(statusLabels) as Array<[EntryStatus, string]>).map(([status, label]) => (
+          <li className="finance-row" key={status}><span>{label}</span><strong>{data.status_counts[status] ?? 0}</strong></li>
+        ))}
+      </ul>
       <h3>Arus kas bulanan</h3>
       {data.monthly.length ? <ul className="finance-list">
         {data.monthly.map(({ month, income, outgoing, balance }) => (
@@ -42,6 +48,13 @@ function Report({ data }: { data: FinanceDetail }) {
           </li>
         ))}
       </ul> : <p className="finance-empty">Belum ada kategori.</p>}
+      <h3>Pengeluaran di atas rata-rata</h3>
+      {data.above_average.length ? <ul className="finance-list">
+        {data.above_average.map((item) => <li className="finance-row" key={item.id}>
+          <div><strong>{item.note}</strong><p>{calendarDay(item.day)}</p></div>
+          <strong>{rupiah(item.amount)}</strong>
+        </li>)}
+      </ul> : <p className="finance-empty">Belum ada pengeluaran yang melampaui rata-rata.</p>}
     </section>
   );
 }

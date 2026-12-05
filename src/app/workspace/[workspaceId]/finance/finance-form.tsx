@@ -11,6 +11,7 @@ export interface Field {
   options?: Named[];
   required?: boolean;
   maxLength?: number;
+  defaultValue?: string;
 }
 
 interface Props {
@@ -38,27 +39,30 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
         {hidden && Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
         {transaction && (
           <>
-            <label>Kategori
-              <select name="category" required defaultValue="" onChange={(event) => setSelected({ request: state.request, id: event.target.value })}>
+            <div className="finance-field">
+              <label htmlFor={id + "category"}>Kategori</label>
+              <select id={id + "category"} name="category" required defaultValue="" onChange={(event) => setSelected({ request: state.request, id: event.target.value })}>
                 <option value="" disabled>Pilih kategori</option>
                 {transaction.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
-            </label>
+            </div>
             {Boolean(category?.details.length) && (
-              <label key={category?.id}>Subkategori
-                <select name="detail" defaultValue="">
+              <div className="finance-field" key={category?.id}>
+                <label htmlFor={id + "detail"}>Subkategori</label>
+                <select id={id + "detail"} name="detail" defaultValue="">
                   <option value="">Tanpa subkategori</option>
                   {category?.details.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
-              </label>
+              </div>
             )}
             {needsGoal && (
-              <label>Target simpanan
-                <select name="goal" defaultValue="">
+              <div className="finance-field">
+                <label htmlFor={id + "goal"}>Target simpanan</label>
+                <select id={id + "goal"} name="goal" defaultValue="">
                   <option value="">Tanpa target</option>
                   {transaction.goals.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
-              </label>
+              </div>
             )}
           </>
         )}
@@ -77,7 +81,8 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
             );
           }
           return (
-            <label htmlFor={fieldId} key={field.name}>{field.label}
+            <div className="finance-field" key={field.name}>
+              <label htmlFor={fieldId}>{field.label}</label>
               {field.type === "select" ? (
                 <select id={fieldId} name={field.name} required={field.required ?? true} defaultValue="">
                   <option value="" disabled>Pilih</option>
@@ -89,9 +94,10 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
                   inputMode={field.type === "amount" ? "decimal" : undefined}
                   pattern={field.type === "amount" ? "[0-9]+([.][0-9]{1,2})?" : undefined}
                   title={field.type === "amount" ? "Gunakan titik untuk desimal, maksimal dua angka." : undefined}
+                  defaultValue={field.defaultValue}
                   maxLength={field.maxLength ?? (field.type === "amount" ? 16 : 120)} />
               )}
-            </label>
+            </div>
           );
         })}
       </div>

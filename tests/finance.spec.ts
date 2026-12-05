@@ -135,5 +135,29 @@ test("transfer serentak, target simpanan, dan pencatatan iuran", async () => {
   expect(report.goals).toEqual([expect.objectContaining({ id: goal, collected: "25" })]);
   expect(report.dues).toEqual([expect.objectContaining({ id: due, paid: 1, participants: 1 })]);
   expect(report.monthly).toEqual([{ month: "2026-12", income: "50", outgoing: "55", balance: "-5" }]);
+  expect(report.status_counts).toEqual({ APPROVED: 3 });
+  expect(await read(expert, workspace)).toEqual({ income: "50", outgoing: "55", balance: "-5" });
+
+  const finalContribution = { category: saving, goal, amount: "175", day: "2026-12-05", note: "DEMO setoran akhir" };
+  const finalEntry = await command(expert, workspace, "TRANSACTION_SUBMIT", finalContribution);
+  await command(checker, workspace, "APPROVE", { id: finalEntry });
+  expect((await read(expert, workspace, true)).goals).toEqual([expect.objectContaining({ id: goal, completed: true })]);
+  await expect(command(expert, workspace, "TRANSACTION_SUBMIT", finalContribution)).rejects.toThrow();
+  await command(checker, workspace, "VOID", { id: finalEntry, reason: "DEMO koreksi setoran" });
+  expect((await read(expert, workspace, true)).goals).toEqual([expect.objectContaining({ id: goal, completed: false })]);
+
+  await expect(command(maker, workspace, "BUDGET_UPDATE", { id: source, name: "Revisi", amount: "29" })).rejects.toThrow();
+  await command(maker, workspace, "BUDGET_UPDATE", { id: source, name: "Revisi", amount: "65" });
+  await command(maker, workspace, "BUDGET_ARCHIVE", { id: source });
+  await expect(command(maker, workspace, "BUDGET_TRANSFER", { source, destination, amount: "1" })).rejects.toThrow();
+  const detail = await command(maker, workspace, "DETAIL_CREATE", { category: expense, name: "Konsumsi" });
+  await command(maker, workspace, "DETAIL_ARCHIVE", { id: detail });
+  await expect(command(expert, workspace, "TRANSACTION_SUBMIT", {
+    category: expense, detail, amount: "5", day: "2026-12-05", note: "DEMO arsip",
+  })).rejects.toThrow();
+  await command(maker, workspace, "CATEGORY_ARCHIVE", { id: expense });
+  await expect(command(expert, workspace, "TRANSACTION_SUBMIT", {
+    category: expense, amount: "5", day: "2026-12-05", note: "DEMO arsip",
+  })).rejects.toThrow();
   expect(await read(expert, workspace)).toEqual({ income: "50", outgoing: "55", balance: "-5" });
 });

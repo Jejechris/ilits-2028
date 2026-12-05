@@ -33,6 +33,22 @@ begin
   end if;
 
   return jsonb_build_object(
+    'status_counts', (
+      select coalesce(jsonb_object_agg(bucket.status, bucket.total), '{}')
+      from (
+        select status, count(*) as total from finance.transactions where workspace_id = p_workspace group by status
+      ) bucket
+    ),
+    'above_average', (
+      select coalesce(jsonb_agg(to_jsonb(expense) order by expense.day desc, expense.id desc), '[]')
+      from (
+        select id, day, note, trim_scale(amount)::text as amount from finance.transactions
+        where workspace_id = p_workspace and status = 'APPROVED' and kind = 'EXPENSE'
+          and amount > (select avg(amount) from finance.transactions
+            where workspace_id = p_workspace and status = 'APPROVED' and kind = 'EXPENSE')
+        order by day desc, id desc limit 10
+      ) expense
+    ),
     'monthly', (
       select coalesce(jsonb_agg(to_jsonb(month_totals) order by month_totals.month desc), '[]')
       from (
@@ -74,19 +90,20 @@ begin
     ),
     'categories', (
       select coalesce(jsonb_agg(jsonb_build_object(
-        'id', category.id, 'name', category.name, 'kind', category.kind,
+        'id', category.id, 'name', category.name, 'kind', category.kind, 'archived', category.archived_at is not null,
         'approved_total', trim_scale(coalesce((
           select sum(entry.amount) from finance.transactions entry
           where entry.workspace_id = p_workspace and entry.category_id = category.id and entry.status = 'APPROVED'
         ), 0))::text,
-        'details', coalesce((select jsonb_agg(jsonb_build_object('id', detail.id, 'name', detail.name) order by detail.name)
+        'details', coalesce((select jsonb_agg(jsonb_build_object(
+          'id', detail.id, 'name', detail.name, 'archived', detail.archived_at is not null) order by detail.name)
           from finance.category_details detail where detail.category_id = category.id), '[]')
       ) order by category.name), '[]')
       from finance.categories category where category.workspace_id = p_workspace
     ),
     'budgets', (
       select coalesce(jsonb_agg(jsonb_build_object(
-        'id', budget.id, 'name', budget.name, 'category', category.name,
+        'id', budget.id, 'name', budget.name, 'category', category.name, 'archived', budget.archived_at is not null,
         'start_day', budget.start_day, 'end_day', budget.end_day,
         'amount', trim_scale(budget.amount)::text, 'realized', trim_scale(finance.amount_used(budget))::text
       ) order by budget.start_day desc, budget.name), '[]')
@@ -96,17 +113,18 @@ begin
     'goals', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', goal.id, 'name', goal.name, 'amount', trim_scale(goal.amount)::text, 'target_day', goal.target_day,
-        'collected', trim_scale(coalesce((
-          select sum(entry.amount) from finance.transactions entry
-          where entry.workspace_id = p_workspace and entry.goal_id = goal.id and entry.status = 'APPROVED'
-        ), 0))::text
+        'collected', trim_scale(totals.collected)::text, 'completed', totals.collected >= goal.amount
       ) order by goal.name), '[]')
-      from finance.goals goal where goal.workspace_id = p_workspace
+      from finance.goals goal
+      cross join lateral (select finance.goal_collected(p_workspace, goal.id) as collected) totals
+      where goal.workspace_id = p_workspace
     ),
     'dues', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', due.id, 'name', due.name, 'amount', trim_scale(due.amount)::text, 'due_day', due.due_day,
-        'paid', totals.paid, 'participants', totals.participants, 'shares', totals.shares
+        'paid', totals.paid, 'participants', totals.participants, 'shares', totals.shares,
+        'overdue', coalesce(due.due_day < (statement_timestamp() at time zone 'Asia/Jakarta')::date, false)
+          and totals.paid < totals.participants
       ) order by due.name), '[]')
       from finance.dues due
       cross join lateral (

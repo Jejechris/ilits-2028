@@ -32,6 +32,16 @@ as $$
     and entry.day between p_budget.start_day and p_budget.end_day;
 $$;
 
+create function finance.goal_collected(p_workspace uuid, p_goal uuid)
+returns numeric
+language sql stable
+set search_path = ''
+as $$
+  select coalesce(sum(amount), 0)
+  from finance.transactions
+  where workspace_id = p_workspace and goal_id = p_goal and status = 'APPROVED';
+$$;
+
 create function finance.submit(p_workspace uuid, p_action text, p_input jsonb)
 returns uuid
 language plpgsql
@@ -42,6 +52,7 @@ declare
   due finance.dues;
   category finance.categories;
   member uuid;
+  goal finance.goals;
 begin
   if p_action = 'DUES_PAYMENT' then
     select * into due from finance.dues
@@ -63,8 +74,19 @@ begin
     returning id into result;
   else
     select * into category from finance.categories
-    where workspace_id = p_workspace and id = (p_input->>'category')::uuid;
+    where workspace_id = p_workspace and id = (p_input->>'category')::uuid and archived_at is null;
     if not found then raise exception 'Kategori tidak tersedia.'; end if;
+    if nullif(p_input->>'detail', '') is not null and not exists (
+      select 1 from finance.category_details
+      where category_id = category.id and id = (p_input->>'detail')::uuid and archived_at is null
+    ) then
+      raise exception 'Subkategori tidak tersedia.';
+    end if;
+    if nullif(p_input->>'goal', '') is not null then
+      select * into goal from finance.goals where workspace_id = p_workspace and id = (p_input->>'goal')::uuid;
+      if not found or category.kind <> 'SETORAN' then raise exception 'Target simpanan tidak tersedia.'; end if;
+      if finance.goal_collected(p_workspace, goal.id) >= goal.amount then raise exception 'Target simpanan sudah tercapai.'; end if;
+    end if;
 
     insert into finance.transactions (workspace_id, category_id, detail_id, goal_id, kind, amount, day, note, created_by)
     values (p_workspace, category.id, nullif(p_input->>'detail', '')::uuid,
@@ -98,6 +120,12 @@ begin
   end if;
 
   if entry.status <> 'PENDING' then raise exception 'Transaksi sudah diputuskan.'; end if;
+  if p_action in ('APPROVE', 'SELF_APPROVE') and entry.goal_id is not null and exists (
+    select 1 from finance.goals goal where goal.id = entry.goal_id
+      and finance.goal_collected(p_workspace, goal.id) >= goal.amount
+  ) then
+    raise exception 'Target simpanan sudah tercapai. Tolak pengajuan ini jika setoran tidak diperlukan.';
+  end if;
   case p_action
     when 'REJECT' then
       if reason is null then raise exception 'Alasan penolakan wajib diisi.'; end if;
@@ -141,15 +169,38 @@ begin
     when 'DETAIL_CREATE' then
       insert into finance.category_details (category_id, name)
       select id, btrim(p_input->>'name') from finance.categories
-      where workspace_id = p_workspace and id = (p_input->>'category')::uuid
+      where workspace_id = p_workspace and id = (p_input->>'category')::uuid and archived_at is null
       returning id into result;
       if not found then raise exception 'Kategori tidak tersedia.'; end if;
+    when 'CATEGORY_RENAME' then
+      update finance.categories set name = btrim(p_input->>'name')
+      where workspace_id = p_workspace and id = (p_input->>'id')::uuid
+      returning id into result;
+      if not found then raise exception 'Kategori tidak tersedia.'; end if;
+    when 'CATEGORY_ARCHIVE' then
+      update finance.categories set archived_at = statement_timestamp()
+      where workspace_id = p_workspace and id = (p_input->>'id')::uuid and archived_at is null
+      returning id into result;
+      if not found then raise exception 'Kategori aktif tidak tersedia.'; end if;
+    when 'DETAIL_RENAME' then
+      update finance.category_details detail set name = btrim(p_input->>'name')
+      from finance.categories parent
+      where detail.category_id = parent.id and parent.workspace_id = p_workspace and detail.id = (p_input->>'id')::uuid
+      returning detail.id into result;
+      if not found then raise exception 'Subkategori tidak tersedia.'; end if;
+    when 'DETAIL_ARCHIVE' then
+      update finance.category_details detail set archived_at = statement_timestamp()
+      from finance.categories parent
+      where detail.category_id = parent.id and parent.workspace_id = p_workspace
+        and detail.id = (p_input->>'id')::uuid and detail.archived_at is null
+      returning detail.id into result;
+      if not found then raise exception 'Subkategori aktif tidak tersedia.'; end if;
     when 'BUDGET_CREATE' then
       select * into category from finance.categories
-      where workspace_id = p_workspace and id = (p_input->>'category')::uuid;
+      where workspace_id = p_workspace and id = (p_input->>'category')::uuid and archived_at is null;
       if not found then raise exception 'Kategori tidak tersedia.'; end if;
       if exists (select 1 from finance.budgets budget
-        where budget.workspace_id = p_workspace and budget.category_id = category.id
+        where budget.workspace_id = p_workspace and budget.category_id = category.id and budget.archived_at is null
           and budget.start_day <= (p_input->>'end')::date and budget.end_day >= (p_input->>'start')::date) then
         raise exception 'Periode anggaran kategori ini tumpang tindih.';
       end if;
@@ -157,11 +208,25 @@ begin
       values (p_workspace, category.id, category.kind, btrim(p_input->>'name'),
         (p_input->>'start')::date, (p_input->>'end')::date, requested_amount)
       returning id into result;
+    when 'BUDGET_UPDATE' then
+      select * into source_budget from finance.budgets
+      where workspace_id = p_workspace and id = (p_input->>'id')::uuid and archived_at is null;
+      if not found then raise exception 'Anggaran aktif tidak tersedia.'; end if;
+      if requested_amount < finance.amount_used(source_budget) then
+        raise exception 'Limit baru tidak dapat menutup realisasi anggaran.';
+      end if;
+      update finance.budgets set name = btrim(p_input->>'name'), amount = requested_amount
+      where id = source_budget.id returning id into result;
+    when 'BUDGET_ARCHIVE' then
+      update finance.budgets set archived_at = statement_timestamp()
+      where workspace_id = p_workspace and id = (p_input->>'id')::uuid and archived_at is null
+      returning id into result;
+      if not found then raise exception 'Anggaran aktif tidak tersedia.'; end if;
     when 'BUDGET_TRANSFER' then
       select * into source_budget from finance.budgets
-      where workspace_id = p_workspace and id = (p_input->>'source')::uuid;
+      where workspace_id = p_workspace and id = (p_input->>'source')::uuid and archived_at is null;
       select * into destination_budget from finance.budgets
-      where workspace_id = p_workspace and id = (p_input->>'destination')::uuid;
+      where workspace_id = p_workspace and id = (p_input->>'destination')::uuid and archived_at is null;
       if source_budget.id is null or destination_budget.id is null or source_budget.id = destination_budget.id then
         raise exception 'Pilih dua anggaran berbeda dalam workspace ini.';
       end if;
@@ -176,6 +241,9 @@ begin
       values (p_workspace, btrim(p_input->>'name'), requested_amount, nullif(p_input->>'target_day', '')::date)
       returning id into result;
     when 'DUES_CREATE' then
+      select * into category from finance.categories
+      where workspace_id = p_workspace and id = (p_input->>'category')::uuid and archived_at is null and kind = 'INCOME';
+      if not found then raise exception 'Kategori pemasukan tidak tersedia.'; end if;
       members := array(select distinct value::uuid from jsonb_array_elements_text(p_input->'members'));
       if cardinality(members) = 0 or exists (
         select 1 from unnest(members) requested(user_id)
@@ -185,7 +253,7 @@ begin
         raise exception 'Pilih peserta yang terdaftar di workspace ini.';
       end if;
       insert into finance.dues (workspace_id, category_id, name, amount, due_day)
-      values (p_workspace, (p_input->>'category')::uuid, btrim(p_input->>'name'), requested_amount, nullif(p_input->>'due_day', '')::date)
+      values (p_workspace, category.id, btrim(p_input->>'name'), requested_amount, nullif(p_input->>'due_day', '')::date)
       returning id into result;
       insert into finance.dues_shares (dues_id, member_id)
       select result, user_id from unnest(members) requested(user_id);
@@ -242,9 +310,7 @@ begin
       audit_reason := nullif(btrim(p_input->>'reason'), '');
     else
       result := finance.manage(p_workspace, p_action, p_input);
-      if p_action = 'BUDGET_TRANSFER' then
-        audit_data := jsonb_build_object('destination', p_input->>'destination', 'amount', p_input->>'amount');
-      end if;
+      audit_data := p_input;
   end case;
 
   insert into finance.audit (workspace_id, entity_id, action, actor_id, reason, self_approved, metadata)

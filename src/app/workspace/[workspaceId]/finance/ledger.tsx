@@ -59,15 +59,20 @@ function Entry({ workspace, entry, user, admin }: { workspace: string; entry: Le
 export function Ledger({ workspace, data, user, admin, page }: {
   workspace: string; data: FinanceDetail; user: string; admin: boolean; page: number;
 }) {
+  const activeCategories = data.categories.filter((category) => !category.archived).map((item) => ({
+    ...item,
+    name: `${item.name} · ${kindLabels[item.kind]}`,
+    details: item.details.filter((detail) => !detail.archived),
+  }));
   return (
     <section aria-labelledby="ledger-heading" className="finance-stack">
       <div className="finance-section-head">
         <h2 id="ledger-heading">Transaksi</h2>
       </div>
-      {data.categories.length ? (
+      {activeCategories.length ? (
         <Expand label="Ajukan transaksi">
           <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()}
-            transaction={{ categories: data.categories.map((item) => ({ ...item, name: `${item.name} · ${kindLabels[item.kind]}` })), goals: data.goals }}
+            transaction={{ categories: activeCategories, goals: data.goals.filter((goal) => !goal.completed) }}
             fields={[amount, day, { name: "note", label: "Keterangan", maxLength: 500 }]} />
         </Expand>
       ) : <p className="finance-empty">

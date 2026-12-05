@@ -3,8 +3,14 @@ export type EntryStatus = "PENDING" | "APPROVED" | "REJECTED" | "VOID";
 
 export const financeFields = {
   CATEGORY_CREATE: ["name", "kind"],
+  CATEGORY_RENAME: ["id", "name"],
+  CATEGORY_ARCHIVE: ["id"],
   DETAIL_CREATE: ["name", "category"],
+  DETAIL_RENAME: ["id", "name"],
+  DETAIL_ARCHIVE: ["id"],
   BUDGET_CREATE: ["name", "category", "start", "end", "amount"],
+  BUDGET_UPDATE: ["id", "name", "amount"],
+  BUDGET_ARCHIVE: ["id"],
   BUDGET_TRANSFER: ["source", "destination", "amount"],
   GOAL_CREATE: ["name", "amount", "target_day"],
   DUES_CREATE: ["name", "category", "amount", "due_day", "members"],
@@ -19,14 +25,19 @@ export const financeFields = {
 export type FinanceAction = keyof typeof financeFields;
 export interface Named { id: string; name: string }
 export interface Summary { income: string; outgoing: string; balance: string }
-export interface Category extends Named { kind: EntryKind; approved_total: string; details: Named[] }
-export interface Budget extends Named { category: string; start_day: string; end_day: string; amount: string; realized: string }
-export interface Goal extends Named { amount: string; collected: string; target_day: string | null }
+export interface Category extends Named {
+  kind: EntryKind; approved_total: string; archived: boolean; details: Array<Named & { archived: boolean }>;
+}
+export interface Budget extends Named {
+  category: string; start_day: string; end_day: string; amount: string; realized: string; archived: boolean;
+}
+export interface Goal extends Named { amount: string; collected: string; target_day: string | null; completed: boolean }
 export interface Due extends Named {
   amount: string;
   due_day: string | null;
   paid: number;
   participants: number;
+  overdue: boolean;
   shares: Array<{ member: string; label: string; status: "PENDING" | "APPROVED" | "BELUM" }>;
 }
 export interface LedgerEntry {
@@ -47,6 +58,8 @@ export interface LedgerEntry {
 export interface FinanceDetail {
   transactions: LedgerEntry[];
   monthly: Array<Summary & { month: string }>;
+  status_counts: Partial<Record<EntryStatus, number>>;
+  above_average: Array<{ id: string; day: string; note: string; amount: string }>;
   has_next: boolean;
   categories: Category[];
   budgets: Budget[];
@@ -70,8 +83,14 @@ export const statusLabels: Record<EntryStatus, string> = {
 
 export const actionLabels: Record<FinanceAction, string> = {
   CATEGORY_CREATE: "Tambah kategori",
+  CATEGORY_RENAME: "Simpan nama kategori",
+  CATEGORY_ARCHIVE: "Arsipkan kategori",
   DETAIL_CREATE: "Tambah subkategori",
+  DETAIL_RENAME: "Simpan nama subkategori",
+  DETAIL_ARCHIVE: "Arsipkan subkategori",
   BUDGET_CREATE: "Tambah anggaran",
+  BUDGET_UPDATE: "Simpan anggaran",
+  BUDGET_ARCHIVE: "Arsipkan anggaran",
   BUDGET_TRANSFER: "Transfer limit",
   GOAL_CREATE: "Tambah target",
   DUES_CREATE: "Buat iuran",
