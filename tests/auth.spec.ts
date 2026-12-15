@@ -26,7 +26,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page).toHaveURL(/\/login$/);
     await page.getByLabel("Email mahasiswa ITS").fill("demo_wrong@example.test");
     await page.getByRole("button", { name: "Kirim kode masuk" }).click();
-    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.locator("form").getByRole("alert")).toBeFocused();
     await expect(page.getByLabel("Email mahasiswa ITS")).toHaveValue("demo_wrong@example.test");
     await page.screenshot({ path: "test-results/layout/login-desktop.png", timeout: 8000 });
     await page.setViewportSize({ width: 390, height: 850 });
@@ -97,7 +97,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await page.getByLabel("Tanggal transaksi").fill("2026-12-05");
     await page.getByLabel("Keterangan").fill("DEMO Pengajuan sponsor");
     await page.getByRole("button", { name: "Ajukan transaksi", exact: true }).click();
-    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.locator("form").getByRole("alert")).toBeFocused();
     await expect(page.getByLabel("Keterangan")).toHaveValue("DEMO Pengajuan sponsor");
     await expect(page.getByLabel("Tanggal transaksi")).toHaveValue("2026-12-05");
     await page.getByLabel("Nominal (Rp)").fill("250000,50");
