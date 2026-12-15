@@ -128,7 +128,8 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await subEvent.locator("summary").click();
     await subEvent.getByLabel("Nama sub-event").fill("DEMO Safari");
     await subEvent.getByRole("button", { name: "Tambah sub-event" }).click();
-    await expect(page.getByRole("list").getByText("DEMO Safari", { exact: true })).toBeVisible();
+    const eventLink = page.getByRole("list").getByRole("link", { name: "DEMO Safari", exact: true });
+    await expect(eventLink).toBeVisible();
 
     const invite = page.locator("details.team-panel").filter({ hasText: "Tambah anggota" });
     await invite.locator("summary").click();
@@ -149,7 +150,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     }
     console.log("Admin membuat sub-event dan menugaskan Staff melalui antarmuka.");
 
-    await page.getByRole("link", { name: "DEMO Safari", exact: true }).click();
+    await eventLink.click();
     await expect(page.getByRole("heading", { name: "DEMO Safari" })).toBeVisible();
     const eventUrl = page.url();
     const hub = page.getByRole("navigation", { name: "Event Hub" });
