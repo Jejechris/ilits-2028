@@ -25,8 +25,16 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
   const selected = selection?.revision === revision ? selection.value : state.values?.progress_mode;
   const base = useId();
   useEffect(() => {
-    if (state.savedProgress) window.location.replace("?view=progres#event-progress");
-  }, [state.savedProgress]);
+    if (!state.message) return;
+    // Finish the mutation before replacing its form with the updated list.
+    if (!new URLSearchParams(window.location.search).has("open")) {
+      window.location.reload();
+      return;
+    }
+    const destination = command === "RUNDOWN_SAVE" ? "rundown#event-rundown"
+      : command.startsWith("STATION_") ? "pos#event-stations" : "progres#event-progress";
+    window.location.replace(`?view=${destination}`);
+  }, [state.message, command]);
 
   return (
     <form action={action} className="team-form event-form">
@@ -77,8 +85,8 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
         </div>
       )}
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-      <button disabled={pending || state.savedProgress} className={command === "STATION_CHECK" || hidden.approve === "false" ? "secondary" : "primary"}>
-        {state.savedProgress ? "Tersimpan" : pending ? "Menyimpan…" : label}
+      <button disabled={pending || Boolean(state.message)} className={command === "STATION_CHECK" || hidden.approve === "false" ? "secondary" : "primary"}>
+        {pending ? "Menyimpan…" : label}
       </button>
     </form>
   );
