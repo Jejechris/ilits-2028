@@ -2,7 +2,6 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireItsSession } from "@/modules/access/server";
 import { eventFields, type EventCommand, type EventScope } from "@/modules/events/types";
 
@@ -12,6 +11,7 @@ export interface EventFormState {
   values?: Record<string, string>;
   error?: string;
   message?: string;
+  savedProgress?: boolean;
 }
 
 export async function saveEvent(
@@ -47,8 +47,9 @@ export async function saveEvent(
       : "Perubahan belum tersimpan. Periksa isian dan coba lagi.";
     return { ...failure, error: message };
   }
-  const eventPath = `/workspace/${scope.workspace}/events/${scope.event}`;
-  revalidatePath(eventPath);
-  if (command === "PROGRESS_PROPOSE") redirect(`${eventPath}?view=progres`);
+  // A successful proposal replaces its own form with the pending review.
+  // Let the client finish the action before loading that new task list.
+  if (command === "PROGRESS_PROPOSE") return { request: state.request, savedProgress: true };
+  revalidatePath(`/workspace/${scope.workspace}/events/${scope.event}`);
   return { request: randomUUID(), message: "Perubahan tersimpan." };
 }

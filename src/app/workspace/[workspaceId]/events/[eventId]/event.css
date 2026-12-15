@@ -42,6 +42,8 @@
 .event-form .team-fields, .event-form .team-field { width: 100%; }
 
 @media (max-width: 37rem) {
+  .event-shell .module-tabs { display: grid; grid-template-columns: 1.2fr 1fr 1.1fr; }
+  .event-shell .module-tabs a { justify-content: center; text-align: center; padding-inline: .125rem; }
   .event-overview dd { font-size: 1.125rem; }
   .event-plan-row { grid-template-columns: 1fr; gap: .25rem; }
 }

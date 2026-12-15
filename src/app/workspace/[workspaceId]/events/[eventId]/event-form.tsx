@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import { FormNotice } from "@/components/form-notice";
 import type { EventCommand, EventScope } from "@/modules/events/types";
 import { saveEvent } from "./actions";
@@ -24,6 +24,9 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
   const [selection, setSelection] = useState<{ revision: string; value: string }>();
   const selected = selection?.revision === revision ? selection.value : state.values?.progress_mode;
   const base = useId();
+  useEffect(() => {
+    if (state.savedProgress) window.location.replace("?view=progres#event-progress");
+  }, [state.savedProgress]);
 
   return (
     <form action={action} className="team-form event-form">
@@ -74,8 +77,8 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
         </div>
       )}
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-      <button disabled={pending} className={command === "STATION_CHECK" || hidden.approve === "false" ? "secondary" : "primary"}>
-        {pending ? "Menyimpan…" : label}
+      <button disabled={pending || state.savedProgress} className={command === "STATION_CHECK" || hidden.approve === "false" ? "secondary" : "primary"}>
+        {state.savedProgress ? "Tersimpan" : pending ? "Menyimpan…" : label}
       </button>
     </form>
   );

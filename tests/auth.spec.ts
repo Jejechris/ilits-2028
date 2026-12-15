@@ -182,13 +182,13 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
           page.waitForResponse((res) => res.request().method() === "POST" && res.url().includes("/events/"), { timeout: 8000 }),
           page.getByRole("button", { name: "Kirim pengajuan" }).click(),
         ]);
-        expect([200, 303]).toContain(response.status());
+        expect(response.ok()).toBeTruthy();
         const proposal = page.getByText(`Usulan ${percent}%`);
         const formError = page.locator("form").getByRole("alert");
         await expect(proposal.or(formError)).toBeVisible();
         await expect(formError).toHaveCount(0);
         await expect(proposal).toBeVisible();
-        await expect(page).toHaveURL(/\?view=progres$/);
+        await expect(page).toHaveURL(/\?view=progres#event-progress$/);
       } catch (error) {
         await page.screenshot({ path: "test-results/layout/event-submit-error.png", fullPage: true });
         throw error;
