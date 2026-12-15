@@ -49,6 +49,6 @@ export async function saveEvent(
   }
   const eventPath = `/workspace/${scope.workspace}/events/${scope.event}`;
   revalidatePath(eventPath);
-  if (command === "PROGRESS_PROPOSE") redirect(`${eventPath}?view=progres#event-progress`);
+  if (command === "PROGRESS_PROPOSE") redirect(`${eventPath}?view=progres`);
   return { request: randomUUID(), message: "Perubahan tersimpan." };
 }

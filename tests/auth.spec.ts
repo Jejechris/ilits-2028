@@ -188,7 +188,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
         await expect(proposal.or(formError)).toBeVisible();
         await expect(formError).toHaveCount(0);
         await expect(proposal).toBeVisible();
-        await expect(page).toHaveURL(/\?view=progres#event-progress$/);
+        await expect(page).toHaveURL(/\?view=progres$/);
       } catch (error) {
         await page.screenshot({ path: "test-results/layout/event-submit-error.png", fullPage: true });
         throw error;

@@ -94,7 +94,7 @@ input:disabled { background: #ebe7df; }
 .notice-info { color: var(--brand); background: var(--info-surface); border-color: #c9d7ef; }
 
 .skip-link { position: fixed; z-index: 10; inset: .5rem auto auto .5rem; transform: translateY(-160%); padding: .6rem 1rem; background: var(--navy-deep); color: white; }
-.skip-link:focus { transform: none; }
+.skip-link:focus-visible { transform: none; }
 .brand-lockup { display: inline-flex; align-items: center; gap: .65rem; font-family: var(--heading); line-height: 1.05; }
 .brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; aspect-ratio: 1; background: var(--navy); color: white; border-radius: .2rem; font-size: 1.05rem; font-weight: 800; letter-spacing: -.07em; }
 .brand-name { font-size: 1.02rem; letter-spacing: -.025em; font-weight: 790; }
