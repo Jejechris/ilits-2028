@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireItsSession } from "@/modules/access/server";
 import { eventFields, type EventCommand, type EventScope } from "@/modules/events/types";
 
@@ -46,6 +47,8 @@ export async function saveEvent(
       : "Perubahan belum tersimpan. Periksa isian dan coba lagi.";
     return { ...failure, error: message };
   }
-  revalidatePath(`/workspace/${scope.workspace}/events/${scope.event}`);
+  const eventPath = `/workspace/${scope.workspace}/events/${scope.event}`;
+  revalidatePath(eventPath);
+  if (command === "PROGRESS_PROPOSE") redirect(`${eventPath}?view=progres#event-progress`);
   return { request: randomUUID(), message: "Perubahan tersimpan." };
 }
