@@ -176,8 +176,24 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await page.getByRole("link", { name: "Ajukan progres" }).click();
     await page.getByRole("radio", { name: "Kustom" }).check();
     await page.getByLabel("Progres kustom (%)").fill("82");
-    await page.getByRole("button", { name: "Kirim pengajuan" }).click();
-    await expect(page.getByText("Usulan 82%")).toBeVisible();
+    const submitProgress = async (percent: number) => {
+      try {
+        const [response] = await Promise.all([
+          page.waitForResponse((res) => res.request().method() === "POST" && res.url().includes("/events/"), { timeout: 8000 }),
+          page.getByRole("button", { name: "Kirim pengajuan" }).click(),
+        ]);
+        expect(response.ok()).toBeTruthy();
+        const proposal = page.getByText(`Usulan ${percent}%`);
+        const formError = page.locator("form").getByRole("alert");
+        await expect(proposal.or(formError)).toBeVisible();
+        await expect(formError).toHaveCount(0);
+        await expect(proposal).toBeVisible();
+      } catch (error) {
+        await page.screenshot({ path: "test-results/layout/event-submit-error.png", fullPage: true });
+        throw error;
+      }
+    };
+    await submitProgress(82);
     await page.getByRole("button", { name: "Setujui progres" }).click();
     await expect(page.getByRole("progressbar")).toHaveAttribute("value", "82");
     await page.getByRole("link", { name: "Riwayat progres" }).click();
@@ -200,12 +216,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     const completed = page.getByRole("radio", { name: "100%", exact: true });
     await completed.check();
     await expect(completed).toBeChecked();
-    await page.getByRole("button", { name: "Kirim pengajuan" }).click();
-    const proposal = page.getByText("Usulan 100%");
-    const formError = page.locator("form").getByRole("alert");
-    await expect(proposal.or(formError)).toBeVisible();
-    await expect(formError).toHaveCount(0);
-    await expect(proposal).toBeVisible();
+    await submitProgress(100);
     await expect(page.getByRole("progressbar")).toHaveAttribute("value", "82");
     await expect(page.getByRole("button", { name: "Setujui progres" })).toHaveCount(0);
     await page.goto(financeUrl);

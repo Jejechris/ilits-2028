@@ -115,6 +115,8 @@
 }
 
 @media (max-width: 36rem) {
+  .rail-nav:has(a:nth-child(4)) { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .rail-nav a { min-height: 2.75rem; justify-content: center; }
   .team-row { align-items: flex-start; flex-direction: column; }
   .workspace-list-item { align-items: flex-start; flex-direction: column; gap: .25rem; }
   .team-list > li { padding-inline: .75rem; }
