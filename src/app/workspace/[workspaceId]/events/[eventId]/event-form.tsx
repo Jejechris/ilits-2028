@@ -35,7 +35,7 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
             {["0", "25", "50", "75", "100", "custom"].map((value) => (
               <label key={value}>
                 <input type="radio" name="progress_mode" value={value} required
-                  defaultChecked={selected === value} onChange={() => setSelection({ revision, value })} />
+                  checked={selected === value} onChange={() => setSelection({ revision, value })} />
                 <span>{value === "custom" ? "Kustom" : `${value}%`}</span>
               </label>
             ))}

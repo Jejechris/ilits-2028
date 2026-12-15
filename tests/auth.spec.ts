@@ -197,9 +197,15 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page.getByRole("heading", { name: "DEMO Siapkan meja" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Tambah tugas", exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Ajukan progres", exact: true }).click();
-    await page.getByRole("radio", { name: "100%", exact: true }).check();
+    const completed = page.getByRole("radio", { name: "100%", exact: true });
+    await completed.check();
+    await expect(completed).toBeChecked();
     await page.getByRole("button", { name: "Kirim pengajuan" }).click();
-    await expect(page.getByText("Usulan 100%")).toBeVisible();
+    const proposal = page.getByText("Usulan 100%");
+    const formError = page.locator("form").getByRole("alert");
+    await expect(proposal.or(formError)).toBeVisible();
+    await expect(formError).toHaveCount(0);
+    await expect(proposal).toBeVisible();
     await expect(page.getByRole("progressbar")).toHaveAttribute("value", "82");
     await expect(page.getByRole("button", { name: "Setujui progres" })).toHaveCount(0);
     await page.goto(financeUrl);
