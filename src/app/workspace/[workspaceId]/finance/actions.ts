@@ -45,6 +45,7 @@ export async function writeFinance(
     return { ...failure, error: message };
   }
 
+  if (action === "TRANSACTION_SUBMIT") return { request: state.request, message: "Transaksi tersimpan." };
   revalidatePath(`/workspace/${workspaceId}/finance`);
   return { request: randomUUID(), message: "Perubahan tersimpan." };
 }

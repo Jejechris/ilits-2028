@@ -102,12 +102,12 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page.getByLabel("Tanggal transaksi")).toHaveValue("2026-12-05");
     await page.getByLabel("Nominal (Rp)").fill("250000,50");
     await page.getByRole("button", { name: "Ajukan transaksi", exact: true }).click();
-    await expect(page.getByText("DEMO Pengajuan sponsor")).toBeVisible();
-    await expect(page.getByText("Menunggu admin lain.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Setujui", exact: true })).toHaveCount(0);
+    await expect(page).toHaveURL(/\?view=transaksi$/);
+    const entry = page.getByRole("listitem").filter({ hasText: "DEMO Pengajuan sponsor" });
+    await expect(entry.getByText("Menunggu admin lain.")).toBeVisible();
+    await expect(entry.getByRole("button", { name: "Setujui", exact: true })).toHaveCount(0);
     console.log("Pengajuan tersimpan sebagai transaksi menunggu persetujuan.");
 
-    await page.getByRole("link", { name: "Tutup formulir" }).click();
     await expect(page.getByLabel("Kategori", { exact: true })).toHaveCount(0);
     const financeUrl = page.url();
 

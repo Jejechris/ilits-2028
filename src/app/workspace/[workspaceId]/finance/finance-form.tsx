@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import { FormNotice } from "@/components/form-notice";
 import { actionLabels, type Category, type FinanceAction, type Named } from "@/modules/finance/types";
 import { writeFinance } from "./actions";
@@ -34,6 +34,10 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
     id === (selected?.revision === revision ? selected.id : state.values?.category));
   const id = useId();
   const needsGoal = category?.kind === "SETORAN" && Boolean(transaction?.goals.length);
+  const submitted = action === "TRANSACTION_SUBMIT" && Boolean(state.message);
+  useEffect(() => {
+    if (submitted) window.location.replace("?view=transaksi");
+  }, [submitted]);
 
   return (
     <form action={submit} className={compact ? "finance-form compact" : "finance-form"}>
@@ -112,7 +116,7 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
       </div>
       <div className="finance-submit">
         <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-        <button className={compact && action !== "APPROVE" ? "secondary" : "primary"} disabled={pending}>
+        <button className={compact && action !== "APPROVE" ? "secondary" : "primary"} disabled={pending || submitted}>
           {pending ? "Menyimpan…" : submitLabel ?? actionLabels[action]}
         </button>
       </div>
