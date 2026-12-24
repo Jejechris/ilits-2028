@@ -16,7 +16,12 @@ type Permission =
   | "finance.detail"
   | "finance.submit"
   | "finance.configure"
-  | "finance.approve";
+  | "finance.approve"
+  | "docs.read"
+  | "docs.manage"
+  | "feed.read"
+  | "feed.post"
+  | "copilot.ask";
 
 export const positionLabels: Record<Position, string> = {
   KADIV: "Kadiv",
@@ -38,7 +43,10 @@ export function can(
   if (!membership || membership.workspaceId !== workspaceId) return false;
   if (membership.kind === "PERSONAL") {
     return membership.role === "ADMIN" && membership.position === "OWNER"
-      && permission !== "workspace.manage" && permission !== "finance.approve";
+      && permission !== "workspace.manage" && permission !== "finance.approve"
+      && permission !== "docs.read" && permission !== "docs.manage"
+      && permission !== "feed.read" && permission !== "feed.post"
+      && permission !== "copilot.ask";
   }
   if (membership.position === "OWNER") return false;
 
@@ -48,13 +56,18 @@ export function can(
   switch (permission) {
     case "workspace.read":
     case "finance.summary":
+    case "docs.read":
+    case "feed.read":
+    case "copilot.ask":
       return true;
     case "finance.detail":
     case "finance.submit":
+    case "feed.post":
       return admin || membership.position === "STAFF_AHLI";
     case "workspace.manage":
     case "finance.configure":
     case "finance.approve":
+    case "docs.manage":
       return admin;
   }
 }

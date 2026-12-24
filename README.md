@@ -52,7 +52,25 @@ Buka workspace organisasi dan pilih sub-event. Kadiv dan Wakadiv membuat atau me
 
 Staff Ahli dapat mengajukan perubahan progres untuk sub-event di workspace yang sama. Staff dapat mengajukan progres untuk sub-event yang ditugaskan. Pilihan progres tersedia pada 0%, 25%, 50%, 75%, 100%, dan angka bulat kustom. Setiap tugas bisa mempunyai satu pengajuan menunggu. Kadiv atau Wakadiv menyetujui atau menolak pengajuan, termasuk pengajuan progres mereka sendiri. Penolakan memerlukan alasan. Nilai terakhir yang disetujui tetap menjadi progres resmi, dan riwayat menyimpan nilai sebelum dan sesudah, pelaku, serta waktu.
 
-Event Hub memakai konfigurasi Supabase yang sama dengan modul lain. CI menguji akses lintas sub-event, keputusan progres serentak, rundown, dan kesiapan pos dengan data sintetis. Integrasi Drive/Sheets dan migrasi data operasional lama dijadwalkan terpisah.
+Event Hub memakai konfigurasi Supabase yang sama dengan modul lain. CI menguji akses lintas sub-event, keputusan progres serentak, rundown, dan kesiapan pos dengan data sintetis.
+
+## Fase 4 — Dokumen & Spreadsheet Explorer
+
+Halaman `/workspace/[workspaceId]/docs` menyimpan tautan folder Google Drive dan Google Sheets tanpa menyalin isi file (Google tetap menjadi sumber kebenaran). Kadiv dan Wakadiv menambah, mengedit, atau mengarsipkan tautan. Semua anggota dapat membuka pratinjau read-only sesuai cakupan sub-event mereka melalui route `/api/workspaces/[workspaceId]/docs/[resourceId]` dengan cache singkat.
+
+- Variabel opsional: `GOOGLE_API_KEY` (jika belum diisi, pratinjau embed langsung dari Google tetap berjalan).
+
+## Fase 5 — Pengumuman & Feed
+
+Halaman `/workspace/[workspaceId]/feed` menjadi satu sumber kebenaran untuk pengumuman operasional (`STATUS_UPDATE`, `DELAY_ALERT`, `WEATHER_PLAN_B`, `POS_CHECKIN`, `ANNOUNCEMENT`). Kadiv, Wakadiv, dan Staff Ahli menerbitkan pengumuman melalui `POST /api/workspaces/[workspaceId]/feed` yang juga memicu fan-out notifikasi searah ke WhatsApp (Fonnte) dan/atau Telegram bila dicentang dan dikonfigurasi. Endpoint `GET /api/workspaces/[workspaceId]/feed/status` menyediakan ringkasan status cepat read-only.
+
+- Variabel opsional: `FONNTE_TOKEN`, `FONNTE_DEFAULT_TARGET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+
+## Fase 6 — AI Copilot (Read-Only)
+
+Halaman `/workspace/[workspaceId]/copilot` dan route `POST /api/workspaces/[workspaceId]/copilot` memberi asisten tanya-jawab scoped read-only terhadap ringkasan kas, sub-event yang dapat diakses, pengumuman terbaru, dan daftar tautan dokumen. Jika `GEMINI_API_KEY` belum dipasang atau layanan AI lambat, sistem otomatis memakai ringkasan heuristik lokal.
+
+- Variabel opsional: `GEMINI_API_KEY`.
 
 Semua transaksi organisasi dimulai sebagai `PENDING`. Persetujuan biasa memerlukan admin lain dengan `approved_by != created_by`. Fallback tersedia **24 jam** sejak pengajuan selama transaksi masih `PENDING`. Admin pembuat harus memilih persetujuan sendiri dan memasukkan alasan. Audit menyimpan `self_approved: true`, pelaku, waktu, dan alasan. Transaksi `VOID` tetap tercatat di audit dan keluar dari realisasi kas.
 

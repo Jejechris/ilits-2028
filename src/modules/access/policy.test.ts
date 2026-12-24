@@ -49,6 +49,23 @@ describe("akses workspace", () => {
     expect(can(owner, "p", "finance.submit")).toBe(true);
     expect(can(owner, "p", "finance.approve")).toBe(false);
     expect(can(owner, "p", "workspace.manage")).toBe(false);
+    expect(can(owner, "p", "docs.read")).toBe(false);
+    expect(can(owner, "p", "feed.read")).toBe(false);
+    expect(can(owner, "p", "copilot.ask")).toBe(false);
     expect(can({ ...owner, kind: "ORGANISASI" }, "p", "finance.submit")).toBe(false);
+  });
+
+  it("memetakan izin dokumen, pengumuman, dan AI copilot sesuai jabatan", () => {
+    expect(can(staff, "a", "docs.read")).toBe(true);
+    expect(can(staff, "a", "docs.manage")).toBe(false);
+    expect(can(staff, "a", "feed.read")).toBe(true);
+    expect(can(staff, "a", "feed.post")).toBe(false);
+    expect(can(staff, "a", "copilot.ask")).toBe(true);
+
+    expect(can(expert, "a", "docs.manage")).toBe(false);
+    expect(can(expert, "a", "feed.post")).toBe(true);
+
+    expect(can(admin, "a", "docs.manage")).toBe(true);
+    expect(can(deputy, "a", "feed.post")).toBe(true);
   });
 });

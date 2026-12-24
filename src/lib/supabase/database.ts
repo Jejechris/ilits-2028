@@ -1,5 +1,7 @@
 import type { Membership, OrganizationPosition, WorkspaceKind } from "@/modules/access/policy";
+import type { DocResource } from "@/modules/docs/types";
 import type { EventCommand, EventDetail } from "@/modules/events/types";
+import type { FeedItem } from "@/modules/feed/types";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 
 export interface Database {
@@ -35,6 +37,17 @@ export interface Database {
     };
     Views: Record<never, never>;
     Functions: {
+      docs_list: { Args: { p_workspace: string; p_sub_event?: string | null }; Returns: DocResource[] };
+      docs_save: { Args: { p_workspace: string; p_input: Record<string, string | null> }; Returns: string };
+      feed_list: { Args: { p_workspace: string; p_sub_event?: string | null; p_limit?: number }; Returns: FeedItem[] };
+      feed_create: { Args: { p_workspace: string; p_input: Record<string, string | null>; p_request: string }; Returns: string };
+      feed_record_delivery: {
+        Args: {
+          p_workspace: string; p_item: string; p_channel: string;
+          p_target: string; p_status: string; p_detail?: string | null;
+        };
+        Returns: string;
+      };
       event_hub_detail: { Args: { p_workspace: string; p_event: string }; Returns: EventDetail };
       event_hub_write: {
         Args: {
