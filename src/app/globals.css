@@ -173,12 +173,31 @@ input:disabled { background: #ebe7df; }
   background: #dbc6a7 url("/images/meja-briefing-ilits.webp") center 57% / cover no-repeat;
   padding: clamp(1.25rem, 4.5vw, 4rem);
 }
-.identity-copy { align-self: flex-start; max-width: 14rem; padding: .625rem .875rem; background: var(--navy-deep); color: white; font-size: .9rem; }
-.identity .brand-lockup { padding: .4rem .65rem .4rem .4rem; background: var(--surface); width: fit-content; border-radius: .25rem; }
-.login-content { display: grid; align-content: center; justify-items: center; padding: clamp(1.5rem, 6vw, 5.5rem); background: var(--surface); }
-.login-content > div { width: min(100%, 29rem); }
-.login-content h1 { margin-top: .9rem; }
-.login-accent { width: 1.75rem; height: .275rem; background: var(--accent); display: block; }
+.identity-copy { align-self: flex-start; max-width: 15.5rem; padding: .75rem 1rem; background: rgba(11, 22, 40, .82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255, 253, 250, .14); border-radius: var(--radius-md); color: white; font-size: .9rem; line-height: 1.45; }
+.identity .brand-lockup { padding: .45rem .7rem .45rem .45rem; background: rgba(255, 253, 250, .94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); width: fit-content; border-radius: var(--radius-md); box-shadow: var(--elevation-sm); }
+.login-content {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: clamp(1.5rem, 6vw, 5.5rem);
+  background:
+    radial-gradient(circle at 85% 15%, rgba(26, 75, 156, .06), transparent 42%),
+    radial-gradient(circle at 10% 90%, rgba(200, 83, 43, .055), transparent 38%),
+    var(--surface);
+}
+.login-content > div { width: min(100%, 29rem); animation: ilits-fade-up var(--motion-enter) both; }
+.login-content h1 { margin-top: .75rem; }
+.login-accent { width: 2.25rem; height: .275rem; border-radius: 9999px; background: linear-gradient(90deg, var(--accent), var(--brand)); display: block; }
+.login-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .85rem; }
+.login-badges span {
+  padding: .18rem .58rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 650;
+}
 .login-form { display: grid; gap: .875rem; margin-top: 1.625rem; }
 .login-form p { overflow-wrap: anywhere; }
 .field { display: grid; gap: .4rem; }

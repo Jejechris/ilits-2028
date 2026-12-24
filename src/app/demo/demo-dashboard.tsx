@@ -60,11 +60,24 @@ const MEMBERS = [
   { email: "dimas.a@student.its.ac.id", role: "Staff", note: "Sub-event: DEMO_Safari Faculty" },
 ];
 
-const TRANSACTIONS = [
-  { day: "2026-12-20", note: "DEMO_Termin sponsor utama", category: "Sponsor", kind: "INCOME", amount: "Rp15.000.000", status: "APPROVED", label: "Disetujui" },
-  { day: "2026-12-22", note: "DEMO_Sewa tenda cadangan Safari", category: "Logistik", kind: "EXPENSE", amount: "Rp2.550.000", status: "APPROVED", label: "Disetujui" },
-  { day: "2026-12-24", note: "DEMO_Cetak ID card panitia gelombang 2", category: "Perlengkapan", kind: "EXPENSE", amount: "Rp850.000", status: "PENDING", label: "Menunggu admin lain" },
-  { day: "2026-12-18", note: "DEMO_Koreksi double input konsumsi", category: "Konsumsi", kind: "EXPENSE", amount: "Rp420.000", status: "VOID", label: "VOID" },
+const INITIAL_TRANSACTIONS = [
+  { day: "2026-12-20", note: "DEMO_Termin sponsor utama", category: "Sponsor", kind: "INCOME", amount: "Rp15.000.000", raw: 15000000, status: "APPROVED", label: "Disetujui" },
+  { day: "2026-12-22", note: "DEMO_Sewa tenda cadangan Safari", category: "Logistik", kind: "EXPENSE", amount: "Rp2.550.000", raw: 2550000, status: "APPROVED", label: "Disetujui" },
+  { day: "2026-12-24", note: "DEMO_Cetak ID card panitia gelombang 2", category: "Perlengkapan", kind: "EXPENSE", amount: "Rp850.000", raw: 850000, status: "PENDING", label: "Menunggu admin lain" },
+  { day: "2026-12-18", note: "DEMO_Koreksi double input konsumsi", category: "Konsumsi", kind: "EXPENSE", amount: "Rp420.000", raw: 420000, status: "VOID", label: "VOID" },
+];
+
+const CASHFLOW_MONTHS = [
+  { label: "Sep", income: 4.5, expense: 1.8 },
+  { label: "Okt", income: 7.2, expense: 3.1 },
+  { label: "Nov", income: 9.8, expense: 4.4 },
+  { label: "Des", income: 15.0, expense: 2.55 },
+];
+
+const INITIAL_TASKS = [
+  { id: "t1", title: "DEMO_Siapkan meja registrasi", meta: "PJ: dimas.a · Pos Registrasi", progress: 82 },
+  { id: "t2", title: "DEMO_Briefing LO Fakultas", meta: "PJ: raka.p · Pos Utama", progress: 100 },
+  { id: "t3", title: "DEMO_Pasang tenda Plan B cuaca", meta: "PJ: nadia.k · Selasar Gedung A", progress: 45 },
 ];
 
 type DemoDoc = {
@@ -132,6 +145,10 @@ const COPILOT_ANSWERS: Record<string, string> = {
 export function DemoDashboard() {
   const [tab, setTab] = useState<DemoTab>("ringkasan");
   const [selectedDoc, setSelectedDoc] = useState<DemoDoc>(DOCS[0]);
+  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
+  const [txNote, setTxNote] = useState("");
+  const [txAmount, setTxAmount] = useState("");
+  const [tasks, setTasks] = useState(INITIAL_TASKS);
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<{ q: string; a: string; mode: string }[]>([
     {
@@ -164,6 +181,32 @@ export function DemoDashboard() {
     setHistory((prev) => [{ q: clean, a: answer, mode: "Heuristik Demo" }, ...prev]);
     setQuestion("");
   }
+
+  function addDemoTransaction(e: React.FormEvent) {
+    e.preventDefault();
+    const note = txNote.trim();
+    const raw = Number(txAmount.replace(/[^\d]/g, ""));
+    if (!note || !Number.isFinite(raw) || raw <= 0) return;
+    const formatted = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(raw);
+    setTransactions((prev) => [{
+      day: "2026-12-25",
+      note,
+      category: "Simulasi Demo",
+      kind: "EXPENSE",
+      amount: formatted,
+      raw,
+      status: "PENDING",
+      label: "Menunggu admin lain",
+    }, ...prev]);
+    setTxNote("");
+    setTxAmount("");
+  }
+
+  function bumpTask(id: string, delta: number) {
+    setTasks((prev) => prev.map((t) => t.id === id ? { ...t, progress: Math.max(0, Math.min(100, t.progress + delta)) } : t));
+  }
+
+  const avgEventProgress = Math.round(tasks.reduce((sum, t) => sum + t.progress, 0) / tasks.length);
 
   return (
     <>
@@ -336,7 +379,7 @@ export function DemoDashboard() {
               <div key="keuangan" className="finance finance-stack demo-panel-enter">
                 <header className="page-heading">
                   <h1>Keuangan</h1>
-                  <p className="description">Pencatatan, approval maker-checker, dan audit trail (contoh data demo).</p>
+                  <p className="description">Pencatatan, approval maker-checker, dan audit trail (simulasi interaktif lokal).</p>
                 </header>
                 <dl className="finance-summary">
                   <div className="finance-balance">
@@ -352,11 +395,61 @@ export function DemoDashboard() {
                     <dd>Rp2.550.000</dd>
                   </div>
                 </dl>
+
+                <section className="workspace-card" aria-label="Grafik arus kas bulanan">
+                  <div className="section-card-head">
+                    <h2>Arus kas bulanan (juta Rp)</h2>
+                    <div style={{ display: "flex", gap: ".75rem", fontSize: ".8rem", fontWeight: 620 }}>
+                      <span style={{ color: "var(--tone-finance)" }}>● Masuk</span>
+                      <span style={{ color: "var(--accent)" }}>● Keluar</span>
+                    </div>
+                  </div>
+                  <svg viewBox="0 0 420 150" style={{ width: "100%", height: "auto", maxHeight: "10.5rem", marginTop: ".75rem" }} role="img" aria-label="Grafik batang pemasukan dan pengeluaran September sampai Desember 2026">
+                    <line x1="20" y1="122" x2="400" y2="122" stroke="var(--line)" strokeWidth="1" />
+                    <line x1="20" y1="74" x2="400" y2="74" stroke="var(--line)" strokeDasharray="3 4" strokeWidth="1" />
+                    <line x1="20" y1="26" x2="400" y2="26" stroke="var(--line)" strokeDasharray="3 4" strokeWidth="1" />
+                    {CASHFLOW_MONTHS.map((m, i) => {
+                      const gx = 55 + i * 92;
+                      const maxVal = 16;
+                      const inH = Math.round((m.income / maxVal) * 96);
+                      const outH = Math.round((m.expense / maxVal) * 96);
+                      return (
+                        <g key={m.label}>
+                          <rect x={gx} y={122 - inH} width="24" height={inH} rx="5" fill="var(--tone-finance)">
+                            <title>{`${m.label} Masuk: Rp${m.income} jt`}</title>
+                          </rect>
+                          <rect x={gx + 28} y={122 - outH} width="24" height={outH} rx="5" fill="var(--accent)">
+                            <title>{`${m.label} Keluar: Rp${m.expense} jt`}</title>
+                          </rect>
+                          <text x={gx + 26} y="140" textAnchor="middle" fill="var(--muted)" fontSize="11" fontWeight="600">{m.label}</text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </section>
+
+                <section className="workspace-card" aria-label="Simulasi pengajuan transaksi">
+                  <h2 style={{ fontSize: "1.1rem" }}>Simulasi tambah transaksi demo</h2>
+                  <form onSubmit={addDemoTransaction} className="team-form">
+                    <div className="team-fields">
+                      <div className="team-field">
+                        <label htmlFor="demo-tx-note">Keterangan</label>
+                        <input id="demo-tx-note" value={txNote} onChange={(e) => setTxNote(e.target.value)} placeholder="Contoh: DEMO_Cetak banner tambahan" maxLength={120} required />
+                      </div>
+                      <div className="team-field">
+                        <label htmlFor="demo-tx-amount">Nominal (Rp)</label>
+                        <input id="demo-tx-amount" inputMode="numeric" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="250000" required />
+                      </div>
+                    </div>
+                    <button type="submit" className="primary">Tambah ke daftar pending</button>
+                  </form>
+                </section>
+
                 <section className="finance-stack">
-                  <h2>Transaksi terbaru</h2>
+                  <h2>Transaksi terbaru ({transactions.length})</h2>
                   <ul className="finance-list">
-                    {TRANSACTIONS.map((tx) => (
-                      <li key={tx.note} className="cash-entry">
+                    {transactions.map((tx, idx) => (
+                      <li key={`${tx.note}-${idx}`} className="cash-entry">
                         <div className="ledger-line">
                           <div className="ledger-date"><time>{tx.day}</time></div>
                           <div className="ledger-copy">
@@ -381,37 +474,29 @@ export function DemoDashboard() {
               <div key="event" className="event-shell demo-panel-enter">
                 <header className="event-header page-heading">
                   <h1>DEMO_Safari Faculty</h1>
-                  <p className="description">Koordinasi pos lapangan, rundown <span className="event-timezone">WIB</span>, dan progres tugas.</p>
+                  <p className="description">Koordinasi pos lapangan, rundown <span className="event-timezone">WIB</span>, dan progres tugas (klik -10% / +10% untuk simulasi).</p>
                 </header>
                 <dl className="event-overview">
-                  <div><dt>Rata-rata progres</dt><dd>68%</dd></div>
+                  <div><dt>Rata-rata progres</dt><dd>{avgEventProgress}%</dd></div>
                   <div><dt>Pos siap</dt><dd>3 / 4</dd></div>
-                  <div><dt>Tugas aktif</dt><dd>4</dd></div>
+                  <div><dt>Tugas aktif</dt><dd>{tasks.length}</dd></div>
                 </dl>
                 <section className="event-section team-section">
                   <h2>Progres tugas</h2>
                   <ul className="team-list event-list">
-                    <li className="event-task">
-                      <div className="event-row-head">
-                        <div><h3>DEMO_Siapkan meja registrasi</h3><p className="team-muted">PJ: dimas.a · Pos Registrasi</p></div>
-                        <span className="event-percent">82%</span>
-                      </div>
-                      <progress max={100} value={82} aria-label="Progres DEMO_Siapkan meja registrasi" />
-                    </li>
-                    <li className="event-task">
-                      <div className="event-row-head">
-                        <div><h3>DEMO_Briefing LO Fakultas</h3><p className="team-muted">PJ: raka.p · Pos Utama</p></div>
-                        <span className="event-percent">100%</span>
-                      </div>
-                      <progress max={100} value={100} aria-label="Progres DEMO_Briefing LO Fakultas" />
-                    </li>
-                    <li className="event-task">
-                      <div className="event-row-head">
-                        <div><h3>DEMO_Pasang tenda Plan B cuaca</h3><p className="team-muted">PJ: nadia.k · Selasar Gedung A</p></div>
-                        <span className="event-percent">45%</span>
-                      </div>
-                      <progress max={100} value={45} aria-label="Progres DEMO_Pasang tenda Plan B cuaca" />
-                    </li>
+                    {tasks.map((task) => (
+                      <li key={task.id} className="event-task">
+                        <div className="event-row-head">
+                          <div><h3>{task.title}</h3><p className="team-muted">{task.meta}</p></div>
+                          <div style={{ display: "flex", alignItems: "center", gap: ".5rem" }}>
+                            <span className="event-percent">{task.progress}%</span>
+                            <button type="button" className="secondary" style={{ minHeight: "2.25rem", padding: ".2rem .55rem", fontSize: ".8rem" }} onClick={() => bumpTask(task.id, -10)}>-10%</button>
+                            <button type="button" className="secondary" style={{ minHeight: "2.25rem", padding: ".2rem .55rem", fontSize: ".8rem" }} onClick={() => bumpTask(task.id, 10)}>+10%</button>
+                          </div>
+                        </div>
+                        <progress max={100} value={task.progress} aria-label={`Progres ${task.title}`} />
+                      </li>
+                    ))}
                   </ul>
                 </section>
               </div>
