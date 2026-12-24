@@ -20,16 +20,22 @@
     grid-template-columns: minmax(19rem, 25rem) minmax(0, 1fr);
     align-items: start;
   }
+
+  .docs-preview-panel {
+    position: sticky;
+    top: 1.25rem;
+  }
 }
 
 .docs-list-panel,
 .docs-preview-panel {
   display: grid;
   gap: .9rem;
-  padding: 1.15rem;
+  padding: 1.2rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: .5rem;
+  box-shadow: 0 1px 2px rgba(20, 33, 58, .04);
 }
 
 .docs-list {
@@ -43,15 +49,22 @@
 .docs-item {
   display: grid;
   gap: .45rem;
-  padding: .9rem;
+  padding: .95rem;
   border: 1px solid var(--line);
   border-radius: .375rem;
   background: var(--paper);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.docs-item:hover {
+  border-color: var(--field-line);
+  background: var(--surface);
 }
 
 .docs-item-active {
   border-color: var(--accent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--accent), 0 1px 3px rgba(20, 33, 58, .06);
 }
 
 .docs-item-meta {

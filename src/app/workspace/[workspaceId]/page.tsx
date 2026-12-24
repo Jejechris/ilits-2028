@@ -2,7 +2,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
+import { feedKindLabels } from "@/modules/feed/types";
 import { MemberForm, NameForm, RemoveMemberForm } from "../workspace-forms";
+
+function formatShortRupiah(raw: string): string {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return "Rp0";
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
 
 export default async function OrganizationWorkspace({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
@@ -10,12 +21,18 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
   if (membership.kind === "PERSONAL") redirect(`/workspace/${workspaceId}/finance`);
 
   const admin = can(membership, workspaceId, "workspace.manage");
-  const [subEvents, roster] = await Promise.all([
+  const [subEvents, roster, financeSummary, docsList, feedList] = await Promise.all([
     supabase.from("event_sub_events").select("id, name").eq("workspace_id", workspaceId).order("name"),
     admin ? supabase.rpc("workspace_roster", { p_workspace: workspaceId }) : null,
+    supabase.rpc("finance_summary", { p_workspace: workspaceId }),
+    supabase.rpc("docs_list", { p_workspace: workspaceId }),
+    supabase.rpc("feed_list", { p_workspace: workspaceId, p_limit: 1 }),
   ]);
+
   const events = subEvents.data ?? [];
   const eventNames = new Map(events.map((event) => [event.id, event.name]));
+  const docsCount = docsList.data?.length ?? 0;
+  const latestFeed = (feedList.data ?? [])[0] ?? null;
 
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
@@ -24,6 +41,41 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
         <h1>{name}</h1>
         <p className="team-muted">{positionLabels[membership.position]}</p>
       </header>
+
+      <section aria-label="Ringkasan operasional" className="overview-strip">
+        <Link className="overview-stat" href={`/workspace/${workspaceId}/finance`}>
+          <span className="overview-stat-label">Saldo berjalan</span>
+          <strong className="overview-stat-value">
+            {financeSummary.data ? formatShortRupiah(financeSummary.data.balance) : "—"}
+          </strong>
+          <span className="overview-stat-hint">Buka keuangan ↗</span>
+        </Link>
+        <a className="overview-stat" href="#sub-event">
+          <span className="overview-stat-label">Sub-event aktif</span>
+          <strong className="overview-stat-value">{events.length}</strong>
+          <span className="overview-stat-hint">Lihat daftar</span>
+        </a>
+        <Link className="overview-stat" href={`/workspace/${workspaceId}/docs`}>
+          <span className="overview-stat-label">Dokumen terhubung</span>
+          <strong className="overview-stat-value">{docsList.error ? "—" : docsCount}</strong>
+          <span className="overview-stat-hint">Buka Explorer ↗</span>
+        </Link>
+        <Link className="overview-stat" href={`/workspace/${workspaceId}/feed`}>
+          <span className="overview-stat-label">Pengumuman terbaru</span>
+          <strong className="overview-stat-value">
+            {latestFeed ? feedKindLabels[latestFeed.kind] : "Kosong"}
+          </strong>
+          <span className="overview-stat-hint">
+            {latestFeed ? latestFeed.title : "Buka feed ↗"}
+          </span>
+        </Link>
+      </section>
+
+      <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
+        <Link className="secondary" href={`/workspace/${workspaceId}/docs`}>Dokumen &amp; Sheets</Link>
+        <Link className="secondary" href={`/workspace/${workspaceId}/feed`}>Pengumuman</Link>
+        <Link className="secondary" href={`/workspace/${workspaceId}/copilot`}>Tanya AI Copilot</Link>
+      </div>
 
       <section id="sub-event" aria-labelledby="workspace-events" className="team-section">
         <h2 id="workspace-events">Sub-event</h2>

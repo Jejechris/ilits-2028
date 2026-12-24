@@ -6,10 +6,11 @@
 .copilot-card {
   display: grid;
   gap: .9rem;
-  padding: 1.25rem;
+  padding: 1.35rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: .5rem;
+  box-shadow: 0 1px 2px rgba(20, 33, 58, .04);
 }
 
 .copilot-chips {
@@ -20,7 +21,7 @@
 
 .copilot-chips .secondary {
   font-size: .875rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
 }
 
 .copilot-form {
@@ -38,15 +39,18 @@
 
 .copilot-entry {
   display: grid;
-  gap: .55rem;
-  padding: 1rem;
+  gap: .6rem;
+  padding: 1.1rem 1.2rem;
   border: 1px solid var(--line);
+  border-left: 3px solid var(--brand);
   border-radius: .375rem;
   background: var(--paper);
 }
 
 .copilot-question {
-  font-weight: 700;
+  font-family: var(--heading);
+  font-size: 1.05rem;
+  font-weight: 720;
   overflow-wrap: anywhere;
 }
 
@@ -60,7 +64,7 @@
 .copilot-badge {
   font-size: .75rem;
   font-weight: 720;
-  padding: .15rem .5rem;
+  padding: .18rem .55rem;
   border-radius: .25rem;
   background: var(--info-surface);
   color: var(--brand);
@@ -68,8 +72,9 @@
 
 .copilot-answer {
   margin: 0;
+  max-width: 72ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: system-ui, sans-serif;
-  line-height: 1.6;
+  line-height: 1.65;
 }

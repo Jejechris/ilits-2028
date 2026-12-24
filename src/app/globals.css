@@ -73,13 +73,25 @@ input:disabled { background: #ebe7df; }
   line-height: 1.35;
   cursor: pointer;
   text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 90ms ease;
 }
 
-.primary { color: white; background: var(--brand); border: 1px solid transparent; }
-.primary:hover:not(:disabled) { background: var(--navy); }
-.secondary { color: var(--brand); border: 1px solid var(--field-line); background: var(--surface); }
-.secondary:hover:not(:disabled), .plain-button:hover:not(:disabled) { background: var(--info-surface); }
-.primary:disabled, .secondary:disabled { color: var(--muted); background: #e8e5de; cursor: default; }
+.primary {
+  color: white;
+  background: var(--brand);
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(16, 29, 50, .16);
+}
+.primary:hover:not(:disabled) { background: var(--navy); box-shadow: 0 2px 6px rgba(16, 29, 50, .2); }
+.primary:active:not(:disabled), .secondary:active:not(:disabled) { transform: translateY(1px); }
+.secondary {
+  color: var(--brand);
+  border: 1px solid var(--field-line);
+  background: var(--surface);
+  box-shadow: 0 1px 1px rgba(16, 29, 58, .04);
+}
+.secondary:hover:not(:disabled), .plain-button:hover:not(:disabled) { background: var(--info-surface); border-color: var(--brand); }
+.primary:disabled, .secondary:disabled { color: var(--muted); background: #e8e5de; border-color: var(--line); box-shadow: none; cursor: default; }
 .plain-button { color: var(--brand); }
 .error { color: var(--danger); }
 .notice {
