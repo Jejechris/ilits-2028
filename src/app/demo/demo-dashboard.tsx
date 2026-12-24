@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Brand } from "@/components/brand";
 import { CommandPalette, RailPinButton } from "@/components/command-palette";
+import { DocViewerModal, type ViewerTarget } from "@/components/doc-viewer-modal";
+import { parseGoogleResourceUrl } from "@/modules/docs/google-url";
 
 type DemoTab = "ringkasan" | "keuangan" | "event" | "dokumen" | "pengumuman" | "copilot";
 
@@ -211,6 +213,9 @@ export function DemoDashboard() {
   const [selectedDoc, setSelectedDoc] = useState<DemoDoc>(DOCS[0]);
   const [docFilter, setDocFilter] = useState<"ALL" | DemoDocKind>("ALL");
   const [docViewMode, setDocViewMode] = useState<"native" | "embed">("native");
+  const [modalTarget, setModalTarget] = useState<ViewerTarget | null>(null);
+  const [customUrl, setCustomUrl] = useState("");
+  const [customUrlError, setCustomUrlError] = useState<string | null>(null);
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
   const [txNote, setTxNote] = useState("");
   const [txAmount, setTxAmount] = useState("");
@@ -308,6 +313,36 @@ export function DemoDashboard() {
     if (addedDraftIds.includes(draft.id)) return;
     setTasks((prev) => [{ id: draft.id, title: draft.title, meta: draft.meta, progress: 0 }, ...prev]);
     setAddedDraftIds((prev) => [...prev, draft.id]);
+  }
+
+  function openCustomUrlModal(e: React.FormEvent) {
+    e.preventDefault();
+    setCustomUrlError(null);
+    const parsed = parseGoogleResourceUrl(customUrl);
+    if (!parsed) {
+      setCustomUrlError("Tempel link resmi Google Sheets, Folder Google Drive, atau Desain Canva.");
+      return;
+    }
+    setModalTarget({
+      title:
+        parsed.kind === "SPREADSHEET"
+          ? "Google Sheets Live"
+          : parsed.kind === "DRIVE_FOLDER"
+            ? "Folder Google Drive Live"
+            : "Desain Canva Live",
+      kind: parsed.kind,
+      externalUrl: parsed.normalizedUrl,
+      previewUrl:
+        parsed.kind === "SPREADSHEET"
+          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(parsed.externalId)}/htmlembed?widget=true`
+          : parsed.kind === "DRIVE_FOLDER"
+            ? `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(parsed.externalId)}#list`
+            : `https://www.canva.com/design/${encodeURIComponent(parsed.externalId)}/view?embed`,
+      editUrl:
+        parsed.kind === "SPREADSHEET"
+          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(parsed.externalId)}/edit?embedded=true`
+          : undefined,
+    });
   }
 
   const avgEventProgress = Math.round(tasks.reduce((sum, t) => sum + t.progress, 0) / tasks.length);
@@ -626,6 +661,28 @@ export function DemoDashboard() {
                   <p className="description">Read-only Explorer + Canva Design Vault (contoh data dummy untuk uji coba viewer).</p>
                 </header>
 
+                <section className="workspace-card" aria-label="Buka link Google Sheets, Drive, atau Canva live">
+                  <h2 style={{ fontSize: "1.05rem" }}>Coba Buka Popup Google Sheets / Drive / Canva Asli</h2>
+                  <p className="team-muted" style={{ fontSize: ".85rem" }}>
+                    Sama seperti di Central Event: tempel link Google Sheets (otomatis buka mode <strong>Full Editor</strong> &amp; <strong>Pratinjau Grid</strong>), Folder Google Drive, atau Desain Canva — langsung terbuka dalam modal in-app.
+                  </p>
+                  <form onSubmit={openCustomUrlModal} className="team-form" style={{ marginTop: ".5rem" }}>
+                    <div className="team-field" style={{ width: "100%", maxWidth: "46rem" }}>
+                      <label htmlFor="demo-live-doc-url">URL Google Sheets / Folder Drive / Canva</label>
+                      <input
+                        id="demo-live-doc-url"
+                        type="url"
+                        value={customUrl}
+                        onChange={(e) => setCustomUrl(e.target.value)}
+                        placeholder="https://docs.google.com/spreadsheets/d/... atau https://drive.google.com/drive/folders/..."
+                        required
+                      />
+                    </div>
+                    {customUrlError && <p role="alert" className="error">{customUrlError}</p>}
+                    <button type="submit" className="primary">Buka Popup Live Viewer</button>
+                  </form>
+                </section>
+
                 <div className="docs-toolbar" role="group" aria-label="Filter sumber">
                   {([
                     ["ALL", `Semua (${DOCS.length})`],
@@ -812,6 +869,8 @@ export function DemoDashboard() {
           </main>
         </div>
       </div>
+
+      <DocViewerModal target={modalTarget} onClose={() => setModalTarget(null)} />
     </>
   );
 }

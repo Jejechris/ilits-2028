@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import { DocViewerModal, type ViewerTarget } from "@/components/doc-viewer-modal";
+import { buildGoogleEmbedUrl } from "@/modules/docs/google-url";
 import type { DocKind, DocPreviewResponse, DocResource } from "@/modules/docs/types";
 import { archiveDocResourceAction, saveDocResourceAction, type DocActionState } from "./actions";
 
@@ -33,7 +35,24 @@ export function DocsExplorer({
   const [filterKind, setFilterKind] = useState<"ALL" | DocKind>("ALL");
   const [selectedKind, setSelectedKind] = useState<DocKind>("DRIVE_FOLDER");
   const [archiveNotice, setArchiveNotice] = useState<DocActionState>(initialState);
+  const [modalTarget, setModalTarget] = useState<ViewerTarget | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function openPopupModal(item: DocResource) {
+    setModalTarget({
+      title: item.title,
+      kind: item.kind,
+      externalUrl: item.url,
+      previewUrl:
+        item.kind === "SPREADSHEET"
+          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(item.external_id)}/htmlembed?widget=true`
+          : buildGoogleEmbedUrl(item.kind, item.external_id),
+      editUrl:
+        item.kind === "SPREADSHEET"
+          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(item.external_id)}/edit?embedded=true`
+          : undefined,
+    });
+  }
 
   const boundSave = saveDocResourceAction.bind(null, workspaceId);
   const [saveState, saveAction, saving] = useActionState(boundSave, initialState);
@@ -121,7 +140,14 @@ export function DocsExplorer({
                   <div className="docs-item-actions">
                     <button
                       type="button"
-                      className={selectedId === item.id ? "primary" : "secondary"}
+                      className="primary"
+                      onClick={() => openPopupModal(item)}
+                    >
+                      Buka Popup Viewer
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
                       onClick={() => openPreview(item)}
                     >
                       Lihat pratinjau
@@ -308,6 +334,8 @@ export function DocsExplorer({
           )}
         </section>
       </div>
+
+      <DocViewerModal target={modalTarget} onClose={() => setModalTarget(null)} />
     </div>
   );
 }
