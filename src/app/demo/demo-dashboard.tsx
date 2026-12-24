@@ -108,89 +108,20 @@ type DemoDoc = {
   kind: DemoDocKind;
   kindLabel: string;
   scope: string;
-  range: string | null;
-  note: string;
   url: string;
-  headers?: string[];
-  rows?: string[][];
-  files?: { name: string; type: string; size: string; updated: string }[];
-  canvaMeta?: { category: string; dims: string; owner: string };
+  externalId: string;
+  note: string;
 };
 
-const DOCS: DemoDoc[] = [
-  {
-    id: "d1",
-    title: "DEMO_Rundown Safari Faculty",
-    kind: "SPREADSHEET",
-    kindLabel: "Google Sheets",
-    scope: "DEMO_Safari Faculty",
-    range: "Rundown!A1:D6",
-    note: "Sheets Viewer read-only: data sinkron dari Google Sheets tanpa duplikasi file.",
-    url: "https://docs.google.com/spreadsheets/",
-    headers: ["Waktu (WIB)", "Sesi", "Lokasi / Pos", "PIC"],
-    rows: [
-      ["06.30–07.30", "Briefing & Cek Pos", "Pos Utama", "Raka"],
-      ["07.30–08.30", "Registrasi & Scan QR", "Pintu Utama", "Dimas"],
-      ["08.30–09.15", "Opening Ceremony", "Stage Akbar", "Nadia"],
-      ["09.15–12.00", "Safari 6 Kluster Fakultas", "Gedung A–F", "LO Kluster"],
-      ["12.00–13.00", "ISHOMA & Siaga Plan B", "Selasar Gedung A", "Logistik"],
-    ],
-  },
-  {
-    id: "d2",
-    title: "DEMO_RAB Induk ILITS 2028",
-    kind: "SPREADSHEET",
-    kindLabel: "Google Sheets",
-    scope: "Semua sub-event",
-    range: "Ringkasan!A1:C5",
-    note: "Sumber kebenaran anggaran di Google Sheets (read-only).",
-    url: "https://docs.google.com/spreadsheets/",
-    headers: ["Pos / Divisi", "Anggaran", "Realisasi"],
-    rows: [
-      ["Logistik & Tenda", "Rp6.000.000", "Rp2.550.000"],
-      ["Perlengkapan & ID Card", "Rp2.500.000", "Rp0 (Pending)"],
-      ["Sponsor Masuk", "Rp15.000.000", "Rp15.000.000"],
-    ],
-  },
-  {
-    id: "d3",
-    title: "DEMO_Folder Brief Safari Faculty",
-    kind: "DRIVE_FOLDER",
-    kindLabel: "Folder Drive",
-    scope: "DEMO_Safari Faculty",
-    range: null,
-    note: "Drive Viewer read-only: kumpulan SOP PDF, denah pos, dan briefing LO.",
-    url: "https://drive.google.com/",
-    files: [
-      { name: "DEMO_Rundown_Safari_Faculty.pdf", type: "PDF", size: "1.4 MB", updated: "24 Des 2026" },
-      { name: "DEMO_Denah_Pos_Registrasi.png", type: "Gambar", size: "2.8 MB", updated: "22 Des 2026" },
-      { name: "DEMO_SOP_Plan_B_Cuaca.docx", type: "Dokumen", size: "420 KB", updated: "21 Des 2026" },
-      { name: "DEMO_Daftar_39_HMD_Aktif.xlsx", type: "Sheet", size: "680 KB", updated: "20 Des 2026" },
-    ],
-  },
-  {
-    id: "d4",
-    title: "DEMO_Backdrop Stage Akbar SP",
-    kind: "CANVA",
-    kindLabel: "Desain Canva",
-    scope: "DEMO_Start Point",
-    range: null,
-    note: "Canva Design Vault: pratinjau langsung aset visual tanpa download/upload ulang.",
-    url: "https://www.canva.com/",
-    canvaMeta: { category: "Banner & Backdrop", dims: "600 × 300 cm (Print Ready)", owner: "Tim Media & Publikasi" },
-  },
-  {
-    id: "d5",
-    title: "DEMO_Signage Screening Barcode",
-    kind: "CANVA",
-    kindLabel: "Desain Canva",
-    scope: "DEMO_Safari Faculty",
-    range: null,
-    note: "Penanda jalur barcode scanner, drop zone shuttle, dan pos medis.",
-    url: "https://www.canva.com/",
-    canvaMeta: { category: "Signage & Peta Rute", dims: "A1 Portrait (300 DPI)", owner: "Tim Dekorasi" },
-  },
-];
+const DOC_KIND_LABEL: Record<DemoDocKind, string> = {
+  SPREADSHEET: "Google Sheets",
+  DRIVE_FOLDER: "Folder Drive",
+  CANVA: "Desain Canva",
+};
+
+const DOCS_STORAGE_KEY = "ilits_2028_saved_links";
+
+const DEFAULT_SAVED_DOCS: DemoDoc[] = [];
 
 const INITIAL_FEED = [
   { id: "f1", kind: "weather_plan_b", badge: "Plan B cuaca", title: "Siaga tenda cadangan", scope: "DEMO_Safari Faculty", time: "24 Des 2026 · 14.20 WIB", body: "BMKG memprediksi hujan ringan pukul 13.00–15.00 WIB. Seluruh pos outdoor menyiapkan pindah ke selasar Gedung A.", delivery: "WhatsApp: Terkirim · Telegram: Terkirim" },
@@ -219,10 +150,11 @@ const SHEET_TASK_DRAFTS = extractTaskDraftsFromRows(
 
 export function DemoDashboard() {
   const [tab, setTab] = useState<DemoTab>("ringkasan");
-  const [selectedDoc, setSelectedDoc] = useState<DemoDoc>(DOCS[0]);
+  const [savedDocs, setSavedDocs] = useState<DemoDoc[]>(DEFAULT_SAVED_DOCS);
   const [docFilter, setDocFilter] = useState<"ALL" | DemoDocKind>("ALL");
-  const [docViewMode, setDocViewMode] = useState<"native" | "embed">("native");
   const [modalTarget, setModalTarget] = useState<ViewerTarget | null>(null);
+  const [docTitleInput, setDocTitleInput] = useState("");
+  const [docScopeInput, setDocScopeInput] = useState("Semua sub-event");
   const [customUrl, setCustomUrl] = useState("");
   const [customUrlError, setCustomUrlError] = useState<string | null>(null);
   const [rundownDelay, setRundownDelay] = useState(0);
@@ -252,9 +184,27 @@ export function DemoDashboard() {
       if (TAB_IDS.has(hash)) setTab(hash as DemoTab);
     };
     syncFromHash();
+    try {
+      const raw = window.localStorage.getItem(DOCS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as DemoDoc[];
+        if (Array.isArray(parsed)) setSavedDocs(parsed);
+      }
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
     window.addEventListener("hashchange", syncFromHash);
     return () => window.removeEventListener("hashchange", syncFromHash);
   }, []);
+
+  function persistDocs(next: DemoDoc[]) {
+    setSavedDocs(next);
+    try {
+      window.localStorage.setItem(DOCS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+  }
 
   function navigateTab(next: DemoTab) {
     setTab(next);
@@ -265,7 +215,7 @@ export function DemoDashboard() {
     const clean = prompt.trim();
     if (!clean) return;
     const answer = COPILOT_ANSWERS[clean]
-      ?? `Mode demo (read-only): saldo Rp12.450.000, 4 sub-event (terdekat H-16: DEMO_Safari Faculty), ${DOCS.length} sumber Google/Canva, ${vips.length} tamu VIP, dan ${feedItems.length} pengumuman.`;
+      ?? `Mode demo (read-only): saldo Rp12.450.000, 4 sub-event (terdekat H-16: DEMO_Safari Faculty), ${savedDocs.length} tautan Google/Canva tersimpan, ${vips.length} tamu VIP, dan ${feedItems.length} pengumuman.`;
     setHistory((prev) => [{ q: clean, a: answer, mode: "Heuristik Demo" }, ...prev]);
     setQuestion("");
   }
@@ -325,7 +275,17 @@ export function DemoDashboard() {
     setAddedDraftIds((prev) => [...prev, draft.id]);
   }
 
-  function openCustomUrlModal(e: React.FormEvent) {
+  function openDocModal(doc: DemoDoc) {
+    setModalTarget({
+      title: doc.title,
+      kind: doc.kind,
+      externalUrl: doc.url,
+      previewUrl: buildGoogleEmbedUrl(doc.kind, doc.externalId),
+      editUrl: buildGoogleEditUrl(doc.kind, doc.externalId),
+    });
+  }
+
+  function saveDocLink(e: React.FormEvent) {
     e.preventDefault();
     setCustomUrlError(null);
     const parsed = parseGoogleResourceUrl(customUrl);
@@ -333,24 +293,30 @@ export function DemoDashboard() {
       setCustomUrlError("Tempel link resmi Google Sheets, Folder Google Drive, atau Desain Canva.");
       return;
     }
-    setModalTarget({
-      title:
-        parsed.kind === "SPREADSHEET"
-          ? "Google Sheets Live"
-          : parsed.kind === "DRIVE_FOLDER"
-            ? "Folder Google Drive Live"
-            : "Desain Canva Live",
+    const newDoc: DemoDoc = {
+      id: `doc-${Date.now()}`,
+      title: docTitleInput.trim() || DOC_KIND_LABEL[parsed.kind],
       kind: parsed.kind,
-      externalUrl: parsed.normalizedUrl,
-      previewUrl: buildGoogleEmbedUrl(parsed.kind, parsed.externalId),
-      editUrl: buildGoogleEditUrl(parsed.kind, parsed.externalId),
-    });
+      kindLabel: DOC_KIND_LABEL[parsed.kind],
+      scope: docScopeInput,
+      url: parsed.normalizedUrl,
+      externalId: parsed.externalId,
+      note: `Tersimpan di browser · Klik untuk langsung buka popup ${DOC_KIND_LABEL[parsed.kind]}.`,
+    };
+    persistDocs([newDoc, ...savedDocs]);
+    setDocTitleInput("");
+    setCustomUrl("");
+    openDocModal(newDoc);
+  }
+
+  function removeSavedDoc(id: string) {
+    persistDocs(savedDocs.filter((d) => d.id !== id));
   }
 
   const avgEventProgress = Math.round(tasks.reduce((sum, t) => sum + t.progress, 0) / tasks.length);
   const safariCountdown = getJakartaCountdown("2027-01-10");
   const shiftedRundown = applyDelayToRundown(BASE_RUNDOWN, rundownDelay);
-  const filteredDocs = docFilter === "ALL" ? DOCS : DOCS.filter((d) => d.kind === docFilter);
+  const filteredDocs = docFilter === "ALL" ? savedDocs : savedDocs.filter((d) => d.kind === docFilter);
 
   return (
     <>
@@ -453,7 +419,7 @@ export function DemoDashboard() {
                       <span className="overview-stat-label">Sheets, Drive &amp; Canva</span>
                       <span className="stat-icon-box" aria-hidden="true"><TabIcon name="dokumen" /></span>
                     </div>
-                    <strong className="overview-stat-value">{DOCS.length}</strong>
+                    <strong className="overview-stat-value">{savedDocs.length}</strong>
                     <span className="overview-stat-hint">Buka Viewer ↗</span>
                   </button>
                   <button type="button" className="overview-stat" onClick={() => navigateTab("pengumuman")} style={{ textAlign: "left", cursor: "pointer" }}>
@@ -694,35 +660,52 @@ export function DemoDashboard() {
             {tab === "dokumen" && (
               <div key="dokumen" className="docs-layout demo-panel-enter">
                 <header className="page-heading">
-                  <h1>Sheets, Drive &amp; Canva Viewer</h1>
-                  <p className="description">Read-only Explorer + Canva Design Vault (contoh data dummy untuk uji coba viewer).</p>
+                  <h1>Google Sheets, Folder Drive &amp; Canva</h1>
+                  <p className="description">Simpan link asli sekali — klik kartu mana saja untuk langsung membuka popup live asli (Full Editor / Pratinjau Grid untuk Sheets, Folder untuk Drive, Embed untuk Canva).</p>
                 </header>
 
-                <section className="workspace-card" aria-label="Buka link Google Sheets, Drive, atau Canva live">
-                  <h2 style={{ fontSize: "1.05rem" }}>Coba Buka Popup Google Sheets / Drive / Canva Asli</h2>
-                  <p className="team-muted" style={{ fontSize: ".85rem" }}>
-                    Sama seperti di Central Event: tempel link Google Sheets (otomatis buka mode <strong>Full Editor</strong> &amp; <strong>Pratinjau Grid</strong>), Folder Google Drive, atau Desain Canva — langsung terbuka dalam modal in-app.
-                  </p>
-                  <form onSubmit={openCustomUrlModal} className="team-form" style={{ marginTop: ".5rem" }}>
-                    <div className="team-field" style={{ width: "100%", maxWidth: "46rem" }}>
-                      <label htmlFor="demo-live-doc-url">URL Google Sheets / Folder Drive / Canva</label>
+                <section className="workspace-card" aria-label="Simpan tautan resmi">
+                  <h2 style={{ fontSize: "1.05rem" }}>Tambah &amp; Simpan Tautan (Auto-detect)</h2>
+                  <form onSubmit={saveDocLink} className="team-form" style={{ marginTop: ".5rem" }}>
+                    <div className="team-fields">
+                      <div className="team-field">
+                        <label htmlFor="demo-doc-title">Nama tampilan</label>
+                        <input
+                          id="demo-doc-title"
+                          value={docTitleInput}
+                          onChange={(e) => setDocTitleInput(e.target.value)}
+                          placeholder="Mis. Master Rundown Safari"
+                          maxLength={120}
+                          required
+                        />
+                      </div>
+                      <div className="team-field">
+                        <label htmlFor="demo-doc-scope">Sub-event</label>
+                        <select id="demo-doc-scope" value={docScopeInput} onChange={(e) => setDocScopeInput(e.target.value)}>
+                          <option value="Semua sub-event">Semua sub-event</option>
+                          {SUB_EVENTS.map((ev) => <option key={ev.name} value={ev.name}>{ev.name}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="team-field" style={{ width: "100%", maxWidth: "48rem" }}>
+                      <label htmlFor="demo-live-doc-url">URL Resmi (Sheets / Folder Drive / Canva)</label>
                       <input
                         id="demo-live-doc-url"
                         type="url"
                         value={customUrl}
                         onChange={(e) => setCustomUrl(e.target.value)}
-                        placeholder="https://docs.google.com/spreadsheets/d/... atau https://drive.google.com/drive/folders/..."
+                        placeholder="https://docs.google.com/spreadsheets/d/... | https://drive.google.com/drive/folders/... | https://www.canva.com/design/..."
                         required
                       />
                     </div>
                     {customUrlError && <p role="alert" className="error">{customUrlError}</p>}
-                    <button type="submit" className="primary">Buka Popup Live Viewer</button>
+                    <button type="submit" className="primary">Simpan &amp; Buka Popup Asli</button>
                   </form>
                 </section>
 
                 <div className="docs-toolbar" role="group" aria-label="Filter sumber">
                   {([
-                    ["ALL", `Semua (${DOCS.length})`],
+                    ["ALL", `Semua (${savedDocs.length})`],
                     ["SPREADSHEET", "Google Sheets"],
                     ["DRIVE_FOLDER", "Folder Drive"],
                     ["CANVA", "Desain Canva"],
@@ -733,72 +716,41 @@ export function DemoDashboard() {
                   ))}
                 </div>
 
-                <div className="docs-grid">
-                  <section className="docs-list-panel">
-                    <h2>Sumber terhubung</h2>
-                    <ul className="docs-list">
+                <section className="workspace-card">
+                  <div className="section-card-head">
+                    <h2>Tautan Tersimpan</h2>
+                    <span className="section-count">{filteredDocs.length}</span>
+                  </div>
+                  {filteredDocs.length === 0 ? (
+                    <p className="team-muted" style={{ marginTop: ".75rem" }}>
+                      Belum ada tautan tersimpan di kategori ini. Tambahkan link resmi Google Sheets, Folder Drive, atau Desain Canva di atas — akan tersimpan otomatis dan langsung bisa dibuka lewat popup live. (Untuk penyimpanan cloud lintas perangkat dengan RLS panitia, gunakan <code>/workspace/[id]/docs</code>.)
+                    </p>
+                  ) : (
+                    <ul className="docs-list" style={{ marginTop: ".75rem" }}>
                       {filteredDocs.map((doc) => (
-                        <li key={doc.id} className={selectedDoc.id === doc.id ? "docs-item docs-item-active" : "docs-item"}>
+                        <li key={doc.id} className="docs-item">
                           <div className="docs-item-meta">
                             <span className="docs-badge">{doc.kindLabel}</span>
                             <span className="docs-scope">{doc.scope}</span>
                           </div>
-                          <strong>{doc.title}</strong>
+                          <h3>{doc.title}</h3>
+                          <p className="team-muted" style={{ fontSize: ".85rem", overflowWrap: "anywhere" }}>{doc.url}</p>
                           <div className="docs-item-actions">
-                            <button type="button" className={selectedDoc.id === doc.id ? "primary" : "secondary"} onClick={() => { setSelectedDoc(doc); setDocViewMode("native"); }}>
-                              Buka viewer
+                            <button type="button" className="primary" onClick={() => openDocModal(doc)}>
+                              Buka Popup Asli
+                            </button>
+                            <a className="secondary" href={doc.url} target="_blank" rel="noopener noreferrer">
+                              Tab Baru ↗
+                            </a>
+                            <button type="button" className="plain-button" style={{ color: "var(--danger)" }} onClick={() => removeSavedDoc(doc.id)}>
+                              Hapus
                             </button>
                           </div>
                         </li>
                       ))}
                     </ul>
-                  </section>
-
-                  <section className="docs-preview-panel">
-                    <div className="docs-preview-head">
-                      <div>
-                        <h2>{selectedDoc.title}</h2>
-                        <p className="team-muted">{selectedDoc.note}</p>
-                      </div>
-                      <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-                        <button type="button" className={docViewMode === "native" ? "primary" : "secondary"} style={{ minHeight: "2.35rem", fontSize: ".8rem" }} onClick={() => setDocViewMode("native")}>Viewer Tabel</button>
-                        <button type="button" className={docViewMode === "embed" ? "primary" : "secondary"} style={{ minHeight: "2.35rem", fontSize: ".8rem" }} onClick={() => setDocViewMode("embed")}>Mode Embed</button>
-                      </div>
-                    </div>
-
-                    {docViewMode === "embed" ? (
-                      <div className="docs-file-row" style={{ padding: "1.5rem", background: "var(--paper)", textAlign: "center" }}>
-                        <p><strong>Pratinjau Embed ({selectedDoc.kindLabel})</strong></p>
-                        <p className="team-muted" style={{ marginTop: ".35rem" }}>Di workspace asli dengan link Google Sheets / Drive / Canva resmi, iframe read-only akan dirender langsung di sini.</p>
-                        <a className="secondary" href={selectedDoc.url} target="_blank" rel="noopener noreferrer" style={{ marginTop: ".75rem" }}>Buka tautan sumber ↗</a>
-                      </div>
-                    ) : selectedDoc.rows && selectedDoc.headers ? (
-                      <div className="docs-table-wrap">
-                        <p className="team-muted">Range: {selectedDoc.range}</p>
-                        <table className="docs-table">
-                          <thead><tr>{selectedDoc.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead>
-                          <tbody>{selectedDoc.rows.map((row, rIdx) => <tr key={rIdx}>{row.map((cell, cIdx) => <td key={cIdx}>{cell}</td>)}</tr>)}</tbody>
-                        </table>
-                      </div>
-                    ) : selectedDoc.files ? (
-                      <ul className="docs-file-list">
-                        {selectedDoc.files.map((f) => (
-                          <li key={f.name} className="docs-file-row" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: ".5rem" }}>
-                            <div><strong>{f.name}</strong><p className="team-muted" style={{ fontSize: ".8rem" }}>{f.type} · {f.size}</p></div>
-                            <span className="docs-scope">{f.updated}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : selectedDoc.canvaMeta ? (
-                      <div className="docs-file-row" style={{ padding: "1.25rem", background: "linear-gradient(135deg, var(--accent-soft), var(--info-surface))" }}>
-                        <span className="docs-badge" style={{ marginBottom: ".5rem", display: "inline-block" }}>{selectedDoc.canvaMeta.category}</span>
-                        <h3>{selectedDoc.title}</h3>
-                        <p className="team-muted" style={{ marginTop: ".35rem" }}>Ukuran: {selectedDoc.canvaMeta.dims} · Pemilik: {selectedDoc.canvaMeta.owner}</p>
-                        <p style={{ marginTop: ".65rem", fontSize: ".875rem" }}>Klik <strong>Mode Embed</strong> untuk simulasi tampilan frame Canva `view?embed` di dalam aplikasi.</p>
-                      </div>
-                    ) : null}
-                  </section>
-                </div>
+                  )}
+                </section>
               </div>
             )}
 
