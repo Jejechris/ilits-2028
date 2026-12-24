@@ -6,6 +6,34 @@ import { Brand } from "@/components/brand";
 
 type DemoTab = "ringkasan" | "keuangan" | "event" | "dokumen" | "pengumuman" | "copilot";
 
+function TabIcon({ name }: { name: DemoTab }) {
+  const props = {
+    className: "rail-icon",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.85,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+
+  switch (name) {
+    case "ringkasan":
+      return <svg {...props}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>;
+    case "keuangan":
+      return <svg {...props}><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /><path d="M16 12h.01M3 10h18" /></svg>;
+    case "event":
+      return <svg {...props}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>;
+    case "dokumen":
+      return <svg {...props}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /></svg>;
+    case "pengumuman":
+      return <svg {...props}><path d="m3 11 18-5v12L3 13v-2Z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>;
+    case "copilot":
+      return <svg {...props}><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" /></svg>;
+  }
+}
+
 const TABS: { id: DemoTab; label: string }[] = [
   { id: "ringkasan", label: "Ringkasan" },
   { id: "keuangan", label: "Keuangan" },
@@ -158,13 +186,15 @@ export function DemoDashboard() {
               <a
                 key={item.id}
                 href={`#${item.id}`}
+                title={item.label}
                 aria-current={tab === item.id ? "page" : undefined}
                 onClick={(e) => {
                   e.preventDefault();
                   navigateTab(item.id);
                 }}
               >
-                {item.label}
+                <TabIcon name={item.id} />
+                <span className="rail-label">{item.label}</span>
               </a>
             ))}
           </nav>
@@ -177,7 +207,7 @@ export function DemoDashboard() {
             </p>
 
             {tab === "ringkasan" && (
-              <>
+              <div key="ringkasan" className="demo-panel-enter">
                 <header className="team-header page-heading">
                   <div className="heading-title-row">
                     <h1>ILITS 2028</h1>
@@ -226,13 +256,19 @@ export function DemoDashboard() {
                           <a
                             href="#event"
                             className="workspace-link sub-event-link"
+                            style={{ flexDirection: "column", alignItems: "stretch" }}
                             onClick={(e) => {
                               e.preventDefault();
                               navigateTab("event");
                             }}
                           >
-                            <span>{ev.name}</span>
-                            <span className="sub-event-meta">{ev.tasks} · {ev.progress}% ↗</span>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: ".25rem .75rem", justifyContent: "space-between", alignItems: "center" }}>
+                              <span>{ev.name}</span>
+                              <span className="sub-event-meta">{ev.tasks} · {ev.progress}% ↗</span>
+                            </div>
+                            <div className="mini-progress" aria-hidden="true">
+                              <div className="mini-progress-fill" data-complete={ev.progress === 100} style={{ width: `${ev.progress}%` }} />
+                            </div>
                           </a>
                         </li>
                       ))}
@@ -259,11 +295,11 @@ export function DemoDashboard() {
                     </ul>
                   </section>
                 </div>
-              </>
+              </div>
             )}
 
             {tab === "keuangan" && (
-              <div className="finance finance-stack">
+              <div key="keuangan" className="finance finance-stack demo-panel-enter">
                 <header className="page-heading">
                   <h1>Keuangan</h1>
                   <p className="description">Pencatatan, approval maker-checker, dan audit trail (contoh data demo).</p>
@@ -308,7 +344,7 @@ export function DemoDashboard() {
             )}
 
             {tab === "event" && (
-              <div className="event-shell">
+              <div key="event" className="event-shell demo-panel-enter">
                 <header className="event-header page-heading">
                   <h1>DEMO_Safari Faculty</h1>
                   <p className="description">Koordinasi pos lapangan, rundown <span className="event-timezone">WIB</span>, dan progres tugas.</p>
@@ -348,7 +384,7 @@ export function DemoDashboard() {
             )}
 
             {tab === "dokumen" && (
-              <div className="docs-layout">
+              <div key="dokumen" className="docs-layout demo-panel-enter">
                 <header className="page-heading">
                   <h1>Dokumen &amp; Sheets</h1>
                   <p className="description">Read-only Explorer terhubung ke Google Drive &amp; Sheets (tanpa duplikasi storage).</p>
@@ -405,7 +441,7 @@ export function DemoDashboard() {
             )}
 
             {tab === "pengumuman" && (
-              <div className="feed-layout">
+              <div key="pengumuman" className="feed-layout demo-panel-enter">
                 <header className="page-heading">
                   <h1>Pengumuman &amp; Feed</h1>
                   <p className="description">Satu sumber kebenaran dengan fan-out searah ke WhatsApp / Telegram.</p>
@@ -429,7 +465,7 @@ export function DemoDashboard() {
             )}
 
             {tab === "copilot" && (
-              <div className="copilot-layout">
+              <div key="copilot" className="copilot-layout demo-panel-enter">
                 <header className="page-heading">
                   <h1>AI Copilot</h1>
                   <p className="description">Asisten read-only sesuai cakupan jabatan (fallback heuristik lokal di mode demo).</p>

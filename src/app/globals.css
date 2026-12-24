@@ -9,41 +9,71 @@
 
 :root {
   color-scheme: light;
-  --ink: #152640;
-  --muted: #525b6c;
-  --brand: #153676;
-  --navy: #152640;
-  --navy-deep: #101d32;
-  --paper: #f5f1e9;
-  --surface: #fffcf6;
-  --surface-subtle: #ede8de;
-  --line: #d7d0c3;
-  --field-line: #a29b8f;
-  --accent: #b64a28;
-  --focus: #2558ad;
-  --info-surface: #e8eef8;
-  --success: #15543c;
-  --success-surface: #e3efe6;
-  --danger: #84243b;
-  --danger-surface: #f5e6e8;
-  --warning: #64400c;
-  --warning-surface: #f8ecd5;
-  --elevation-sm: 0 1px 2px rgba(20, 33, 58, .05);
-  --elevation-hover: 0 3px 10px rgba(20, 33, 58, .08);
+  --ink: #13233b;
+  --muted: #506078;
+  --brand: #1a4b9c;
+  --brand-soft: #2660bd;
+  --navy: #0f1f38;
+  --navy-mid: #162c4e;
+  --navy-deep: #0b1628;
+  --paper: #f4f1ea;
+  --surface: #fffdfa;
+  --surface-subtle: #ebe6dc;
+  --line: #d9d1c2;
+  --field-line: #9da4b0;
+  --accent: #c8532b;
+  --accent-soft: #faeae3;
+  --focus: #2563eb;
+  --info-surface: #e6eefb;
+  --success: #0f6e56;
+  --success-surface: #e1f3ec;
+  --danger: #a6263d;
+  --danger-surface: #fae6ea;
+  --warning: #a1520a;
+  --warning-surface: #fef0d5;
+  /* Aksen warna per modul agar visual tidak monoton */
+  --tone-finance: #0f6e56;
+  --tone-finance-bg: #e1f3ec;
+  --tone-event: #b45309;
+  --tone-event-bg: #fef3dc;
+  --tone-docs: #0e6ba8;
+  --tone-docs-bg: #e3f0f9;
+  --tone-feed: #c8532b;
+  --tone-feed-bg: #faeae3;
+  --tone-copilot: #334e9b;
+  --tone-copilot-bg: #e9eefb;
+  --elevation-sm: 0 1px 2px rgba(15, 31, 56, .05), 0 4px 12px rgba(15, 31, 56, .03);
+  --elevation-hover: 0 4px 10px rgba(15, 31, 56, .07), 0 14px 28px rgba(15, 31, 56, .08);
   --radius-sm: .25rem;
-  --radius-md: .375rem;
-  --radius-lg: .5rem;
-  --radius-xl: .625rem;
-  --motion-state: 100ms ease-out;
-  --motion-enter: 220ms cubic-bezier(.2, 0, 0, 1);
+  --radius-md: .4rem;
+  --radius-lg: .625rem;
+  --radius-xl: .75rem;
+  --ease-spring: cubic-bezier(.22, 1, .36, 1);
+  --motion-state: 140ms var(--ease-spring);
+  --motion-enter: 340ms var(--ease-spring);
   --heading: "Bricolage", system-ui, sans-serif;
   --content-pad: clamp(1rem, 4vw, 3.25rem);
+}
+
+@keyframes ilits-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ilits-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 body {
   margin: 0;
   color: var(--ink);
-  background: var(--paper);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(26, 75, 156, .055), transparent 36%),
+    radial-gradient(circle at 92% 8%, rgba(200, 83, 43, .05), transparent 32%),
+    radial-gradient(circle at 80% 95%, rgba(15, 110, 86, .045), transparent 35%),
+    var(--paper);
+  background-attachment: fixed;
   font-family: system-ui, sans-serif;
   line-height: 1.55;
 }
@@ -91,15 +121,15 @@ input:disabled { background: #ebe7df; }
   border: 1px solid transparent;
   box-shadow: 0 1px 2px rgba(16, 29, 50, .16);
 }
-.primary:hover:not(:disabled) { background: var(--navy); box-shadow: 0 2px 6px rgba(16, 29, 50, .2); }
-.primary:active:not(:disabled), .secondary:active:not(:disabled) { transform: translateY(1px); }
+.primary:hover:not(:disabled) { background: var(--brand-soft); box-shadow: 0 4px 12px rgba(26, 75, 156, .28); transform: translateY(-1px); }
+.primary:active:not(:disabled), .secondary:active:not(:disabled) { transform: scale(.98); }
 .secondary {
   color: var(--brand);
   border: 1px solid var(--field-line);
   background: var(--surface);
-  box-shadow: 0 1px 1px rgba(16, 29, 58, .04);
+  box-shadow: 0 1px 2px rgba(15, 31, 56, .04);
 }
-.secondary:hover:not(:disabled), .plain-button:hover:not(:disabled) { background: var(--info-surface); border-color: var(--brand); }
+.secondary:hover:not(:disabled), .plain-button:hover:not(:disabled) { background: var(--info-surface); border-color: var(--brand); transform: translateY(-1px); }
 .primary:disabled, .secondary:disabled { color: var(--muted); background: #e8e5de; border-color: var(--line); box-shadow: none; cursor: default; }
 .plain-button { color: var(--brand); }
 .error { color: var(--danger); }
@@ -163,4 +193,12 @@ input:disabled { background: #ebe7df; }
   .login-content { padding: 1.5rem 1.125rem 2.5rem; }
   .login-content h1 { font-size: clamp(1.9rem, 7.5vw, 2.65rem); }
   .module-tabs a { padding-inline: .4rem; font-size: .875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }
