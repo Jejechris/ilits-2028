@@ -9,13 +9,14 @@
 
 :root {
   color-scheme: light;
-  --ink: #14213a;
-  --muted: #515b6b;
+  --ink: #152640;
+  --muted: #525b6c;
   --brand: #153676;
   --navy: #152640;
   --navy-deep: #101d32;
   --paper: #f5f1e9;
   --surface: #fffcf6;
+  --surface-subtle: #ede8de;
   --line: #d7d0c3;
   --field-line: #a29b8f;
   --accent: #b64a28;
@@ -27,6 +28,14 @@
   --danger-surface: #f5e6e8;
   --warning: #64400c;
   --warning-surface: #f8ecd5;
+  --elevation-sm: 0 1px 2px rgba(20, 33, 58, .05);
+  --elevation-hover: 0 3px 10px rgba(20, 33, 58, .08);
+  --radius-sm: .25rem;
+  --radius-md: .375rem;
+  --radius-lg: .5rem;
+  --radius-xl: .625rem;
+  --motion-state: 100ms ease-out;
+  --motion-enter: 220ms cubic-bezier(.2, 0, 0, 1);
   --heading: "Bricolage", system-ui, sans-serif;
   --content-pad: clamp(1rem, 4vw, 3.25rem);
 }

@@ -63,9 +63,9 @@
 
 .copilot-badge {
   font-size: .75rem;
-  font-weight: 720;
-  padding: .18rem .55rem;
-  border-radius: .25rem;
+  font-weight: 680;
+  padding: .18rem .58rem;
+  border-radius: 9999px;
   background: var(--info-surface);
   color: var(--brand);
 }

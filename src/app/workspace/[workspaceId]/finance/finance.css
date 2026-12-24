@@ -8,7 +8,8 @@
   grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: .625rem;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-sm);
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
@@ -26,7 +27,7 @@
 .finance-stack h3 { font-size: 1.0625rem; margin-top: .25rem; }
 .finance-empty { padding: 1rem 0; color: var(--muted); }
 .finance-list, .finance-audit, .finance-shares { list-style: none; margin: 0; padding: 0; }
-.finance-list { border-block: 1px solid var(--line); background: var(--surface); }
+.finance-list { border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: var(--elevation-sm); }
 .finance-list > li { padding: .825rem clamp(.75rem, 2.5vw, 1rem); }
 .finance-list > li + li { border-top: 1px solid var(--line); }
 .finance-row, .ledger-line, .finance-shares > li > div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1.25rem; }
@@ -43,11 +44,11 @@
 .finance-status {
   display: inline-block;
   width: fit-content;
-  padding: .125rem .5rem;
-  border-radius: .3rem;
+  padding: .15rem .6rem;
+  border-radius: 9999px;
   color: var(--warning);
   background: var(--warning-surface);
-  font-size: .8125rem;
+  font-size: .78rem;
   font-weight: 650;
 }
 .finance-status[data-status="APPROVED"] { color: var(--success); background: var(--success-surface); }
