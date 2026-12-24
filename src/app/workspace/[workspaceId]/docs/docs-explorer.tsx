@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { DocViewerModal, type ViewerTarget } from "@/components/doc-viewer-modal";
-import { buildGoogleEmbedUrl } from "@/modules/docs/google-url";
+import { buildGoogleEditUrl, buildGoogleEmbedUrl } from "@/modules/docs/google-url";
 import type { DocKind, DocPreviewResponse, DocResource } from "@/modules/docs/types";
 import { archiveDocResourceAction, saveDocResourceAction, type DocActionState } from "./actions";
 
@@ -43,14 +43,8 @@ export function DocsExplorer({
       title: item.title,
       kind: item.kind,
       externalUrl: item.url,
-      previewUrl:
-        item.kind === "SPREADSHEET"
-          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(item.external_id)}/htmlembed?widget=true`
-          : buildGoogleEmbedUrl(item.kind, item.external_id),
-      editUrl:
-        item.kind === "SPREADSHEET"
-          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(item.external_id)}/edit?embedded=true`
-          : undefined,
+      previewUrl: buildGoogleEmbedUrl(item.kind, item.external_id),
+      editUrl: buildGoogleEditUrl(item.kind, item.external_id),
     });
   }
 

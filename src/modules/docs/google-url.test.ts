@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildGoogleEditUrl,
   buildGoogleEmbedUrl,
   classifyDriveMime,
   formatFileSize,
@@ -39,11 +40,16 @@ describe("parseGoogleResourceUrl", () => {
 });
 
 describe("buildGoogleEmbedUrl dan helper tampilan", () => {
-  it("membangun URL embed untuk folder dan spreadsheet", () => {
+  it("membangun URL embed & edit untuk folder, spreadsheet, dan Canva", () => {
     expect(buildGoogleEmbedUrl("DRIVE_FOLDER", "1AbCdEfGhIjKlMnOpQrSt"))
       .toBe("https://drive.google.com/embeddedfolderview?id=1AbCdEfGhIjKlMnOpQrSt#list");
     expect(buildGoogleEmbedUrl("SPREADSHEET", "1ZyXwVuTsRqPoNmLkJiHgFeDc"))
-      .toBe("https://docs.google.com/spreadsheets/d/1ZyXwVuTsRqPoNmLkJiHgFeDc/preview");
+      .toBe("https://docs.google.com/spreadsheets/d/1ZyXwVuTsRqPoNmLkJiHgFeDc/htmlembed?widget=true");
+    expect(buildGoogleEditUrl("SPREADSHEET", "1ZyXwVuTsRqPoNmLkJiHgFeDc"))
+      .toBe("https://docs.google.com/spreadsheets/d/1ZyXwVuTsRqPoNmLkJiHgFeDc/edit?embedded=true");
+    expect(buildGoogleEmbedUrl("CANVA", "DAF1234567890"))
+      .toBe("https://www.canva.com/design/DAF1234567890/view?embed");
+    expect(buildGoogleEditUrl("DRIVE_FOLDER", "1AbCdEfGhIjKlMnOpQrSt")).toBeUndefined();
   });
 
   it("mengklasifikasikan MIME type dan ukuran file", () => {

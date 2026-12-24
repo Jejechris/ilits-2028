@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { Brand } from "@/components/brand";
 import { CommandPalette, RailPinButton } from "@/components/command-palette";
 import { DocViewerModal, type ViewerTarget } from "@/components/doc-viewer-modal";
-import { parseGoogleResourceUrl } from "@/modules/docs/google-url";
+import { buildGoogleEditUrl, buildGoogleEmbedUrl, parseGoogleResourceUrl } from "@/modules/docs/google-url";
+import { applyDelayToRundown, getJakartaCountdown, type RundownRow } from "@/modules/event/rundown-utils";
+import { extractTaskDraftsFromRows } from "@/modules/copilot/sheet-tasks";
 
 type DemoTab = "ringkasan" | "keuangan" | "event" | "dokumen" | "pengumuman" | "copilot";
 
@@ -202,11 +204,18 @@ const COPILOT_ANSWERS: Record<string, string> = {
   "Status VIP & Pembicara": "Rektor ITS di Holding Room, Presiden BEM Standby Backstage, Keynote Speaker sedang OTW ke Sukolilo, dan Guest Star Belum Tiba.",
 };
 
-const SHEET_TASK_DRAFTS = [
-  { id: "draft1", title: "Cek kesiapan 6 pos kluster fakultas", meta: "PJ: LO Kluster · Dari DEMO_Rundown Safari Faculty", source: "Sesi 09.15–12.00" },
-  { id: "draft2", title: "Uji QR absensi pintu utama", meta: "PJ: Dimas · Dari DEMO_Rundown Safari Faculty", source: "Sesi 07.30–08.30" },
-  { id: "draft3", title: "Verifikasi tenda cadangan selasar A", meta: "PJ: Logistik · Dari DEMO_Rundown Safari Faculty", source: "Sesi 12.00–13.00" },
+const BASE_RUNDOWN: RundownRow[] = [
+  { id: "r1", start: "06:30", end: "07:30", title: "Briefing & Cek Pos", location: "Pos Utama", pic: "Raka" },
+  { id: "r2", start: "07:30", end: "08:30", title: "Registrasi & Scan QR", location: "Pintu Utama", pic: "Dimas" },
+  { id: "r3", start: "08:30", end: "09:15", title: "Opening Ceremony", location: "Stage Akbar", pic: "Nadia" },
+  { id: "r4", start: "09:15", end: "12:00", title: "Safari 6 Kluster Fakultas", location: "Gedung A–F", pic: "LO Kluster" },
 ];
+
+const SHEET_TASK_DRAFTS = extractTaskDraftsFromRows(
+  "DEMO_Rundown Safari Faculty",
+  BASE_RUNDOWN.map((r) => [`${r.start}–${r.end ?? ""}`, r.title, r.location ?? "", r.pic ?? ""]),
+  4,
+);
 
 export function DemoDashboard() {
   const [tab, setTab] = useState<DemoTab>("ringkasan");
@@ -216,6 +225,7 @@ export function DemoDashboard() {
   const [modalTarget, setModalTarget] = useState<ViewerTarget | null>(null);
   const [customUrl, setCustomUrl] = useState("");
   const [customUrlError, setCustomUrlError] = useState<string | null>(null);
+  const [rundownDelay, setRundownDelay] = useState(0);
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
   const [txNote, setTxNote] = useState("");
   const [txAmount, setTxAmount] = useState("");
@@ -332,20 +342,14 @@ export function DemoDashboard() {
             : "Desain Canva Live",
       kind: parsed.kind,
       externalUrl: parsed.normalizedUrl,
-      previewUrl:
-        parsed.kind === "SPREADSHEET"
-          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(parsed.externalId)}/htmlembed?widget=true`
-          : parsed.kind === "DRIVE_FOLDER"
-            ? `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(parsed.externalId)}#list`
-            : `https://www.canva.com/design/${encodeURIComponent(parsed.externalId)}/view?embed`,
-      editUrl:
-        parsed.kind === "SPREADSHEET"
-          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(parsed.externalId)}/edit?embedded=true`
-          : undefined,
+      previewUrl: buildGoogleEmbedUrl(parsed.kind, parsed.externalId),
+      editUrl: buildGoogleEditUrl(parsed.kind, parsed.externalId),
     });
   }
 
   const avgEventProgress = Math.round(tasks.reduce((sum, t) => sum + t.progress, 0) / tasks.length);
+  const safariCountdown = getJakartaCountdown("2027-01-10");
+  const shiftedRundown = applyDelayToRundown(BASE_RUNDOWN, rundownDelay);
   const filteredDocs = docFilter === "ALL" ? DOCS : DOCS.filter((d) => d.kind === docFilter);
 
   return (
@@ -607,6 +611,39 @@ export function DemoDashboard() {
                   <div><dt>Pos siap</dt><dd>3 / 4</dd></div>
                   <div><dt>Tugas aktif</dt><dd>{tasks.length}</dd></div>
                 </dl>
+
+                <section className="event-section team-section workspace-card">
+                  <div className="section-card-head">
+                    <h2>Simulasi Rundown WIB ({safariCountdown.label})</h2>
+                    <div style={{ display: "flex", gap: ".35rem", flexWrap: "wrap" }} role="group" aria-label="Simulasi geser waktu rundown">
+                      {[0, 15, 30, 60].map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          className={rundownDelay === mins ? "primary" : "secondary"}
+                          style={{ minHeight: "2.25rem", padding: ".2rem .6rem", fontSize: ".8rem" }}
+                          onClick={() => setRundownDelay(mins)}
+                        >
+                          {mins === 0 ? "Normal" : `+${mins}m`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <ul className="team-list">
+                    {shiftedRundown.map((item) => (
+                      <li key={item.id} className="event-plan-row">
+                        <div className="event-agenda-time">
+                          <time>{item.start}–{item.end} WIB</time>
+                          <span>{rundownDelay > 0 ? `Geser +${rundownDelay} menit` : "Sesuai jadwal"}</span>
+                        </div>
+                        <div>
+                          <strong>{item.title}</strong>
+                          <p className="team-muted" style={{ fontSize: ".85rem" }}>{item.location} · PIC: {item.pic}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
 
                 <section className="event-section team-section workspace-card">
                   <div className="section-card-head">

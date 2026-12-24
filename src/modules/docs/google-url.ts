@@ -61,6 +61,10 @@ export function parseGoogleResourceUrl(
 
 /**
  * Bangun URL embed read-only untuk tampilan pratinjau langsung dari Google atau Canva.
+ * Mengikuti pola asli Central Event:
+ * - Google Sheets preview: /htmlembed?widget=true
+ * - Google Drive folder: /embeddedfolderview?id=...#list
+ * - Canva design: /view?embed
  */
 export function buildGoogleEmbedUrl(kind: DocKind, externalId: string): string {
   if (kind === "CANVA") {
@@ -69,7 +73,15 @@ export function buildGoogleEmbedUrl(kind: DocKind, externalId: string): string {
   if (kind === "DRIVE_FOLDER") {
     return `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(externalId)}#list`;
   }
-  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(externalId)}/preview`;
+  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(externalId)}/htmlembed?widget=true`;
+}
+
+/**
+ * Bangun URL Full Editor in-app untuk Google Sheets (/edit?embedded=true).
+ */
+export function buildGoogleEditUrl(kind: DocKind, externalId: string): string | undefined {
+  if (kind !== "SPREADSHEET") return undefined;
+  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(externalId)}/edit?embedded=true`;
 }
 
 /**
