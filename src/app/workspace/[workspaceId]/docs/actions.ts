@@ -31,8 +31,8 @@ export async function saveDocResourceAction(
   if (!title) {
     return { status: "error", message: "Judul dokumen wajib diisi." };
   }
-  if (kind !== "DRIVE_FOLDER" && kind !== "SPREADSHEET") {
-    return { status: "error", message: "Pilih jenis sumber Google Drive atau Google Sheets." };
+  if (kind !== "DRIVE_FOLDER" && kind !== "SPREADSHEET" && kind !== "CANVA") {
+    return { status: "error", message: "Pilih jenis sumber Google Drive, Google Sheets, atau Canva." };
   }
 
   const parsed = parseGoogleResourceUrl(rawUrl, kind);
@@ -42,7 +42,9 @@ export async function saveDocResourceAction(
       message:
         kind === "DRIVE_FOLDER"
           ? "Masukkan tautan folder drive.google.com yang valid."
-          : "Masukkan tautan spreadsheet docs.google.com yang valid.",
+          : kind === "CANVA"
+            ? "Masukkan tautan desain canva.com/design/... yang valid."
+            : "Masukkan tautan spreadsheet docs.google.com yang valid.",
     };
   }
 

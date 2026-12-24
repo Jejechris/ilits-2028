@@ -123,6 +123,45 @@ export function FeedClient({
             Satu sumber kebenaran pengumuman. Fan-out ke WhatsApp/Telegram bersifat searah (notifikasi saja).
           </p>
 
+          <div className="copilot-chips" role="group" aria-label="Preset pesan cepat" style={{ display: "flex", flexWrap: "wrap", gap: ".45rem", marginBottom: ".25rem" }}>
+            <button
+              type="button"
+              className="secondary"
+              style={{ minHeight: "2.35rem", fontSize: ".8125rem", padding: ".3rem .7rem" }}
+              onClick={() => {
+                setKind("DELAY_ALERT");
+                setTitle("Alert keterlambatan sesi");
+                setBody("Perhatian tim lapangan: terdapat pergeseran rundown selama [X] menit. Mohon sesuaikan kesiapan pos dan konfirmasi kembali.");
+              }}
+            >
+              Preset: Alert keterlambatan
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              style={{ minHeight: "2.35rem", fontSize: ".8125rem", padding: ".3rem .7rem" }}
+              onClick={() => {
+                setKind("WEATHER_PLAN_B");
+                setTitle("Aktivasi Plan B cuaca");
+                setBody("Potensi hujan terdeteksi di area outdoor. Seluruh pos lapangan menyiapkan transisi ke lokasi cadangan sesuai SOP.");
+              }}
+            >
+              Preset: Plan B cuaca
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              style={{ minHeight: "2.35rem", fontSize: ".8125rem", padding: ".3rem .7rem" }}
+              onClick={() => {
+                setKind("POS_CHECKIN");
+                setTitle("Laporan check-in pos siap");
+                setBody("Pos [Nama Pos] telah siap beroperasi. Perlengkapan, banner, dan PIC lapangan sudah standby.");
+              }}
+            >
+              Preset: Check-in pos
+            </button>
+          </div>
+
           <form onSubmit={handleSubmit} className="feed-form">
             {notice && (
               <p className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`} role={notice.kind === "error" ? "alert" : "status"}>

@@ -109,6 +109,17 @@ export async function fetchDocPreview(resource: DocResource): Promise<DocPreview
     sheetRange: resource.sheet_range,
   };
 
+  if (resource.kind === "CANVA") {
+    return {
+      resource: baseResource,
+      configured: true,
+      cached: false,
+      source: "link_only",
+      message: "Tampilan embed Canva read-only (sumber asli tetap di Canva).",
+      embedUrl,
+    };
+  }
+
   const apiKey = getGoogleApiKey();
   if (!apiKey) {
     return {

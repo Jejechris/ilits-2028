@@ -44,13 +44,28 @@ export function parseGoogleResourceUrl(
     };
   }
 
+  if (host === "www.canva.com" || host === "canva.com") {
+    const canvaMatch = parsed.pathname.match(/\/design\/([A-Za-z0-9_-]{10,200})/);
+    const externalId = canvaMatch?.[1] ?? null;
+    if (!externalId || !EXTERNAL_ID_PATTERN.test(externalId)) return null;
+    if (expectedKind && expectedKind !== "CANVA") return null;
+    return {
+      kind: "CANVA",
+      externalId,
+      normalizedUrl: `https://www.canva.com/design/${externalId}/view?embed`,
+    };
+  }
+
   return null;
 }
 
 /**
- * Bangun URL embed read-only untuk tampilan pratinjau langsung dari Google.
+ * Bangun URL embed read-only untuk tampilan pratinjau langsung dari Google atau Canva.
  */
 export function buildGoogleEmbedUrl(kind: DocKind, externalId: string): string {
+  if (kind === "CANVA") {
+    return `https://www.canva.com/design/${encodeURIComponent(externalId)}/view?embed`;
+  }
   if (kind === "DRIVE_FOLDER") {
     return `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(externalId)}#list`;
   }

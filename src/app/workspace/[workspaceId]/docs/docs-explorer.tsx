@@ -9,6 +9,7 @@ const initialState: DocActionState = { status: "idle", message: "" };
 const kindLabel: Record<DocKind, string> = {
   DRIVE_FOLDER: "Folder Drive",
   SPREADSHEET: "Google Sheets",
+  CANVA: "Desain Canva",
 };
 
 export function DocsExplorer({
@@ -89,7 +90,7 @@ export function DocsExplorer({
       )}
 
       <div className="docs-toolbar" role="group" aria-label="Filter sumber dokumen">
-        {(["ALL", "DRIVE_FOLDER", "SPREADSHEET"] as const).map((option) => (
+        {(["ALL", "DRIVE_FOLDER", "SPREADSHEET", "CANVA"] as const).map((option) => (
           <button
             key={option}
             type="button"
@@ -167,6 +168,7 @@ export function DocsExplorer({
                   >
                     <option value="DRIVE_FOLDER">Folder Google Drive</option>
                     <option value="SPREADSHEET">Google Sheets</option>
+                    <option value="CANVA">Desain Canva</option>
                   </select>
                 </div>
                 <div className="field">

@@ -1,4 +1,4 @@
-export type DocKind = "DRIVE_FOLDER" | "SPREADSHEET";
+export type DocKind = "DRIVE_FOLDER" | "SPREADSHEET" | "CANVA";
 
 export interface DocResource {
   id: string;

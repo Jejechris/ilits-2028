@@ -47,10 +47,10 @@ const TABS: { id: DemoTab; label: string }[] = [
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
 const SUB_EVENTS = [
-  { name: "DEMO_Safari Faculty", tasks: "2/4 tugas", progress: 68 },
-  { name: "DEMO_Start Point", tasks: "5/6 tugas", progress: 84 },
-  { name: "DEMO_One Day Lecture", tasks: "3/5 tugas", progress: 55 },
-  { name: "DEMO_Technocraft Playhouse", tasks: "4/4 tugas", progress: 100 },
+  { name: "DEMO_Safari Faculty", date: "10 Jan 2027", countdown: "H-16", tasks: "2/4 tugas", progress: 68 },
+  { name: "DEMO_Start Point", date: "17 Jan 2027", countdown: "H-23", tasks: "5/6 tugas", progress: 84 },
+  { name: "DEMO_One Day Lecture", date: "24 Jan 2027", countdown: "H-30", tasks: "3/5 tugas", progress: 55 },
+  { name: "DEMO_Technocraft Playhouse", date: "31 Jan 2027", countdown: "H-37", tasks: "4/4 tugas", progress: 100 },
 ];
 
 const MEMBERS = [
@@ -80,25 +80,67 @@ const INITIAL_TASKS = [
   { id: "t3", title: "DEMO_Pasang tenda Plan B cuaca", meta: "PJ: nadia.k · Selasar Gedung A", progress: 45 },
 ];
 
+const VIP_STATUS_OPTIONS = [
+  "Belum Tiba",
+  "Dalam Perjalanan (OTW)",
+  "Transit / Holding Room",
+  "Standby Backstage",
+  "Sedang di Panggung",
+  "Selesai",
+] as const;
+
+const INITIAL_VIPS = [
+  { id: "v1", name: "Rektor & Jajaran Pimpinan ITS", role: "VVIP Opening", lo: "Sarah (LO VVIP)", location: "Holding Room Rektorat", status: "Transit / Holding Room", updatedAt: "07:40 WIB" },
+  { id: "v2", name: "Presiden BEM ITS", role: "Sambutan Mahasiswa", lo: "Fian (Central Event)", location: "Sayap Kanan Panggung", status: "Standby Backstage", updatedAt: "07:55 WIB" },
+  { id: "v3", name: "Keynote Speaker (Alumni)", role: "Talkshow Sesi 1", lo: "Dimas (LO Pembicara)", location: "Menuju Kampus Sukolilo", status: "Dalam Perjalanan (OTW)", updatedAt: "07:32 WIB" },
+  { id: "v4", name: "Guest Star Performance", role: "Closing Ceremony", lo: "Anisa (LO Artist)", location: "Hotel Transit", status: "Belum Tiba", updatedAt: "—" },
+];
+
+type DemoDocKind = "SPREADSHEET" | "DRIVE_FOLDER" | "CANVA";
+
 type DemoDoc = {
   id: string;
   title: string;
-  kind: string;
+  kind: DemoDocKind;
+  kindLabel: string;
   scope: string;
   range: string | null;
   note: string;
+  url: string;
   headers?: string[];
   rows?: string[][];
+  files?: { name: string; type: string; size: string; updated: string }[];
+  canvaMeta?: { category: string; dims: string; owner: string };
 };
 
 const DOCS: DemoDoc[] = [
   {
     id: "d1",
+    title: "DEMO_Rundown Safari Faculty",
+    kind: "SPREADSHEET",
+    kindLabel: "Google Sheets",
+    scope: "DEMO_Safari Faculty",
+    range: "Rundown!A1:D6",
+    note: "Sheets Viewer read-only: data sinkron dari Google Sheets tanpa duplikasi file.",
+    url: "https://docs.google.com/spreadsheets/",
+    headers: ["Waktu (WIB)", "Sesi", "Lokasi / Pos", "PIC"],
+    rows: [
+      ["06.30–07.30", "Briefing & Cek Pos", "Pos Utama", "Raka"],
+      ["07.30–08.30", "Registrasi & Scan QR", "Pintu Utama", "Dimas"],
+      ["08.30–09.15", "Opening Ceremony", "Stage Akbar", "Nadia"],
+      ["09.15–12.00", "Safari 6 Kluster Fakultas", "Gedung A–F", "LO Kluster"],
+      ["12.00–13.00", "ISHOMA & Siaga Plan B", "Selasar Gedung A", "Logistik"],
+    ],
+  },
+  {
+    id: "d2",
     title: "DEMO_RAB Induk ILITS 2028",
-    kind: "Spreadsheet",
+    kind: "SPREADSHEET",
+    kindLabel: "Google Sheets",
     scope: "Semua sub-event",
-    range: "Ringkasan!A1:F12",
+    range: "Ringkasan!A1:C5",
     note: "Sumber kebenaran anggaran di Google Sheets (read-only).",
+    url: "https://docs.google.com/spreadsheets/",
     headers: ["Pos / Divisi", "Anggaran", "Realisasi"],
     rows: [
       ["Logistik & Tenda", "Rp6.000.000", "Rp2.550.000"],
@@ -107,30 +149,46 @@ const DOCS: DemoDoc[] = [
     ],
   },
   {
-    id: "d2",
+    id: "d3",
     title: "DEMO_Folder Brief Safari Faculty",
-    kind: "Folder Drive",
+    kind: "DRIVE_FOLDER",
+    kindLabel: "Folder Drive",
     scope: "DEMO_Safari Faculty",
     range: null,
-    note: "Kumpulan rundown PDF, denah pos, dan checklist hari-H.",
+    note: "Drive Viewer read-only: kumpulan SOP PDF, denah pos, dan briefing LO.",
+    url: "https://drive.google.com/",
+    files: [
+      { name: "DEMO_Rundown_Safari_Faculty.pdf", type: "PDF", size: "1.4 MB", updated: "24 Des 2026" },
+      { name: "DEMO_Denah_Pos_Registrasi.png", type: "Gambar", size: "2.8 MB", updated: "22 Des 2026" },
+      { name: "DEMO_SOP_Plan_B_Cuaca.docx", type: "Dokumen", size: "420 KB", updated: "21 Des 2026" },
+      { name: "DEMO_Daftar_39_HMD_Aktif.xlsx", type: "Sheet", size: "680 KB", updated: "20 Des 2026" },
+    ],
   },
   {
-    id: "d3",
-    title: "DEMO_Timeline Media Partner",
-    kind: "Spreadsheet",
-    scope: "Semua sub-event",
-    range: "Jadwal!A1:E20",
-    note: "Jadwal publikasi lintas divisi.",
-    headers: ["Konten", "Kanal", "Tayang (WIB)"],
-    rows: [
-      ["Teaser Safari Faculty", "Instagram Reels", "28 Des 2026"],
-      ["Open Reg Volunteer", "Story & X", "02 Jan 2027"],
-      ["Info Plan B Cuaca", "Channel WA", "09 Jan 2027"],
-    ],
+    id: "d4",
+    title: "DEMO_Backdrop Stage Akbar SP",
+    kind: "CANVA",
+    kindLabel: "Desain Canva",
+    scope: "DEMO_Start Point",
+    range: null,
+    note: "Canva Design Vault: pratinjau langsung aset visual tanpa download/upload ulang.",
+    url: "https://www.canva.com/",
+    canvaMeta: { category: "Banner & Backdrop", dims: "600 × 300 cm (Print Ready)", owner: "Tim Media & Publikasi" },
+  },
+  {
+    id: "d5",
+    title: "DEMO_Signage Screening Barcode",
+    kind: "CANVA",
+    kindLabel: "Desain Canva",
+    scope: "DEMO_Safari Faculty",
+    range: null,
+    note: "Penanda jalur barcode scanner, drop zone shuttle, dan pos medis.",
+    url: "https://www.canva.com/",
+    canvaMeta: { category: "Signage & Peta Rute", dims: "A1 Portrait (300 DPI)", owner: "Tim Dekorasi" },
   },
 ];
 
-const FEED = [
+const INITIAL_FEED = [
   { id: "f1", kind: "weather_plan_b", badge: "Plan B cuaca", title: "Siaga tenda cadangan", scope: "DEMO_Safari Faculty", time: "24 Des 2026 · 14.20 WIB", body: "BMKG memprediksi hujan ringan pukul 13.00–15.00 WIB. Seluruh pos outdoor menyiapkan pindah ke selasar Gedung A.", delivery: "WhatsApp: Terkirim · Telegram: Terkirim" },
   { id: "f2", kind: "pos_checkin", badge: "Check-in pos", title: "Pos Registrasi siap dibuka", scope: "DEMO_Safari Faculty", time: "24 Des 2026 · 07.45 WIB", body: "Meja registrasi, banner, dan QR absensi sudah siap di pintu utama.", delivery: "WhatsApp: Dilewati · Telegram: Terkirim" },
   { id: "f3", kind: "delay_alert", badge: "Alert keterlambatan", title: "Soundcheck geser 15 menit", scope: "DEMO_Start Point", time: "23 Des 2026 · 19.10 WIB", body: "Vendor audio tiba pukul 19.25 WIB. Rundown malam tetap selesai tepat waktu.", delivery: "WhatsApp: Terkirim · Telegram: Terkirim" },
@@ -138,18 +196,33 @@ const FEED = [
 
 const COPILOT_ANSWERS: Record<string, string> = {
   "Ringkasan saldo & transaksi pending": "Saldo berjalan tercatat Rp12.450.000 (pemasukan Rp15.000.000, pengeluaran disetujui Rp2.550.000). Terdapat 1 transaksi menunggu persetujuan admin lain: DEMO_Cetak ID card panitia gelombang 2 (Rp850.000).",
-  "Progres DEMO_Safari Faculty": "Sub-event DEMO_Safari Faculty saat ini berada di 68% (2/4 tugas selesai). Pos Registrasi sudah ditandai Siap. Ada 1 pengumuman aktif: Plan B cuaca — Siaga tenda cadangan.",
-  "Ada pengumuman darurat terbaru?": "Ada 1 Plan B cuaca (DEMO_Safari Faculty) dan 1 Alert keterlambatan (DEMO_Start Point). Kedua pengumuman telah tercatat di log fan-out WhatsApp & Telegram.",
+  "Progres DEMO_Safari Faculty": "Sub-event DEMO_Safari Faculty (H-16 menuju 10 Jan 2027) berada di 68%. Pos Registrasi siap. 1 pengumuman aktif: Plan B cuaca — Siaga tenda cadangan.",
+  "Status VIP & Pembicara": "Rektor ITS di Holding Room, Presiden BEM Standby Backstage, Keynote Speaker sedang OTW ke Sukolilo, dan Guest Star Belum Tiba.",
 };
+
+const SHEET_TASK_DRAFTS = [
+  { id: "draft1", title: "Cek kesiapan 6 pos kluster fakultas", meta: "PJ: LO Kluster · Dari DEMO_Rundown Safari Faculty", source: "Sesi 09.15–12.00" },
+  { id: "draft2", title: "Uji QR absensi pintu utama", meta: "PJ: Dimas · Dari DEMO_Rundown Safari Faculty", source: "Sesi 07.30–08.30" },
+  { id: "draft3", title: "Verifikasi tenda cadangan selasar A", meta: "PJ: Logistik · Dari DEMO_Rundown Safari Faculty", source: "Sesi 12.00–13.00" },
+];
 
 export function DemoDashboard() {
   const [tab, setTab] = useState<DemoTab>("ringkasan");
   const [selectedDoc, setSelectedDoc] = useState<DemoDoc>(DOCS[0]);
+  const [docFilter, setDocFilter] = useState<"ALL" | DemoDocKind>("ALL");
+  const [docViewMode, setDocViewMode] = useState<"native" | "embed">("native");
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
   const [txNote, setTxNote] = useState("");
   const [txAmount, setTxAmount] = useState("");
   const [tasks, setTasks] = useState(INITIAL_TASKS);
+  const [vips, setVips] = useState(INITIAL_VIPS);
+  const [feedItems, setFeedItems] = useState(INITIAL_FEED);
+  const [feedTitle, setFeedTitle] = useState("");
+  const [feedBody, setFeedBody] = useState("");
+  const [feedKind, setFeedKind] = useState<{ kind: string; badge: string }>({ kind: "announcement", badge: "Pengumuman" });
   const [question, setQuestion] = useState("");
+  const [showDrafts, setShowDrafts] = useState(false);
+  const [addedDraftIds, setAddedDraftIds] = useState<string[]>([]);
   const [history, setHistory] = useState<{ q: string; a: string; mode: string }[]>([
     {
       q: "Ringkasan saldo & transaksi pending",
@@ -177,7 +250,7 @@ export function DemoDashboard() {
     const clean = prompt.trim();
     if (!clean) return;
     const answer = COPILOT_ANSWERS[clean]
-      ?? `Mode demo (read-only): saya membaca konteks DEMO_ILITS 2028 — saldo Rp12.450.000, 4 sub-event aktif (rata-rata progres 77%), 3 dokumen terhubung, dan 3 pengumuman terbaru. Untuk data asli, masuk lewat OTP @student.its.ac.id.`;
+      ?? `Mode demo (read-only): saldo Rp12.450.000, 4 sub-event (terdekat H-16: DEMO_Safari Faculty), ${DOCS.length} sumber Google/Canva, ${vips.length} tamu VIP, dan ${feedItems.length} pengumuman.`;
     setHistory((prev) => [{ q: clean, a: answer, mode: "Heuristik Demo" }, ...prev]);
     setQuestion("");
   }
@@ -206,7 +279,39 @@ export function DemoDashboard() {
     setTasks((prev) => prev.map((t) => t.id === id ? { ...t, progress: Math.max(0, Math.min(100, t.progress + delta)) } : t));
   }
 
+  function updateVipStatus(id: string, status: string) {
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} WIB`;
+    setVips((prev) => prev.map((v) => v.id === id ? { ...v, status, updatedAt: time } : v));
+  }
+
+  function submitDemoFeed(e: React.FormEvent) {
+    e.preventDefault();
+    const t = feedTitle.trim();
+    const b = feedBody.trim();
+    if (!t || !b) return;
+    setFeedItems((prev) => [{
+      id: `f-${Date.now()}`,
+      kind: feedKind.kind,
+      badge: feedKind.badge,
+      title: t,
+      scope: "DEMO_Safari Faculty",
+      time: "Baru saja · WIB",
+      body: b,
+      delivery: "WhatsApp: Simulasi Terkirim · Telegram: Simulasi Terkirim",
+    }, ...prev]);
+    setFeedTitle("");
+    setFeedBody("");
+  }
+
+  function addDraftToTasks(draft: typeof SHEET_TASK_DRAFTS[number]) {
+    if (addedDraftIds.includes(draft.id)) return;
+    setTasks((prev) => [{ id: draft.id, title: draft.title, meta: draft.meta, progress: 0 }, ...prev]);
+    setAddedDraftIds((prev) => [...prev, draft.id]);
+  }
+
   const avgEventProgress = Math.round(tasks.reduce((sum, t) => sum + t.progress, 0) / tasks.length);
+  const filteredDocs = docFilter === "ALL" ? DOCS : DOCS.filter((d) => d.kind === docFilter);
 
   return (
     <>
@@ -222,12 +327,12 @@ export function DemoDashboard() {
           <div className="app-top-right">
             <CommandPalette
               items={[
-                { id: "ringkasan", label: "Ringkasan", hint: "Overview saldo, sub-event & anggota", action: () => navigateTab("ringkasan") },
-                { id: "keuangan", label: "Keuangan", hint: "Saldo, ledger & status approval", action: () => navigateTab("keuangan") },
-                { id: "event", label: "Event Hub", hint: "DEMO_Safari Faculty, pos & progres", action: () => navigateTab("event") },
-                { id: "dokumen", label: "Dokumen & Sheets", hint: "Drive & Sheets Explorer (read-only)", action: () => navigateTab("dokumen") },
-                { id: "pengumuman", label: "Pengumuman & Feed", hint: "Kanal satu pintu & fan-out", action: () => navigateTab("pengumuman") },
-                { id: "copilot", label: "AI Copilot", hint: "Tanya asisten read-only (demo)", action: () => navigateTab("copilot") },
+                { id: "ringkasan", label: "Ringkasan", hint: "Overview saldo, H-16 countdown & anggota", action: () => navigateTab("ringkasan") },
+                { id: "keuangan", label: "Keuangan", hint: "Saldo, grafik arus kas & simulasi", action: () => navigateTab("keuangan") },
+                { id: "event", label: "Event Hub", hint: "Pos, VIP & Speaker Tracker, progres", action: () => navigateTab("event") },
+                { id: "dokumen", label: "Dokumen, Sheets & Canva", hint: "Sheets Viewer, Drive Viewer & Canva Vault", action: () => navigateTab("dokumen") },
+                { id: "pengumuman", label: "Pengumuman & Feed", hint: "Preset broadcast cepat & fan-out", action: () => navigateTab("pengumuman") },
+                { id: "copilot", label: "AI Copilot", hint: "Analisa Sheet → Draft Tugas & tanya data", action: () => navigateTab("copilot") },
               ]}
             />
             <span className="header-status-chip">
@@ -268,7 +373,7 @@ export function DemoDashboard() {
         <div className="workspace-content">
           <main id="konten" className="team page-surface" tabIndex={-1}>
             <p role="status" className="notice notice-info" style={{ marginBottom: "1.25rem" }}>
-              <strong>Mode Demo aktif.</strong> Data di halaman ini hanya contoh lokal untuk preview tampilan &amp; alur — tidak terhubung atau mengubah database Supabase.
+              <strong>Mode Demo aktif (Paket A + B).</strong> Coba <strong>Sheets/Drive/Canva Viewer</strong> di tab Dokumen, <strong>VIP Tracker</strong> di Event Hub, dan <strong>Analisa Sheet → Draft Tugas</strong> di AI Copilot.
             </p>
 
             {tab === "ringkasan" && (
@@ -278,9 +383,10 @@ export function DemoDashboard() {
                     <div className="heading-title-row">
                       <h1>ILITS 2028</h1>
                       <span className="role-pill">Kadiv</span>
+                      <span className="overview-stat-pill" style={{ background: "var(--tone-event-bg)", color: "var(--tone-event)" }}>H-16 Safari Faculty</span>
                     </div>
                     <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
-                      <button type="button" className="secondary" onClick={() => navigateTab("copilot")}>Tanya AI Copilot</button>
+                      <button type="button" className="secondary" onClick={() => navigateTab("dokumen")}>Buka Sheets / Drive</button>
                       <button type="button" className="primary" onClick={() => navigateTab("pengumuman")}>Pengumuman</button>
                     </div>
                   </div>
@@ -301,23 +407,23 @@ export function DemoDashboard() {
                       <span className="stat-icon-box" aria-hidden="true"><TabIcon name="event" /></span>
                     </div>
                     <strong className="overview-stat-value">{SUB_EVENTS.length}</strong>
-                    <span className="overview-stat-hint">Lihat Event Hub ↗</span>
+                    <span className="overview-stat-hint">VIP &amp; Progres ↗</span>
                   </button>
                   <button type="button" className="overview-stat" onClick={() => navigateTab("dokumen")} style={{ textAlign: "left", cursor: "pointer" }}>
                     <div className="stat-head-row">
-                      <span className="overview-stat-label">Dokumen terhubung</span>
+                      <span className="overview-stat-label">Sheets, Drive &amp; Canva</span>
                       <span className="stat-icon-box" aria-hidden="true"><TabIcon name="dokumen" /></span>
                     </div>
                     <strong className="overview-stat-value">{DOCS.length}</strong>
-                    <span className="overview-stat-hint">Buka Explorer ↗</span>
+                    <span className="overview-stat-hint">Buka Viewer ↗</span>
                   </button>
                   <button type="button" className="overview-stat" onClick={() => navigateTab("pengumuman")} style={{ textAlign: "left", cursor: "pointer" }}>
                     <div className="stat-head-row">
                       <span className="overview-stat-label">Pengumuman terbaru</span>
                       <span className="stat-icon-box" aria-hidden="true"><TabIcon name="pengumuman" /></span>
                     </div>
-                    <strong className="overview-stat-value overview-stat-title">Siaga tenda cadangan</strong>
-                    <span className="overview-stat-pill">Plan B cuaca</span>
+                    <strong className="overview-stat-value overview-stat-title">{feedItems[0]?.title}</strong>
+                    <span className="overview-stat-pill">{feedItems[0]?.badge}</span>
                   </button>
                 </section>
 
@@ -340,7 +446,7 @@ export function DemoDashboard() {
                             }}
                           >
                             <div style={{ display: "flex", flexWrap: "wrap", gap: ".25rem .75rem", justifyContent: "space-between", alignItems: "center" }}>
-                              <span>{ev.name}</span>
+                              <span>{ev.name} <span className="role-pill role-pill-subtle" style={{ marginInlineStart: ".35rem", fontSize: ".72rem" }}>{ev.countdown}</span></span>
                               <span className="sub-event-meta">{ev.tasks} · {ev.progress}% ↗</span>
                             </div>
                             <div className="mini-progress" aria-hidden="true">
@@ -382,18 +488,9 @@ export function DemoDashboard() {
                   <p className="description">Pencatatan, approval maker-checker, dan audit trail (simulasi interaktif lokal).</p>
                 </header>
                 <dl className="finance-summary">
-                  <div className="finance-balance">
-                    <dt>Saldo berjalan</dt>
-                    <dd>Rp12.450.000</dd>
-                  </div>
-                  <div>
-                    <dt>Pemasukan disetujui</dt>
-                    <dd>Rp15.000.000</dd>
-                  </div>
-                  <div>
-                    <dt>Pengeluaran disetujui</dt>
-                    <dd>Rp2.550.000</dd>
-                  </div>
+                  <div className="finance-balance"><dt>Saldo berjalan</dt><dd>Rp12.450.000</dd></div>
+                  <div><dt>Pemasukan disetujui</dt><dd>Rp15.000.000</dd></div>
+                  <div><dt>Pengeluaran disetujui</dt><dd>Rp2.550.000</dd></div>
                 </dl>
 
                 <section className="workspace-card" aria-label="Grafik arus kas bulanan">
@@ -415,12 +512,8 @@ export function DemoDashboard() {
                       const outH = Math.round((m.expense / maxVal) * 96);
                       return (
                         <g key={m.label}>
-                          <rect x={gx} y={122 - inH} width="24" height={inH} rx="5" fill="var(--tone-finance)">
-                            <title>{`${m.label} Masuk: Rp${m.income} jt`}</title>
-                          </rect>
-                          <rect x={gx + 28} y={122 - outH} width="24" height={outH} rx="5" fill="var(--accent)">
-                            <title>{`${m.label} Keluar: Rp${m.expense} jt`}</title>
-                          </rect>
+                          <rect x={gx} y={122 - inH} width="24" height={inH} rx="5" fill="var(--tone-finance)"><title>{`${m.label} Masuk: Rp${m.income} jt`}</title></rect>
+                          <rect x={gx + 28} y={122 - outH} width="24" height={outH} rx="5" fill="var(--accent)"><title>{`${m.label} Keluar: Rp${m.expense} jt`}</title></rect>
                           <text x={gx + 26} y="140" textAnchor="middle" fill="var(--muted)" fontSize="11" fontWeight="600">{m.label}</text>
                         </g>
                       );
@@ -452,14 +545,9 @@ export function DemoDashboard() {
                       <li key={`${tx.note}-${idx}`} className="cash-entry">
                         <div className="ledger-line">
                           <div className="ledger-date"><time>{tx.day}</time></div>
-                          <div className="ledger-copy">
-                            <strong>{tx.note}</strong>
-                            <p>{tx.category}</p>
-                          </div>
+                          <div className="ledger-copy"><strong>{tx.note}</strong><p>{tx.category}</p></div>
                           <div className="ledger-value">
-                            <span className="ledger-amount" data-kind={tx.kind}>
-                              {tx.kind === "INCOME" ? "+" : "-"}{tx.amount}
-                            </span>
+                            <span className="ledger-amount" data-kind={tx.kind}>{tx.kind === "INCOME" ? "+" : "-"}{tx.amount}</span>
                             <span className="finance-status" data-status={tx.status}>{tx.label}</span>
                           </div>
                         </div>
@@ -473,22 +561,51 @@ export function DemoDashboard() {
             {tab === "event" && (
               <div key="event" className="event-shell demo-panel-enter">
                 <header className="event-header page-heading">
-                  <h1>DEMO_Safari Faculty</h1>
-                  <p className="description">Koordinasi pos lapangan, rundown <span className="event-timezone">WIB</span>, dan progres tugas (klik -10% / +10% untuk simulasi).</p>
+                  <div className="heading-title-row">
+                    <h1>DEMO_Safari Faculty</h1>
+                    <span className="overview-stat-pill" style={{ background: "var(--tone-event-bg)", color: "var(--tone-event)" }}>H-16 · 10 Jan 2027</span>
+                  </div>
+                  <p className="description">Koordinasi pos, rundown <span className="event-timezone">WIB</span>, VIP &amp; Speaker Tracker, dan progres tugas.</p>
                 </header>
                 <dl className="event-overview">
                   <div><dt>Rata-rata progres</dt><dd>{avgEventProgress}%</dd></div>
                   <div><dt>Pos siap</dt><dd>3 / 4</dd></div>
                   <div><dt>Tugas aktif</dt><dd>{tasks.length}</dd></div>
                 </dl>
+
+                <section className="event-section team-section workspace-card">
+                  <div className="section-card-head">
+                    <h2>VIP &amp; Speaker Live Tracker</h2>
+                    <span className="section-count">{vips.length}</span>
+                  </div>
+                  <ul className="team-list">
+                    {vips.map((vip) => (
+                      <li key={vip.id} className="team-row" style={{ alignItems: "center" }}>
+                        <div>
+                          <strong>{vip.name}</strong>
+                          <p className="team-muted" style={{ fontSize: ".85rem" }}>{vip.role} · LO: {vip.lo} · {vip.location} ({vip.updatedAt})</p>
+                        </div>
+                        <select
+                          aria-label={`Status ${vip.name}`}
+                          value={vip.status}
+                          onChange={(e) => updateVipStatus(vip.id, e.target.value)}
+                          style={{ width: "auto", minWidth: "13rem", minHeight: "2.5rem", fontSize: ".875rem" }}
+                        >
+                          {VIP_STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                        </select>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
                 <section className="event-section team-section">
-                  <h2>Progres tugas</h2>
+                  <h2>Progres tugas (klik -10% / +10%)</h2>
                   <ul className="team-list event-list">
                     {tasks.map((task) => (
                       <li key={task.id} className="event-task">
                         <div className="event-row-head">
                           <div><h3>{task.title}</h3><p className="team-muted">{task.meta}</p></div>
-                          <div style={{ display: "flex", alignItems: "center", gap: ".5rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: ".45rem", flexWrap: "wrap" }}>
                             <span className="event-percent">{task.progress}%</span>
                             <button type="button" className="secondary" style={{ minHeight: "2.25rem", padding: ".2rem .55rem", fontSize: ".8rem" }} onClick={() => bumpTask(task.id, -10)}>-10%</button>
                             <button type="button" className="secondary" style={{ minHeight: "2.25rem", padding: ".2rem .55rem", fontSize: ".8rem" }} onClick={() => bumpTask(task.id, 10)}>+10%</button>
@@ -505,55 +622,87 @@ export function DemoDashboard() {
             {tab === "dokumen" && (
               <div key="dokumen" className="docs-layout demo-panel-enter">
                 <header className="page-heading">
-                  <h1>Dokumen &amp; Sheets</h1>
-                  <p className="description">Read-only Explorer terhubung ke Google Drive &amp; Sheets (tanpa duplikasi storage).</p>
+                  <h1>Sheets, Drive &amp; Canva Viewer</h1>
+                  <p className="description">Read-only Explorer + Canva Design Vault (contoh data dummy untuk uji coba viewer).</p>
                 </header>
+
+                <div className="docs-toolbar" role="group" aria-label="Filter sumber">
+                  {([
+                    ["ALL", `Semua (${DOCS.length})`],
+                    ["SPREADSHEET", "Google Sheets"],
+                    ["DRIVE_FOLDER", "Folder Drive"],
+                    ["CANVA", "Desain Canva"],
+                  ] as const).map(([key, label]) => (
+                    <button key={key} type="button" className={docFilter === key ? "primary" : "secondary"} onClick={() => setDocFilter(key)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="docs-grid">
                   <section className="docs-list-panel">
                     <h2>Sumber terhubung</h2>
                     <ul className="docs-list">
-                      {DOCS.map((doc) => (
+                      {filteredDocs.map((doc) => (
                         <li key={doc.id} className={selectedDoc.id === doc.id ? "docs-item docs-item-active" : "docs-item"}>
                           <div className="docs-item-meta">
-                            <span className="docs-badge">{doc.kind}</span>
+                            <span className="docs-badge">{doc.kindLabel}</span>
                             <span className="docs-scope">{doc.scope}</span>
                           </div>
                           <strong>{doc.title}</strong>
                           <div className="docs-item-actions">
-                            <button type="button" className="secondary" onClick={() => setSelectedDoc(doc)}>Buka preview</button>
+                            <button type="button" className={selectedDoc.id === doc.id ? "primary" : "secondary"} onClick={() => { setSelectedDoc(doc); setDocViewMode("native"); }}>
+                              Buka viewer
+                            </button>
                           </div>
                         </li>
                       ))}
                     </ul>
                   </section>
+
                   <section className="docs-preview-panel">
                     <div className="docs-preview-head">
                       <div>
                         <h2>{selectedDoc.title}</h2>
                         <p className="team-muted">{selectedDoc.note}</p>
                       </div>
-                      <span className="docs-badge">{selectedDoc.kind}</span>
+                      <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+                        <button type="button" className={docViewMode === "native" ? "primary" : "secondary"} style={{ minHeight: "2.35rem", fontSize: ".8rem" }} onClick={() => setDocViewMode("native")}>Viewer Tabel</button>
+                        <button type="button" className={docViewMode === "embed" ? "primary" : "secondary"} style={{ minHeight: "2.35rem", fontSize: ".8rem" }} onClick={() => setDocViewMode("embed")}>Mode Embed</button>
+                      </div>
                     </div>
-                    {selectedDoc.rows && selectedDoc.headers ? (
+
+                    {docViewMode === "embed" ? (
+                      <div className="docs-file-row" style={{ padding: "1.5rem", background: "var(--paper)", textAlign: "center" }}>
+                        <p><strong>Pratinjau Embed ({selectedDoc.kindLabel})</strong></p>
+                        <p className="team-muted" style={{ marginTop: ".35rem" }}>Di workspace asli dengan link Google Sheets / Drive / Canva resmi, iframe read-only akan dirender langsung di sini.</p>
+                        <a className="secondary" href={selectedDoc.url} target="_blank" rel="noopener noreferrer" style={{ marginTop: ".75rem" }}>Buka tautan sumber ↗</a>
+                      </div>
+                    ) : selectedDoc.rows && selectedDoc.headers ? (
                       <div className="docs-table-wrap">
                         <p className="team-muted">Range: {selectedDoc.range}</p>
                         <table className="docs-table">
-                          <thead>
-                            <tr>{selectedDoc.headers.map((h) => <th key={h}>{h}</th>)}</tr>
-                          </thead>
-                          <tbody>
-                            {selectedDoc.rows.map((row, rIdx) => (
-                              <tr key={rIdx}>{row.map((cell, cIdx) => <td key={cIdx}>{cell}</td>)}</tr>
-                            ))}
-                          </tbody>
+                          <thead><tr>{selectedDoc.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                          <tbody>{selectedDoc.rows.map((row, rIdx) => <tr key={rIdx}>{row.map((cell, cIdx) => <td key={cIdx}>{cell}</td>)}</tr>)}</tbody>
                         </table>
                       </div>
-                    ) : (
+                    ) : selectedDoc.files ? (
                       <ul className="docs-file-list">
-                        <li className="docs-file-row"><strong>DEMO_Rundown_Safari_Faculty.pdf</strong> — Diperbarui 24 Des 2026</li>
-                        <li className="docs-file-row"><strong>DEMO_Denah_Pos_Registrasi.png</strong> — Diperbarui 22 Des 2026</li>
+                        {selectedDoc.files.map((f) => (
+                          <li key={f.name} className="docs-file-row" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: ".5rem" }}>
+                            <div><strong>{f.name}</strong><p className="team-muted" style={{ fontSize: ".8rem" }}>{f.type} · {f.size}</p></div>
+                            <span className="docs-scope">{f.updated}</span>
+                          </li>
+                        ))}
                       </ul>
-                    )}
+                    ) : selectedDoc.canvaMeta ? (
+                      <div className="docs-file-row" style={{ padding: "1.25rem", background: "linear-gradient(135deg, var(--accent-soft), var(--info-surface))" }}>
+                        <span className="docs-badge" style={{ marginBottom: ".5rem", display: "inline-block" }}>{selectedDoc.canvaMeta.category}</span>
+                        <h3>{selectedDoc.title}</h3>
+                        <p className="team-muted" style={{ marginTop: ".35rem" }}>Ukuran: {selectedDoc.canvaMeta.dims} · Pemilik: {selectedDoc.canvaMeta.owner}</p>
+                        <p style={{ marginTop: ".65rem", fontSize: ".875rem" }}>Klik <strong>Mode Embed</strong> untuk simulasi tampilan frame Canva `view?embed` di dalam aplikasi.</p>
+                      </div>
+                    ) : null}
                   </section>
                 </div>
               </div>
@@ -563,11 +712,31 @@ export function DemoDashboard() {
               <div key="pengumuman" className="feed-layout demo-panel-enter">
                 <header className="page-heading">
                   <h1>Pengumuman &amp; Feed</h1>
-                  <p className="description">Satu sumber kebenaran dengan fan-out searah ke WhatsApp / Telegram.</p>
+                  <p className="description">Satu sumber kebenaran dengan preset broadcast cepat &amp; fan-out searah WA/Telegram.</p>
                 </header>
+
+                <section className="feed-card">
+                  <div className="copilot-chips" role="group" aria-label="Preset broadcast cepat">
+                    <button type="button" className="secondary" onClick={() => { setFeedKind({ kind: "delay_alert", badge: "Alert keterlambatan" }); setFeedTitle("Alert keterlambatan sesi"); setFeedBody("Perhatian tim lapangan: terdapat pergeseran rundown 15 menit. Mohon sesuaikan kesiapan pos."); }}>Preset: Alert keterlambatan</button>
+                    <button type="button" className="secondary" onClick={() => { setFeedKind({ kind: "weather_plan_b", badge: "Plan B cuaca" }); setFeedTitle("Aktivasi Plan B cuaca"); setFeedBody("Potensi hujan ringan terdeteksi. Seluruh pos outdoor bersiap transisi ke selasar Gedung A."); }}>Preset: Plan B cuaca</button>
+                    <button type="button" className="secondary" onClick={() => { setFeedKind({ kind: "pos_checkin", badge: "Check-in pos" }); setFeedTitle("Check-in Pos Utama siap"); setFeedBody("Pos Utama, audio, dan meja registrasi telah siap 100% beroperasi."); }}>Preset: Check-in pos</button>
+                  </div>
+                  <form className="feed-form" onSubmit={submitDemoFeed}>
+                    <div className="field">
+                      <label htmlFor="demo-feed-title">Judul pengumuman</label>
+                      <input id="demo-feed-title" value={feedTitle} onChange={(e) => setFeedTitle(e.target.value)} placeholder="Pilih preset atau ketik judul…" required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="demo-feed-body">Isi pesan</label>
+                      <textarea id="demo-feed-body" rows={2} value={feedBody} onChange={(e) => setFeedBody(e.target.value)} placeholder="Isi pengumuman untuk tim lapangan…" required />
+                    </div>
+                    <button type="submit" className="primary" style={{ justifySelf: "start" }}>Terbitkan pengumuman demo</button>
+                  </form>
+                </section>
+
                 <section className="feed-card">
                   <ul className="feed-list">
-                    {FEED.map((item) => (
+                    {feedItems.map((item) => (
                       <li key={item.id} className="feed-item">
                         <div className="feed-item-meta">
                           <span className={`feed-badge feed-badge-${item.kind}`}>{item.badge}</span>
@@ -587,8 +756,34 @@ export function DemoDashboard() {
               <div key="copilot" className="copilot-layout demo-panel-enter">
                 <header className="page-heading">
                   <h1>AI Copilot</h1>
-                  <p className="description">Asisten read-only sesuai cakupan jabatan (fallback heuristik lokal di mode demo).</p>
+                  <p className="description">Asisten read-only + <strong>Analisa Sheet → Draft Tugas</strong> (Paket B).</p>
                 </header>
+
+                <section className="copilot-card">
+                  <div className="section-card-head">
+                    <h2>Analisa Sheet → Draft Tugas</h2>
+                    <button type="button" className="primary" onClick={() => setShowDrafts(true)}>Analisa DEMO_Rundown Safari</button>
+                  </div>
+                  {showDrafts && (
+                    <ul className="team-list">
+                      {SHEET_TASK_DRAFTS.map((draft) => {
+                        const added = addedDraftIds.includes(draft.id);
+                        return (
+                          <li key={draft.id} className="team-row" style={{ alignItems: "center" }}>
+                            <div>
+                              <strong>{draft.title}</strong>
+                              <p className="team-muted" style={{ fontSize: ".85rem" }}>{draft.meta} ({draft.source})</p>
+                            </div>
+                            <button type="button" className={added ? "secondary" : "primary"} disabled={added} onClick={() => addDraftToTasks(draft)}>
+                              {added ? "Ditambahkan ✓" : "+ Tambahkan ke Event Hub"}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+
                 <section className="copilot-card">
                   <div className="copilot-chips">
                     {Object.keys(COPILOT_ANSWERS).map((chip) => (
