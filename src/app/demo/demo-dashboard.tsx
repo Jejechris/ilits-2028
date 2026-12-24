@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Brand } from "@/components/brand";
 
 type DemoTab = "ringkasan" | "keuangan" | "event" | "dokumen" | "pengumuman" | "copilot";
@@ -14,6 +14,8 @@ const TABS: { id: DemoTab; label: string }[] = [
   { id: "pengumuman", label: "Pengumuman" },
   { id: "copilot", label: "AI Copilot" },
 ];
+
+const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
 const SUB_EVENTS = [
   { name: "DEMO_Safari Faculty", tasks: "2/4 tugas", progress: 68 },
@@ -36,10 +38,54 @@ const TRANSACTIONS = [
   { day: "2026-12-18", note: "DEMO_Koreksi double input konsumsi", category: "Konsumsi", kind: "EXPENSE", amount: "Rp420.000", status: "VOID", label: "VOID" },
 ];
 
-const DOCS = [
-  { id: "d1", title: "DEMO_RAB Induk ILITS 2028", kind: "Spreadsheet", scope: "Semua sub-event", range: "Ringkasan!A1:F12", note: "Sumber kebenaran anggaran di Google Sheets (read-only)." },
-  { id: "d2", title: "DEMO_Folder Brief Safari Faculty", kind: "Folder Drive", scope: "DEMO_Safari Faculty", range: null, note: "Kumpulan rundown PDF, denah pos, dan checklist hari-H." },
-  { id: "d3", title: "DEMO_Timeline Media Partner", kind: "Spreadsheet", scope: "Semua sub-event", range: "Jadwal!A1:E20", note: "Jadwal publikasi lintas divisi." },
+type DemoDoc = {
+  id: string;
+  title: string;
+  kind: string;
+  scope: string;
+  range: string | null;
+  note: string;
+  headers?: string[];
+  rows?: string[][];
+};
+
+const DOCS: DemoDoc[] = [
+  {
+    id: "d1",
+    title: "DEMO_RAB Induk ILITS 2028",
+    kind: "Spreadsheet",
+    scope: "Semua sub-event",
+    range: "Ringkasan!A1:F12",
+    note: "Sumber kebenaran anggaran di Google Sheets (read-only).",
+    headers: ["Pos / Divisi", "Anggaran", "Realisasi"],
+    rows: [
+      ["Logistik & Tenda", "Rp6.000.000", "Rp2.550.000"],
+      ["Perlengkapan & ID Card", "Rp2.500.000", "Rp0 (Pending)"],
+      ["Sponsor Masuk", "Rp15.000.000", "Rp15.000.000"],
+    ],
+  },
+  {
+    id: "d2",
+    title: "DEMO_Folder Brief Safari Faculty",
+    kind: "Folder Drive",
+    scope: "DEMO_Safari Faculty",
+    range: null,
+    note: "Kumpulan rundown PDF, denah pos, dan checklist hari-H.",
+  },
+  {
+    id: "d3",
+    title: "DEMO_Timeline Media Partner",
+    kind: "Spreadsheet",
+    scope: "Semua sub-event",
+    range: "Jadwal!A1:E20",
+    note: "Jadwal publikasi lintas divisi.",
+    headers: ["Konten", "Kanal", "Tayang (WIB)"],
+    rows: [
+      ["Teaser Safari Faculty", "Instagram Reels", "28 Des 2026"],
+      ["Open Reg Volunteer", "Story & X", "02 Jan 2027"],
+      ["Info Plan B Cuaca", "Channel WA", "09 Jan 2027"],
+    ],
+  },
 ];
 
 const FEED = [
@@ -56,7 +102,7 @@ const COPILOT_ANSWERS: Record<string, string> = {
 
 export function DemoDashboard() {
   const [tab, setTab] = useState<DemoTab>("ringkasan");
-  const [selectedDoc, setSelectedDoc] = useState(DOCS[0]);
+  const [selectedDoc, setSelectedDoc] = useState<DemoDoc>(DOCS[0]);
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<{ q: string; a: string; mode: string }[]>([
     {
@@ -65,6 +111,21 @@ export function DemoDashboard() {
       mode: "Heuristik Demo",
     },
   ]);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (TAB_IDS.has(hash)) setTab(hash as DemoTab);
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
+  function navigateTab(next: DemoTab) {
+    setTab(next);
+    if (typeof window !== "undefined") window.history.replaceState(null, "", `#${next}`);
+  }
 
   function askCopilot(prompt: string) {
     const clean = prompt.trim();
@@ -79,7 +140,7 @@ export function DemoDashboard() {
     <>
       <header className="app-top">
         <div className="app-top-inner">
-          <Link className="brand-link" href="/login" aria-label="INI LHO ITS! 2028 — Kembali ke login">
+          <Link className="brand-link" href="/login">
             <Brand />
           </Link>
           <Link className="secondary" href="/login">Kembali ke login</Link>
@@ -100,7 +161,7 @@ export function DemoDashboard() {
                 aria-current={tab === item.id ? "page" : undefined}
                 onClick={(e) => {
                   e.preventDefault();
-                  setTab(item.id);
+                  navigateTab(item.id);
                 }}
               >
                 {item.label}
@@ -125,40 +186,32 @@ export function DemoDashboard() {
                 </header>
 
                 <section aria-label="Ringkasan operasional" className="overview-strip">
-                  <button type="button" className="overview-stat" onClick={() => setTab("keuangan")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <div className="overview-stat-top">
-                      <span className="overview-stat-label">Saldo berjalan</span>
-                      <span className="overview-stat-hint">Buka keuangan ↗</span>
-                    </div>
+                  <button type="button" className="overview-stat" onClick={() => navigateTab("keuangan")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <span className="overview-stat-label">Saldo berjalan</span>
                     <strong className="overview-stat-value">Rp12.450.000</strong>
+                    <span className="overview-stat-hint">Buka keuangan ↗</span>
                   </button>
-                  <button type="button" className="overview-stat" onClick={() => setTab("event")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <div className="overview-stat-top">
-                      <span className="overview-stat-label">Sub-event aktif</span>
-                      <span className="overview-stat-hint">Lihat Event Hub ↗</span>
-                    </div>
+                  <button type="button" className="overview-stat" onClick={() => navigateTab("event")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <span className="overview-stat-label">Sub-event aktif</span>
                     <strong className="overview-stat-value">{SUB_EVENTS.length}</strong>
+                    <span className="overview-stat-hint">Lihat Event Hub ↗</span>
                   </button>
-                  <button type="button" className="overview-stat" onClick={() => setTab("dokumen")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <div className="overview-stat-top">
-                      <span className="overview-stat-label">Dokumen terhubung</span>
-                      <span className="overview-stat-hint">Buka Explorer ↗</span>
-                    </div>
+                  <button type="button" className="overview-stat" onClick={() => navigateTab("dokumen")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <span className="overview-stat-label">Dokumen terhubung</span>
                     <strong className="overview-stat-value">{DOCS.length}</strong>
+                    <span className="overview-stat-hint">Buka Explorer ↗</span>
                   </button>
-                  <button type="button" className="overview-stat" onClick={() => setTab("pengumuman")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <div className="overview-stat-top">
-                      <span className="overview-stat-label">Pengumuman terbaru</span>
-                      <span className="overview-stat-pill">Plan B cuaca</span>
-                    </div>
+                  <button type="button" className="overview-stat" onClick={() => navigateTab("pengumuman")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <span className="overview-stat-label">Pengumuman terbaru</span>
                     <strong className="overview-stat-value overview-stat-title">Siaga tenda cadangan</strong>
+                    <span className="overview-stat-pill">Plan B cuaca</span>
                   </button>
                 </section>
 
                 <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
-                  <button type="button" className="secondary" onClick={() => setTab("dokumen")}>Dokumen &amp; Sheets</button>
-                  <button type="button" className="primary" onClick={() => setTab("pengumuman")}>Pengumuman</button>
-                  <button type="button" className="secondary" onClick={() => setTab("copilot")}>Tanya AI Copilot</button>
+                  <button type="button" className="secondary" onClick={() => navigateTab("dokumen")}>Dokumen &amp; Sheets</button>
+                  <button type="button" className="primary" onClick={() => navigateTab("pengumuman")}>Pengumuman</button>
+                  <button type="button" className="secondary" onClick={() => navigateTab("copilot")}>Tanya AI Copilot</button>
                 </div>
 
                 <div className="workspace-columns">
@@ -175,13 +228,11 @@ export function DemoDashboard() {
                             className="workspace-link sub-event-link"
                             onClick={(e) => {
                               e.preventDefault();
-                              setTab("event");
+                              navigateTab("event");
                             }}
                           >
                             <span>{ev.name}</span>
-                            <span style={{ color: "var(--muted)", fontSize: ".85rem", fontVariantNumeric: "tabular-nums" }}>
-                              {ev.tasks} · {ev.progress}% ↗
-                            </span>
+                            <span className="sub-event-meta">{ev.tasks} · {ev.progress}% ↗</span>
                           </a>
                         </li>
                       ))}
@@ -328,15 +379,17 @@ export function DemoDashboard() {
                       </div>
                       <span className="docs-badge">{selectedDoc.kind}</span>
                     </div>
-                    {selectedDoc.range ? (
+                    {selectedDoc.rows && selectedDoc.headers ? (
                       <div className="docs-table-wrap">
                         <p className="team-muted">Range: {selectedDoc.range}</p>
                         <table className="docs-table">
-                          <thead><tr><th>Pos / Divisi</th><th>Anggaran</th><th>Realisasi</th></tr></thead>
+                          <thead>
+                            <tr>{selectedDoc.headers.map((h) => <th key={h}>{h}</th>)}</tr>
+                          </thead>
                           <tbody>
-                            <tr><td>Logistik &amp; Tenda</td><td>Rp6.000.000</td><td>Rp2.550.000</td></tr>
-                            <tr><td>Perlengkapan &amp; ID Card</td><td>Rp2.500.000</td><td>Rp0 (Pending)</td></tr>
-                            <tr><td>Sponsor Masuk</td><td>Rp15.000.000</td><td>Rp15.000.000</td></tr>
+                            {selectedDoc.rows.map((row, rIdx) => (
+                              <tr key={rIdx}>{row.map((cell, cIdx) => <td key={cIdx}>{cell}</td>)}</tr>
+                            ))}
                           </tbody>
                         </table>
                       </div>

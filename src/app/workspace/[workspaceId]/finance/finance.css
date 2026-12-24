@@ -39,6 +39,7 @@
 .ledger-amount[data-kind="INCOME"] { color: var(--success); }
 .finance-list strong, .finance-list span, .finance-list p { overflow-wrap: anywhere; }
 .ledger-value, .finance-row-values { text-align: end; font-variant-numeric: tabular-nums; }
+.ledger-amount { white-space: nowrap; }
 .ledger-value { display: grid; justify-items: end; }
 .ledger-entry { display: grid; gap: .65rem; }
 .finance-status {
@@ -81,7 +82,7 @@
   .finance-summary .finance-balance + div { border-inline-start: 0; }
   .finance-summary dd { font-size: 1.125rem; }
   .finance-balance dd { font-size: 1.5rem; }
-  .cash-entry > .ledger-line { grid-template-columns: minmax(0, 1fr) minmax(0, .65fr); }
+  .cash-entry > .ledger-line { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; }
   .ledger-date { display: flex; gap: .125rem .5rem; grid-column: 1 / -1; flex-wrap: wrap; }
   .finance-row { flex-direction: column; }
   .finance-row-values { text-align: start; }

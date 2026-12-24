@@ -167,9 +167,15 @@
 .docs-table th,
 .docs-table td {
   text-align: left;
-  padding: .5rem .65rem;
+  padding: .45rem .55rem;
   border: 1px solid var(--line);
   vertical-align: top;
+}
+
+@media (max-width: 36rem) {
+  .docs-table { font-size: .8125rem; }
+  .docs-table th,
+  .docs-table td { padding: .4rem .45rem; }
 }
 
 .docs-table th {

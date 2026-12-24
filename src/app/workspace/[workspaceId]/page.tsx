@@ -63,38 +63,30 @@ async function OverviewStrip({
   return (
     <section aria-label="Ringkasan operasional" className="overview-strip">
       <Link className="overview-stat" href={`/workspace/${workspaceId}/finance`}>
-        <div className="overview-stat-top">
-          <span className="overview-stat-label">Saldo berjalan</span>
-          <span className="overview-stat-hint">Buka keuangan ↗</span>
-        </div>
+        <span className="overview-stat-label">Saldo berjalan</span>
         <strong className="overview-stat-value">
           {financeSummary.data ? formatShortRupiah(financeSummary.data.balance) : "—"}
         </strong>
+        <span className="overview-stat-hint">Buka keuangan ↗</span>
       </Link>
       <a className="overview-stat" href="#sub-event">
-        <div className="overview-stat-top">
-          <span className="overview-stat-label">Sub-event aktif</span>
-          <span className="overview-stat-hint">Lihat daftar</span>
-        </div>
+        <span className="overview-stat-label">Sub-event aktif</span>
         <strong className="overview-stat-value">{subEventCount}</strong>
+        <span className="overview-stat-hint">Lihat daftar</span>
       </a>
       <Link className="overview-stat" href={`/workspace/${workspaceId}/docs`}>
-        <div className="overview-stat-top">
-          <span className="overview-stat-label">Dokumen terhubung</span>
-          <span className="overview-stat-hint">Buka Explorer ↗</span>
-        </div>
+        <span className="overview-stat-label">Dokumen terhubung</span>
         <strong className="overview-stat-value">{docsList.error ? "—" : docsCount}</strong>
+        <span className="overview-stat-hint">Buka Explorer ↗</span>
       </Link>
       <Link className="overview-stat" href={`/workspace/${workspaceId}/feed`}>
-        <div className="overview-stat-top">
-          <span className="overview-stat-label">Pengumuman terbaru</span>
-          <span className="overview-stat-pill">
-            {latestFeed ? feedKindLabels[latestFeed.kind] : "Kosong"}
-          </span>
-        </div>
+        <span className="overview-stat-label">Pengumuman terbaru</span>
         <strong className="overview-stat-value overview-stat-title">
           {latestFeed ? latestFeed.title : "Buka feed ↗"}
         </strong>
+        <span className="overview-stat-pill">
+          {latestFeed ? feedKindLabels[latestFeed.kind] : "Kosong"}
+        </span>
       </Link>
     </section>
   );
