@@ -10,8 +10,15 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#konten">Lewati ke konten</a>
       <header className="app-top">
         <div className="app-top-inner">
-          <Link href="/workspace" className="brand-link"><Brand /></Link>
-          <form action={logout}><button className="plain-button">Keluar</button></form>
+          <div className="app-top-left">
+            <Link href="/workspace" className="brand-link"><Brand /></Link>
+            <span className="header-sep" aria-hidden="true">/</span>
+            <span className="header-context">Operasional Panitia</span>
+          </div>
+          <div className="app-top-right">
+            <span className="header-status-chip"><span className="status-dot" aria-hidden="true" />ITS Terverifikasi</span>
+            <form action={logout}><button className="plain-button header-logout">Keluar</button></form>
+          </div>
         </div>
       </header>
       {children}

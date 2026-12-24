@@ -168,10 +168,20 @@ export function DemoDashboard() {
     <>
       <header className="app-top">
         <div className="app-top-inner">
-          <Link className="brand-link" href="/login">
-            <Brand />
-          </Link>
-          <Link className="secondary" href="/login">Kembali ke login</Link>
+          <div className="app-top-left">
+            <Link className="brand-link" href="/login">
+              <Brand />
+            </Link>
+            <span className="header-sep" aria-hidden="true">/</span>
+            <span className="header-context">{TABS.find((t) => t.id === tab)?.label ?? "Ringkasan"}</span>
+          </div>
+          <div className="app-top-right">
+            <span className="header-status-chip">
+              <span className="header-avatar" aria-hidden="true">NK</span>
+              <span>Kadiv · Mode Demo</span>
+            </span>
+            <Link className="plain-button header-logout" href="/login">Kembali ke login</Link>
+          </div>
         </div>
       </header>
 
@@ -209,40 +219,52 @@ export function DemoDashboard() {
             {tab === "ringkasan" && (
               <div key="ringkasan" className="demo-panel-enter">
                 <header className="team-header page-heading">
-                  <div className="heading-title-row">
-                    <h1>ILITS 2028</h1>
-                    <span className="role-pill">Kadiv</span>
+                  <div className="page-heading-bar">
+                    <div className="heading-title-row">
+                      <h1>ILITS 2028</h1>
+                      <span className="role-pill">Kadiv</span>
+                    </div>
+                    <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
+                      <button type="button" className="secondary" onClick={() => navigateTab("copilot")}>Tanya AI Copilot</button>
+                      <button type="button" className="primary" onClick={() => navigateTab("pengumuman")}>Pengumuman</button>
+                    </div>
                   </div>
                 </header>
 
                 <section aria-label="Ringkasan operasional" className="overview-strip">
                   <button type="button" className="overview-stat" onClick={() => navigateTab("keuangan")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <span className="overview-stat-label">Saldo berjalan</span>
+                    <div className="stat-head-row">
+                      <span className="overview-stat-label">Saldo berjalan</span>
+                      <span className="stat-icon-box" aria-hidden="true"><TabIcon name="keuangan" /></span>
+                    </div>
                     <strong className="overview-stat-value">Rp12.450.000</strong>
                     <span className="overview-stat-hint">Buka keuangan ↗</span>
                   </button>
                   <button type="button" className="overview-stat" onClick={() => navigateTab("event")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <span className="overview-stat-label">Sub-event aktif</span>
+                    <div className="stat-head-row">
+                      <span className="overview-stat-label">Sub-event aktif</span>
+                      <span className="stat-icon-box" aria-hidden="true"><TabIcon name="event" /></span>
+                    </div>
                     <strong className="overview-stat-value">{SUB_EVENTS.length}</strong>
                     <span className="overview-stat-hint">Lihat Event Hub ↗</span>
                   </button>
                   <button type="button" className="overview-stat" onClick={() => navigateTab("dokumen")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <span className="overview-stat-label">Dokumen terhubung</span>
+                    <div className="stat-head-row">
+                      <span className="overview-stat-label">Dokumen terhubung</span>
+                      <span className="stat-icon-box" aria-hidden="true"><TabIcon name="dokumen" /></span>
+                    </div>
                     <strong className="overview-stat-value">{DOCS.length}</strong>
                     <span className="overview-stat-hint">Buka Explorer ↗</span>
                   </button>
                   <button type="button" className="overview-stat" onClick={() => navigateTab("pengumuman")} style={{ textAlign: "left", cursor: "pointer" }}>
-                    <span className="overview-stat-label">Pengumuman terbaru</span>
+                    <div className="stat-head-row">
+                      <span className="overview-stat-label">Pengumuman terbaru</span>
+                      <span className="stat-icon-box" aria-hidden="true"><TabIcon name="pengumuman" /></span>
+                    </div>
                     <strong className="overview-stat-value overview-stat-title">Siaga tenda cadangan</strong>
                     <span className="overview-stat-pill">Plan B cuaca</span>
                   </button>
                 </section>
-
-                <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
-                  <button type="button" className="secondary" onClick={() => navigateTab("dokumen")}>Dokumen &amp; Sheets</button>
-                  <button type="button" className="primary" onClick={() => navigateTab("pengumuman")}>Pengumuman</button>
-                  <button type="button" className="secondary" onClick={() => navigateTab("copilot")}>Tanya AI Copilot</button>
-                </div>
 
                 <div className="workspace-columns">
                   <section className="team-section workspace-card">
