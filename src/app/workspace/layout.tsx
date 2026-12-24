@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
+import { CommandPalette } from "@/components/command-palette";
 import { logout } from "./actions";
 import "./workspace.css";
 
@@ -16,6 +17,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
             <span className="header-context">Operasional Panitia</span>
           </div>
           <div className="app-top-right">
+            <CommandPalette />
             <span className="header-status-chip"><span className="status-dot" aria-hidden="true" />ITS Terverifikasi</span>
             <form action={logout}><button className="plain-button header-logout">Keluar</button></form>
           </div>

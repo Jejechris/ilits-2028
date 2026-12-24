@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { RailPinButton } from "@/components/command-palette";
 
 function NavIcon({ name }: { name: string }) {
   const props = {
@@ -72,6 +73,7 @@ export function WorkspaceNav({ workspace, personal, admin }: { workspace: string
           <NavIcon name="members" /><span className="rail-label">Anggota</span>
         </Link>
       )}
+      <RailPinButton />
     </nav>
   );
 }

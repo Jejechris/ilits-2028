@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Brand } from "@/components/brand";
+import { CommandPalette, RailPinButton } from "@/components/command-palette";
 
 type DemoTab = "ringkasan" | "keuangan" | "event" | "dokumen" | "pengumuman" | "copilot";
 
@@ -176,6 +177,16 @@ export function DemoDashboard() {
             <span className="header-context">{TABS.find((t) => t.id === tab)?.label ?? "Ringkasan"}</span>
           </div>
           <div className="app-top-right">
+            <CommandPalette
+              items={[
+                { id: "ringkasan", label: "Ringkasan", hint: "Overview saldo, sub-event & anggota", action: () => navigateTab("ringkasan") },
+                { id: "keuangan", label: "Keuangan", hint: "Saldo, ledger & status approval", action: () => navigateTab("keuangan") },
+                { id: "event", label: "Event Hub", hint: "DEMO_Safari Faculty, pos & progres", action: () => navigateTab("event") },
+                { id: "dokumen", label: "Dokumen & Sheets", hint: "Drive & Sheets Explorer (read-only)", action: () => navigateTab("dokumen") },
+                { id: "pengumuman", label: "Pengumuman & Feed", hint: "Kanal satu pintu & fan-out", action: () => navigateTab("pengumuman") },
+                { id: "copilot", label: "AI Copilot", hint: "Tanya asisten read-only (demo)", action: () => navigateTab("copilot") },
+              ]}
+            />
             <span className="header-status-chip">
               <span className="header-avatar" aria-hidden="true">NK</span>
               <span>Kadiv · Mode Demo</span>
@@ -207,6 +218,7 @@ export function DemoDashboard() {
                 <span className="rail-label">{item.label}</span>
               </a>
             ))}
+            <RailPinButton />
           </nav>
         </aside>
 
