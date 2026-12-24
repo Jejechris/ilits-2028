@@ -1,0 +1,414 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Brand } from "@/components/brand";
+
+type DemoTab = "ringkasan" | "keuangan" | "event" | "dokumen" | "pengumuman" | "copilot";
+
+const TABS: { id: DemoTab; label: string }[] = [
+  { id: "ringkasan", label: "Ringkasan" },
+  { id: "keuangan", label: "Keuangan" },
+  { id: "event", label: "Event Hub" },
+  { id: "dokumen", label: "Dokumen" },
+  { id: "pengumuman", label: "Pengumuman" },
+  { id: "copilot", label: "AI Copilot" },
+];
+
+const SUB_EVENTS = [
+  { name: "DEMO_Safari Faculty", tasks: "2/4 tugas", progress: 68 },
+  { name: "DEMO_Start Point", tasks: "5/6 tugas", progress: 84 },
+  { name: "DEMO_One Day Lecture", tasks: "3/5 tugas", progress: 55 },
+  { name: "DEMO_Technocraft Playhouse", tasks: "4/4 tugas", progress: 100 },
+];
+
+const MEMBERS = [
+  { email: "nadia.k@student.its.ac.id", role: "Kadiv", note: "Semua sub-event" },
+  { email: "raka.p@student.its.ac.id", role: "Wakadiv", note: "Logistik & Perlengkapan" },
+  { email: "sinta.m@student.its.ac.id", role: "Staff Ahli", note: "Bendahara & RAB" },
+  { email: "dimas.a@student.its.ac.id", role: "Staff", note: "Sub-event: DEMO_Safari Faculty" },
+];
+
+const TRANSACTIONS = [
+  { day: "2026-12-20", note: "DEMO_Termin sponsor utama", category: "Sponsor", kind: "INCOME", amount: "Rp15.000.000", status: "APPROVED", label: "Disetujui" },
+  { day: "2026-12-22", note: "DEMO_Sewa tenda cadangan Safari", category: "Logistik", kind: "EXPENSE", amount: "Rp2.550.000", status: "APPROVED", label: "Disetujui" },
+  { day: "2026-12-24", note: "DEMO_Cetak ID card panitia gelombang 2", category: "Perlengkapan", kind: "EXPENSE", amount: "Rp850.000", status: "PENDING", label: "Menunggu admin lain" },
+  { day: "2026-12-18", note: "DEMO_Koreksi double input konsumsi", category: "Konsumsi", kind: "EXPENSE", amount: "Rp420.000", status: "VOID", label: "VOID" },
+];
+
+const DOCS = [
+  { id: "d1", title: "DEMO_RAB Induk ILITS 2028", kind: "Spreadsheet", scope: "Semua sub-event", range: "Ringkasan!A1:F12", note: "Sumber kebenaran anggaran di Google Sheets (read-only)." },
+  { id: "d2", title: "DEMO_Folder Brief Safari Faculty", kind: "Folder Drive", scope: "DEMO_Safari Faculty", range: null, note: "Kumpulan rundown PDF, denah pos, dan checklist hari-H." },
+  { id: "d3", title: "DEMO_Timeline Media Partner", kind: "Spreadsheet", scope: "Semua sub-event", range: "Jadwal!A1:E20", note: "Jadwal publikasi lintas divisi." },
+];
+
+const FEED = [
+  { id: "f1", kind: "weather_plan_b", badge: "Plan B cuaca", title: "Siaga tenda cadangan", scope: "DEMO_Safari Faculty", time: "24 Des 2026 · 14.20 WIB", body: "BMKG memprediksi hujan ringan pukul 13.00–15.00 WIB. Seluruh pos outdoor menyiapkan pindah ke selasar Gedung A.", delivery: "WhatsApp: Terkirim · Telegram: Terkirim" },
+  { id: "f2", kind: "pos_checkin", badge: "Check-in pos", title: "Pos Registrasi siap dibuka", scope: "DEMO_Safari Faculty", time: "24 Des 2026 · 07.45 WIB", body: "Meja registrasi, banner, dan QR absensi sudah siap di pintu utama.", delivery: "WhatsApp: Dilewati · Telegram: Terkirim" },
+  { id: "f3", kind: "delay_alert", badge: "Alert keterlambatan", title: "Soundcheck geser 15 menit", scope: "DEMO_Start Point", time: "23 Des 2026 · 19.10 WIB", body: "Vendor audio tiba pukul 19.25 WIB. Rundown malam tetap selesai tepat waktu.", delivery: "WhatsApp: Terkirim · Telegram: Terkirim" },
+];
+
+const COPILOT_ANSWERS: Record<string, string> = {
+  "Ringkasan saldo & transaksi pending": "Saldo berjalan tercatat Rp12.450.000 (pemasukan Rp15.000.000, pengeluaran disetujui Rp2.550.000). Terdapat 1 transaksi menunggu persetujuan admin lain: DEMO_Cetak ID card panitia gelombang 2 (Rp850.000).",
+  "Progres DEMO_Safari Faculty": "Sub-event DEMO_Safari Faculty saat ini berada di 68% (2/4 tugas selesai). Pos Registrasi sudah ditandai Siap. Ada 1 pengumuman aktif: Plan B cuaca — Siaga tenda cadangan.",
+  "Ada pengumuman darurat terbaru?": "Ada 1 Plan B cuaca (DEMO_Safari Faculty) dan 1 Alert keterlambatan (DEMO_Start Point). Kedua pengumuman telah tercatat di log fan-out WhatsApp & Telegram.",
+};
+
+export function DemoDashboard() {
+  const [tab, setTab] = useState<DemoTab>("ringkasan");
+  const [selectedDoc, setSelectedDoc] = useState(DOCS[0]);
+  const [question, setQuestion] = useState("");
+  const [history, setHistory] = useState<{ q: string; a: string; mode: string }[]>([
+    {
+      q: "Ringkasan saldo & transaksi pending",
+      a: COPILOT_ANSWERS["Ringkasan saldo & transaksi pending"],
+      mode: "Heuristik Demo",
+    },
+  ]);
+
+  function askCopilot(prompt: string) {
+    const clean = prompt.trim();
+    if (!clean) return;
+    const answer = COPILOT_ANSWERS[clean]
+      ?? `Mode demo (read-only): saya membaca konteks DEMO_ILITS 2028 — saldo Rp12.450.000, 4 sub-event aktif (rata-rata progres 77%), 3 dokumen terhubung, dan 3 pengumuman terbaru. Untuk data asli, masuk lewat OTP @student.its.ac.id.`;
+    setHistory((prev) => [{ q: clean, a: answer, mode: "Heuristik Demo" }, ...prev]);
+    setQuestion("");
+  }
+
+  return (
+    <>
+      <header className="app-top">
+        <div className="app-top-inner">
+          <Link className="brand-link" href="/login" aria-label="INI LHO ITS! 2028 — Kembali ke login">
+            <Brand />
+          </Link>
+          <Link className="secondary" href="/login">Kembali ke login</Link>
+        </div>
+      </header>
+
+      <div className="workspace-shell">
+        <aside className="workspace-rail">
+          <div className="rail-context">
+            <strong>ILITS 2028 (Demo)</strong>
+            <span>Kadiv · Mode Preview</span>
+          </div>
+          <nav className="rail-nav" aria-label="Navigasi mode demo">
+            {TABS.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                aria-current={tab === item.id ? "page" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setTab(item.id);
+                }}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </aside>
+
+        <div className="workspace-content">
+          <main id="konten" className="team page-surface" tabIndex={-1}>
+            <p role="status" className="notice notice-info" style={{ marginBottom: "1.25rem" }}>
+              <strong>Mode Demo aktif.</strong> Data di halaman ini hanya contoh lokal untuk preview tampilan &amp; alur — tidak terhubung atau mengubah database Supabase.
+            </p>
+
+            {tab === "ringkasan" && (
+              <>
+                <header className="team-header page-heading">
+                  <div className="heading-title-row">
+                    <h1>ILITS 2028</h1>
+                    <span className="role-pill">Kadiv</span>
+                  </div>
+                </header>
+
+                <section aria-label="Ringkasan operasional" className="overview-strip">
+                  <button type="button" className="overview-stat" onClick={() => setTab("keuangan")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <div className="overview-stat-top">
+                      <span className="overview-stat-label">Saldo berjalan</span>
+                      <span className="overview-stat-hint">Buka keuangan ↗</span>
+                    </div>
+                    <strong className="overview-stat-value">Rp12.450.000</strong>
+                  </button>
+                  <button type="button" className="overview-stat" onClick={() => setTab("event")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <div className="overview-stat-top">
+                      <span className="overview-stat-label">Sub-event aktif</span>
+                      <span className="overview-stat-hint">Lihat Event Hub ↗</span>
+                    </div>
+                    <strong className="overview-stat-value">{SUB_EVENTS.length}</strong>
+                  </button>
+                  <button type="button" className="overview-stat" onClick={() => setTab("dokumen")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <div className="overview-stat-top">
+                      <span className="overview-stat-label">Dokumen terhubung</span>
+                      <span className="overview-stat-hint">Buka Explorer ↗</span>
+                    </div>
+                    <strong className="overview-stat-value">{DOCS.length}</strong>
+                  </button>
+                  <button type="button" className="overview-stat" onClick={() => setTab("pengumuman")} style={{ textAlign: "left", cursor: "pointer" }}>
+                    <div className="overview-stat-top">
+                      <span className="overview-stat-label">Pengumuman terbaru</span>
+                      <span className="overview-stat-pill">Plan B cuaca</span>
+                    </div>
+                    <strong className="overview-stat-value overview-stat-title">Siaga tenda cadangan</strong>
+                  </button>
+                </section>
+
+                <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
+                  <button type="button" className="secondary" onClick={() => setTab("dokumen")}>Dokumen &amp; Sheets</button>
+                  <button type="button" className="primary" onClick={() => setTab("pengumuman")}>Pengumuman</button>
+                  <button type="button" className="secondary" onClick={() => setTab("copilot")}>Tanya AI Copilot</button>
+                </div>
+
+                <div className="workspace-columns">
+                  <section className="team-section workspace-card">
+                    <div className="section-card-head">
+                      <h2>Sub-event</h2>
+                      <span className="section-count">{SUB_EVENTS.length}</span>
+                    </div>
+                    <ul className="team-list">
+                      {SUB_EVENTS.map((ev) => (
+                        <li key={ev.name} className="sub-event-row">
+                          <a
+                            href="#event"
+                            className="workspace-link sub-event-link"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setTab("event");
+                            }}
+                          >
+                            <span>{ev.name}</span>
+                            <span style={{ color: "var(--muted)", fontSize: ".85rem", fontVariantNumeric: "tabular-nums" }}>
+                              {ev.tasks} · {ev.progress}% ↗
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+
+                  <section className="team-section workspace-card">
+                    <div className="section-card-head">
+                      <h2>Anggota</h2>
+                      <span className="section-count">{MEMBERS.length}</span>
+                    </div>
+                    <ul className="team-list">
+                      {MEMBERS.map((m) => (
+                        <li key={m.email} className="team-member">
+                          <div className="team-row">
+                            <div>
+                              <strong>{m.email}</strong>
+                              <p className="team-muted" style={{ fontSize: ".85rem" }}>{m.note}</p>
+                            </div>
+                            <span className="role-pill role-pill-subtle">{m.role}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                </div>
+              </>
+            )}
+
+            {tab === "keuangan" && (
+              <div className="finance finance-stack">
+                <header className="page-heading">
+                  <h1>Keuangan</h1>
+                  <p className="description">Pencatatan, approval maker-checker, dan audit trail (contoh data demo).</p>
+                </header>
+                <dl className="finance-summary">
+                  <div className="finance-balance">
+                    <dt>Saldo berjalan</dt>
+                    <dd>Rp12.450.000</dd>
+                  </div>
+                  <div>
+                    <dt>Pemasukan disetujui</dt>
+                    <dd>Rp15.000.000</dd>
+                  </div>
+                  <div>
+                    <dt>Pengeluaran disetujui</dt>
+                    <dd>Rp2.550.000</dd>
+                  </div>
+                </dl>
+                <section className="finance-stack">
+                  <h2>Transaksi terbaru</h2>
+                  <ul className="finance-list">
+                    {TRANSACTIONS.map((tx) => (
+                      <li key={tx.note} className="cash-entry">
+                        <div className="ledger-line">
+                          <div className="ledger-date"><time>{tx.day}</time></div>
+                          <div className="ledger-copy">
+                            <strong>{tx.note}</strong>
+                            <p>{tx.category}</p>
+                          </div>
+                          <div className="ledger-value">
+                            <span className="ledger-amount" data-kind={tx.kind}>
+                              {tx.kind === "INCOME" ? "+" : "-"}{tx.amount}
+                            </span>
+                            <span className="finance-status" data-status={tx.status}>{tx.label}</span>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+            )}
+
+            {tab === "event" && (
+              <div className="event-shell">
+                <header className="event-header page-heading">
+                  <h1>DEMO_Safari Faculty</h1>
+                  <p className="description">Koordinasi pos lapangan, rundown <span className="event-timezone">WIB</span>, dan progres tugas.</p>
+                </header>
+                <dl className="event-overview">
+                  <div><dt>Rata-rata progres</dt><dd>68%</dd></div>
+                  <div><dt>Pos siap</dt><dd>3 / 4</dd></div>
+                  <div><dt>Tugas aktif</dt><dd>4</dd></div>
+                </dl>
+                <section className="event-section team-section">
+                  <h2>Progres tugas</h2>
+                  <ul className="team-list event-list">
+                    <li className="event-task">
+                      <div className="event-row-head">
+                        <div><h3>DEMO_Siapkan meja registrasi</h3><p className="team-muted">PJ: dimas.a · Pos Registrasi</p></div>
+                        <span className="event-percent">82%</span>
+                      </div>
+                      <progress max={100} value={82} aria-label="Progres DEMO_Siapkan meja registrasi" />
+                    </li>
+                    <li className="event-task">
+                      <div className="event-row-head">
+                        <div><h3>DEMO_Briefing LO Fakultas</h3><p className="team-muted">PJ: raka.p · Pos Utama</p></div>
+                        <span className="event-percent">100%</span>
+                      </div>
+                      <progress max={100} value={100} aria-label="Progres DEMO_Briefing LO Fakultas" />
+                    </li>
+                    <li className="event-task">
+                      <div className="event-row-head">
+                        <div><h3>DEMO_Pasang tenda Plan B cuaca</h3><p className="team-muted">PJ: nadia.k · Selasar Gedung A</p></div>
+                        <span className="event-percent">45%</span>
+                      </div>
+                      <progress max={100} value={45} aria-label="Progres DEMO_Pasang tenda Plan B cuaca" />
+                    </li>
+                  </ul>
+                </section>
+              </div>
+            )}
+
+            {tab === "dokumen" && (
+              <div className="docs-layout">
+                <header className="page-heading">
+                  <h1>Dokumen &amp; Sheets</h1>
+                  <p className="description">Read-only Explorer terhubung ke Google Drive &amp; Sheets (tanpa duplikasi storage).</p>
+                </header>
+                <div className="docs-grid">
+                  <section className="docs-list-panel">
+                    <h2>Sumber terhubung</h2>
+                    <ul className="docs-list">
+                      {DOCS.map((doc) => (
+                        <li key={doc.id} className={selectedDoc.id === doc.id ? "docs-item docs-item-active" : "docs-item"}>
+                          <div className="docs-item-meta">
+                            <span className="docs-badge">{doc.kind}</span>
+                            <span className="docs-scope">{doc.scope}</span>
+                          </div>
+                          <strong>{doc.title}</strong>
+                          <div className="docs-item-actions">
+                            <button type="button" className="secondary" onClick={() => setSelectedDoc(doc)}>Buka preview</button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                  <section className="docs-preview-panel">
+                    <div className="docs-preview-head">
+                      <div>
+                        <h2>{selectedDoc.title}</h2>
+                        <p className="team-muted">{selectedDoc.note}</p>
+                      </div>
+                      <span className="docs-badge">{selectedDoc.kind}</span>
+                    </div>
+                    {selectedDoc.range ? (
+                      <div className="docs-table-wrap">
+                        <p className="team-muted">Range: {selectedDoc.range}</p>
+                        <table className="docs-table">
+                          <thead><tr><th>Pos / Divisi</th><th>Anggaran</th><th>Realisasi</th></tr></thead>
+                          <tbody>
+                            <tr><td>Logistik &amp; Tenda</td><td>Rp6.000.000</td><td>Rp2.550.000</td></tr>
+                            <tr><td>Perlengkapan &amp; ID Card</td><td>Rp2.500.000</td><td>Rp0 (Pending)</td></tr>
+                            <tr><td>Sponsor Masuk</td><td>Rp15.000.000</td><td>Rp15.000.000</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <ul className="docs-file-list">
+                        <li className="docs-file-row"><strong>DEMO_Rundown_Safari_Faculty.pdf</strong> — Diperbarui 24 Des 2026</li>
+                        <li className="docs-file-row"><strong>DEMO_Denah_Pos_Registrasi.png</strong> — Diperbarui 22 Des 2026</li>
+                      </ul>
+                    )}
+                  </section>
+                </div>
+              </div>
+            )}
+
+            {tab === "pengumuman" && (
+              <div className="feed-layout">
+                <header className="page-heading">
+                  <h1>Pengumuman &amp; Feed</h1>
+                  <p className="description">Satu sumber kebenaran dengan fan-out searah ke WhatsApp / Telegram.</p>
+                </header>
+                <section className="feed-card">
+                  <ul className="feed-list">
+                    {FEED.map((item) => (
+                      <li key={item.id} className="feed-item">
+                        <div className="feed-item-meta">
+                          <span className={`feed-badge feed-badge-${item.kind}`}>{item.badge}</span>
+                          <span className="team-muted">{item.scope} · {item.time}</span>
+                        </div>
+                        <h3>{item.title}</h3>
+                        <p className="feed-item-body">{item.body}</p>
+                        <ul className="feed-deliveries"><li>{item.delivery}</li></ul>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+            )}
+
+            {tab === "copilot" && (
+              <div className="copilot-layout">
+                <header className="page-heading">
+                  <h1>AI Copilot</h1>
+                  <p className="description">Asisten read-only sesuai cakupan jabatan (fallback heuristik lokal di mode demo).</p>
+                </header>
+                <section className="copilot-card">
+                  <div className="copilot-chips">
+                    {Object.keys(COPILOT_ANSWERS).map((chip) => (
+                      <button key={chip} type="button" className="secondary" onClick={() => askCopilot(chip)}>{chip}</button>
+                    ))}
+                  </div>
+                  <form className="copilot-form" onSubmit={(e) => { e.preventDefault(); askCopilot(question); }}>
+                    <label htmlFor="demo-copilot-q">Tanya sesuatu tentang data demo</label>
+                    <textarea id="demo-copilot-q" rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Contoh: Berapa saldo saat ini?" />
+                    <button type="submit" className="primary" style={{ justifySelf: "start" }}>Kirim pertanyaan</button>
+                  </form>
+                  <ul className="copilot-history">
+                    {history.map((entry, idx) => (
+                      <li key={idx} className="copilot-entry">
+                        <div className="copilot-meta">
+                          <span className="copilot-question">{entry.q}</span>
+                          <span className="copilot-badge">{entry.mode}</span>
+                        </div>
+                        <p className="copilot-answer">{entry.a}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+            )}
+          </main>
+        </div>
+      </div>
+    </>
+  );
+}
