@@ -47,8 +47,9 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
       const reqHeaders = res.request().headers();
       const ct = res.headers()["content-type"] ?? "";
       void res.text().then((body) => {
+        const clean = body.replace(/\s+/g, " ");
         rscResponses.push(
-          `${res.status()} ${res.url()} [ct=${ct}, prefetch=${reqHeaders["next-router-prefetch"] ?? "0"}, len=${body.length}] ${body.replace(/\s+/g, " ").slice(0, 180)}`,
+          `${res.status()} ${res.url()} [ct=${ct}, prefetch=${reqHeaders["next-router-prefetch"] ?? "0"}, len=${body.length}] ${clean.slice(0, 120)} ... ${clean.slice(-160)}`,
         );
         if (rscResponses.length > 6) rscResponses.shift();
       }).catch(() => {});
@@ -222,6 +223,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await page.getByLabel("Pos tugas (opsional)").selectOption({ label: "DEMO Registrasi" });
     await page.getByRole("button", { name: "Simpan tugas" }).click();
     await expect(page.getByRole("heading", { name: "DEMO Siapkan meja" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
     await page.getByRole("link", { name: "Ajukan progres" }).click();
     await page.getByRole("radio", { name: "Kustom" }).check();
     await page.getByLabel("Progres kustom (%)").fill("82");
