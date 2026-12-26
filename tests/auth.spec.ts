@@ -127,7 +127,11 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     const subEvent = page.locator("details.team-panel").filter({ hasText: "Tambah sub-event" });
     await subEvent.locator("summary").click();
     await subEvent.getByLabel("Nama sub-event").fill("DEMO Safari");
-    await subEvent.getByRole("button", { name: "Tambah sub-event" }).click();
+    const [subEventResponse] = await Promise.all([
+      page.waitForResponse((res) => res.request().method() === "POST" && res.url().includes("/workspace/")),
+      subEvent.getByRole("button", { name: "Tambah sub-event" }).click(),
+    ]);
+    expect(subEventResponse.ok()).toBeTruthy();
     const eventLink = page.getByRole("list").getByRole("link", { name: "DEMO Safari", exact: true });
     await expect(eventLink.or(subEvent.getByRole("alert"))).toBeVisible();
     await expect(subEvent.getByRole("alert")).toHaveCount(0);
@@ -138,7 +142,11 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await invite.getByLabel("Email ITS anggota").fill(newEmail);
     await invite.getByLabel("Jabatan", { exact: true }).selectOption("STAFF");
     await invite.getByLabel("Sub-event penugasan").selectOption({ label: "DEMO Safari" });
-    await invite.getByRole("button", { name: "Tambah anggota" }).click();
+    const [inviteResponse] = await Promise.all([
+      page.waitForResponse((res) => res.request().method() === "POST" && res.url().includes("/workspace/")),
+      invite.getByRole("button", { name: "Tambah anggota" }).click(),
+    ]);
+    expect(inviteResponse.ok()).toBeTruthy();
     const rosterRow = page.getByRole("listitem").filter({ hasText: newEmail });
     await expect(rosterRow.or(invite.getByRole("alert"))).toBeVisible();
     await expect(invite.getByRole("alert")).toHaveCount(0);

@@ -135,28 +135,26 @@
 
 .rail-context {
   display: grid;
+  align-content: center;
   gap: .2rem;
+  min-height: 4.1rem;
   padding: .65rem .75rem;
   margin-bottom: 1rem;
-  background: rgba(11, 22, 40, .65);
-  border: 1px solid rgba(245, 241, 233, .12);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   white-space: nowrap;
   overflow: hidden;
   opacity: 0;
-  max-height: 0;
-  margin-bottom: 0;
-  padding-block: 0;
-  border-color: transparent;
-  transition: opacity 180ms var(--ease-spring), max-height 240ms var(--ease-spring), padding 220ms var(--ease-spring), margin 220ms var(--ease-spring), border-color 180ms ease;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease-spring), background-color 180ms ease, border-color 180ms ease;
 }
 
 .workspace-rail:hover .rail-context,
 .workspace-rail:focus-within .rail-context {
   opacity: 1;
-  max-height: 5rem;
-  padding-block: .65rem;
-  margin-bottom: 1rem;
+  pointer-events: auto;
+  background: rgba(11, 22, 40, .65);
   border-color: rgba(245, 241, 233, .12);
 }
 
@@ -520,10 +518,12 @@
     align-items: baseline;
     flex-wrap: wrap;
     gap: .125rem .625rem;
+    min-height: 0;
     padding: .5rem .625rem;
     margin: 0 0 .5rem;
     opacity: 1;
-    max-height: none;
+    pointer-events: auto;
+    background: rgba(11, 22, 40, .65);
     border-color: rgba(245, 241, 233, .12);
   }
   .rail-context strong { font-size: 1rem; }
@@ -685,9 +685,8 @@ html[data-rail-pinned="true"] .workspace-rail {
 }
 html[data-rail-pinned="true"] .rail-context {
   opacity: 1;
-  max-height: 5rem;
-  padding-block: .65rem;
-  margin-bottom: 1rem;
+  pointer-events: auto;
+  background: rgba(11, 22, 40, .65);
   border-color: rgba(245, 241, 233, .12);
 }
 html[data-rail-pinned="true"] .rail-label {

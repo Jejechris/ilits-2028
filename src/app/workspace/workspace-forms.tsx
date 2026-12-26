@@ -31,7 +31,11 @@ function useRefreshOnSuccess(revision?: number, message?: string) {
 export function NameForm({ workspace }: { workspace?: string }) {
   const [state, action, pending] = useActionState(workspace ? createSubEvent.bind(null, workspace) : createPersonal, {});
   const id = useId();
-  useRefreshOnSuccess(state.revision, state.message);
+  const reloading = Boolean(workspace && state.message);
+
+  useEffect(() => {
+    if (reloading) window.location.reload();
+  }, [reloading]);
 
   return (
     <form action={action} className="team-form">
@@ -40,7 +44,7 @@ export function NameForm({ workspace }: { workspace?: string }) {
         <input id={id} name="name" minLength={1} maxLength={120} defaultValue={state.value ?? ""} required />
       </div>
       <Feedback state={state} />
-      <button className="primary" disabled={pending}>{pending ? "Menyimpan…" : workspace ? "Tambah sub-event" : "Buat workspace personal"}</button>
+      <button className="primary" disabled={pending || reloading}>{pending ? "Menyimpan…" : workspace ? "Tambah sub-event" : "Buat workspace personal"}</button>
     </form>
   );
 }
@@ -96,13 +100,17 @@ export function MemberForm({ workspace, events, member }: {
 
 export function RemoveMemberForm({ workspace, member }: { workspace: string; member: string }) {
   const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member, true), {});
-  useRefreshOnSuccess(state.revision, state.message);
+  const reloading = Boolean(state.message);
+
+  useEffect(() => {
+    if (reloading) window.location.reload();
+  }, [reloading]);
 
   return (
     <form action={action} className="team-form">
       <p className="team-muted">Anggota akan kehilangan akses ke workspace dan sub-event terkait.</p>
       <Feedback state={state} />
-      <button className="secondary team-danger" disabled={pending}>{pending ? "Mencabut…" : "Cabut akses anggota"}</button>
+      <button className="secondary team-danger" disabled={pending || reloading}>{pending ? "Mencabut…" : "Cabut akses anggota"}</button>
     </form>
   );
 }
