@@ -1,7 +1,5 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { financeFields, type FinanceAction } from "@/modules/finance/types";
 
@@ -45,7 +43,9 @@ export async function writeFinance(
     return { ...failure, error: message };
   }
 
-  if (action === "TRANSACTION_SUBMIT") return { request: state.request, message: "Transaksi tersimpan." };
-  revalidatePath(`/workspace/${workspaceId}/finance`);
-  return { request: randomUUID(), message: "Perubahan tersimpan." };
+  // Selesaikan mutasi lebih dahulu lalu segarkan daftar di klien agar transisi useActionState tidak tertahan.
+  return {
+    request: state.request,
+    message: action === "TRANSACTION_SUBMIT" ? "Transaksi tersimpan." : "Perubahan tersimpan.",
+  };
 }

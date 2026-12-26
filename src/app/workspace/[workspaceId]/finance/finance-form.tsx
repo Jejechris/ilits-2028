@@ -34,10 +34,15 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
     id === (selected?.revision === revision ? selected.id : state.values?.category));
   const id = useId();
   const needsGoal = category?.kind === "SETORAN" && Boolean(transaction?.goals.length);
-  const submitted = action === "TRANSACTION_SUBMIT" && Boolean(state.message);
+  const saved = Boolean(state.message);
   useEffect(() => {
-    if (submitted) window.location.replace("?view=transaksi");
-  }, [submitted]);
+    if (!saved) return;
+    if (action === "TRANSACTION_SUBMIT") {
+      window.location.replace("?view=transaksi");
+      return;
+    }
+    window.location.reload();
+  }, [saved, action]);
 
   return (
     <form action={submit} className={compact ? "finance-form compact" : "finance-form"}>
@@ -116,7 +121,7 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
       </div>
       <div className="finance-submit">
         <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-        <button className={compact && action !== "APPROVE" ? "secondary" : "primary"} disabled={pending || submitted}>
+        <button className={compact && action !== "APPROVE" ? "secondary" : "primary"} disabled={pending || saved}>
           {pending ? "Menyimpan…" : submitLabel ?? actionLabels[action]}
         </button>
       </div>
