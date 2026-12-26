@@ -7,7 +7,7 @@ export function ViewNav({ label, current, views }: {
   return (
     <nav className="module-tabs" aria-label={label}>
       {views.map(({ id, label: title }) => (
-        <Link key={id} href={`?view=${id}`} aria-current={id === current ? "page" : undefined}>{title}</Link>
+        <Link key={id} href={`?view=${id}`} prefetch={false} aria-current={id === current ? "page" : undefined}>{title}</Link>
       ))}
     </nav>
   );

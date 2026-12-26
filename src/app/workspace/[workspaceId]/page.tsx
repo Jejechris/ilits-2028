@@ -39,7 +39,7 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
-        <Link className="workspace-link" href="/workspace">← Semua workspace</Link>
+        <Link className="workspace-link" prefetch={false} href="/workspace">← Semua workspace</Link>
         <div className="heading-title-row">
           <h1>{name}</h1>
           <span className="role-pill">{positionLabels[membership.position]}</span>
@@ -47,7 +47,7 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
       </header>
 
       <section aria-label="Ringkasan operasional" className="overview-strip">
-        <Link className="overview-stat" href={`/workspace/${workspaceId}/finance`}>
+        <Link className="overview-stat" prefetch={false} href={`/workspace/${workspaceId}/finance`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Saldo berjalan</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -69,7 +69,7 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
           <strong className="overview-stat-value">{events.length}</strong>
           <span className="overview-stat-hint">Lihat daftar</span>
         </a>
-        <Link className="overview-stat" href={`/workspace/${workspaceId}/docs`}>
+        <Link className="overview-stat" prefetch={false} href={`/workspace/${workspaceId}/docs`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Dokumen terhubung</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -79,7 +79,7 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
           <strong className="overview-stat-value">{docsList.error ? "—" : docsCount}</strong>
           <span className="overview-stat-hint">Buka Explorer ↗</span>
         </Link>
-        <Link className="overview-stat" href={`/workspace/${workspaceId}/feed`}>
+        <Link className="overview-stat" prefetch={false} href={`/workspace/${workspaceId}/feed`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Pengumuman terbaru</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -96,9 +96,9 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
       </section>
 
       <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
-        <Link className="secondary" href={`/workspace/${workspaceId}/docs`}>Dokumen &amp; Sheets</Link>
-        <Link className="primary" href={`/workspace/${workspaceId}/feed`}>Pengumuman</Link>
-        <Link className="secondary" href={`/workspace/${workspaceId}/copilot`}>Tanya AI Copilot</Link>
+        <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/docs`}>Dokumen &amp; Sheets</Link>
+        <Link className="primary" prefetch={false} href={`/workspace/${workspaceId}/feed`}>Pengumuman</Link>
+        <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/copilot`}>Tanya AI Copilot</Link>
       </div>
 
       <div className={admin ? "workspace-columns" : "workspace-columns workspace-columns-single"}>
@@ -112,7 +112,7 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
               <ul className="team-list">
                 {events.map((event) => (
                   <li key={event.id} className="sub-event-row">
-                    <Link className="workspace-link sub-event-link" href={`/workspace/${workspaceId}/events/${event.id}`}>
+                    <Link className="workspace-link sub-event-link" prefetch={false} href={`/workspace/${workspaceId}/events/${event.id}`}>
                       {event.name}<span aria-hidden="true">↗</span>
                     </Link>
                   </li>

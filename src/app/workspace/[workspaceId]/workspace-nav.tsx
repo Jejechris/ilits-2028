@@ -47,29 +47,29 @@ export function WorkspaceNav({ workspace, personal, admin }: { workspace: string
   return (
     <nav className="rail-nav" aria-label={personal ? "Workspace personal" : "Workspace organisasi"}>
       {!personal && <>
-        <Link href={base} aria-current={active === "home" ? "page" : undefined}>
+        <Link href={base} prefetch={false} aria-current={active === "home" ? "page" : undefined}>
           <NavIcon name="home" /><span className="rail-label">Ringkasan</span>
         </Link>
-        <Link href={`${base}#sub-event`} aria-current={active === "events" ? "location" : undefined}>
+        <Link href={`${base}#sub-event`} prefetch={false} aria-current={active === "events" ? "location" : undefined}>
           <NavIcon name="events" /><span className="rail-label">Sub-event</span>
         </Link>
       </>}
-      <Link href={`${base}/finance`} aria-current={active === "finance" ? "page" : undefined}>
+      <Link href={`${base}/finance`} prefetch={false} aria-current={active === "finance" ? "page" : undefined}>
         <NavIcon name="finance" /><span className="rail-label">Keuangan</span>
       </Link>
       {!personal && <>
-        <Link href={`${base}/docs`} aria-current={active === "docs" ? "page" : undefined}>
+        <Link href={`${base}/docs`} prefetch={false} aria-current={active === "docs" ? "page" : undefined}>
           <NavIcon name="docs" /><span className="rail-label">Dokumen</span>
         </Link>
-        <Link href={`${base}/feed`} aria-current={active === "feed" ? "page" : undefined}>
+        <Link href={`${base}/feed`} prefetch={false} aria-current={active === "feed" ? "page" : undefined}>
           <NavIcon name="feed" /><span className="rail-label">Pengumuman</span>
         </Link>
-        <Link href={`${base}/copilot`} aria-current={active === "copilot" ? "page" : undefined}>
+        <Link href={`${base}/copilot`} prefetch={false} aria-current={active === "copilot" ? "page" : undefined}>
           <NavIcon name="copilot" /><span className="rail-label">AI Copilot</span>
         </Link>
       </>}
       {admin && (
-        <Link href={`${base}#anggota`}>
+        <Link href={`${base}#anggota`} prefetch={false}>
           <NavIcon name="members" /><span className="rail-label">Anggota</span>
         </Link>
       )}

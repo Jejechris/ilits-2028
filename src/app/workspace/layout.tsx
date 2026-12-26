@@ -12,7 +12,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
       <header className="app-top">
         <div className="app-top-inner">
           <div className="app-top-left">
-            <Link href="/workspace" className="brand-link"><Brand /></Link>
+            <Link href="/workspace" prefetch={false} className="brand-link"><Brand /></Link>
             <span className="header-sep" aria-hidden="true">/</span>
             <span className="header-context">Operasional Panitia</span>
           </div>

@@ -79,7 +79,7 @@ export default async function FinancePage({ params, searchParams }: {
   return (
     <main id="konten" className="finance page-surface" tabIndex={-1}>
       <header className="finance-header page-heading">
-        <Link href={personal ? "/workspace" : `/workspace/${workspaceId}`} className="finance-back">
+        <Link href={personal ? "/workspace" : `/workspace/${workspaceId}`} prefetch={false} className="finance-back">
           {personal ? "Semua workspace" : "Beranda workspace"}
         </Link>
         <h1>Keuangan</h1>

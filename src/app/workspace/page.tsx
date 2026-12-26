@@ -29,12 +29,12 @@ export default async function WorkspacePage() {
             <li key={item.workspace_id} className="workspace-list-item">
               <div className="workspace-row-title">
                 <span className="workspace-type">{item.workspace_kind === "PERSONAL" ? "Personal" : "Organisasi"}</span>
-                <Link className="workspace-link" href={item.workspace_kind === "PERSONAL"
+                <Link className="workspace-link" prefetch={false} href={item.workspace_kind === "PERSONAL"
                   ? `/workspace/${item.workspace_id}/finance` : `/workspace/${item.workspace_id}`}>{item.workspaces.name}</Link>
               </div>
               <div className="workspace-row-links">
                 <span className="role-label">{positionLabels[item.position]}</span>
-                {item.workspace_kind === "ORGANISASI" && <Link href={`/workspace/${item.workspace_id}${item.role === "ADMIN" ? "#anggota" : "#sub-event"}`}>
+                {item.workspace_kind === "ORGANISASI" && <Link prefetch={false} href={`/workspace/${item.workspace_id}${item.role === "ADMIN" ? "#anggota" : "#sub-event"}`}>
                   {item.role === "ADMIN" ? "Kelola workspace" : "Sub-event"}
                 </Link>}
               </div>

@@ -21,6 +21,12 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
   const db = new Client({ connectionString: process.env.TEST_DATABASE_URL, statement_timeout: 7000 });
   await db.connect();
 
+  const failedResponses: string[] = [];
+  page.on("pageerror", (err) => console.error("[pageerror]", err.message));
+  page.on("response", (res) => {
+    if (res.status() >= 400) failedResponses.push(`${res.status()} ${res.request().method()} ${res.url()}`);
+  });
+
   try {
     await page.goto("/workspace");
     await expect(page).toHaveURL(/\/login$/);
@@ -250,6 +256,14 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page.getByRole("link", { name: "DEMO Kas pribadi" })).toBeVisible();
     await page.getByRole("button", { name: "Keluar" }).click();
     await expect(page).toHaveURL(/\/login$/);
+  } catch (error) {
+    const mainText = await page.locator("main").innerText().catch(() => "");
+    console.error("[auth-test-failure]", {
+      url: page.url(),
+      failedResponses: failedResponses.slice(-10),
+      mainPreview: mainText.replace(/\s+/g, " ").slice(0, 300),
+    });
+    throw error;
   } finally {
     await db.end();
   }
