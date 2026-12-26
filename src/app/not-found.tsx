@@ -7,7 +7,7 @@ export default function NotFound() {
       <Brand />
       <h1>Halaman tidak tersedia</h1>
       <p className="description">Buka daftar workspace untuk melihat halaman yang bisa kamu akses.</p>
-      <div className="screen-actions"><Link className="primary" href="/workspace">Buka workspace</Link></div>
+      <div className="screen-actions"><Link className="primary" prefetch={false} href="/workspace">Buka workspace</Link></div>
     </main>
   );
 }

@@ -9,7 +9,7 @@ export default function WorkspaceError({ reset }: { reset: () => void }) {
       <p className="description">Coba muat ulang halaman atau kembali ke daftar workspace.</p>
       <div className="screen-actions">
         <button type="button" className="primary" onClick={reset}>Coba lagi</button>
-        <Link className="secondary" href="/workspace">Daftar workspace</Link>
+        <Link className="secondary" prefetch={false} href="/workspace">Daftar workspace</Link>
       </div>
     </main>
   );

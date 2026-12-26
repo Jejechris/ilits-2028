@@ -85,7 +85,7 @@ export function Ledger({ workspace, data, user, admin, personal, page, showForm 
       <div className="finance-section-head">
         <h2 id="ledger-heading">Transaksi</h2>
         {activeCategories.length > 0 && (
-          <Link className={showForm ? "secondary" : "primary"} href={`?view=transaksi${pageQuery}${showForm ? "" : "&form=pengajuan"}`}>
+          <Link className={showForm ? "secondary" : "primary"} prefetch={false} href={`?view=transaksi${pageQuery}${showForm ? "" : "&form=pengajuan"}`}>
             {showForm ? "Tutup formulir" : personal ? "Pencatatan baru" : "Pengajuan baru"}
           </Link>
         )}
@@ -110,7 +110,7 @@ export function Ledger({ workspace, data, user, admin, personal, page, showForm 
         </div>
       )}
       {!activeCategories.length && <p className="finance-empty">
-        {admin ? <Link href="?view=kategori">Tambah kategori untuk membuka pengajuan transaksi.</Link> : "Minta admin membuat kategori agar transaksi bisa diajukan."}
+        {admin ? <Link prefetch={false} href="?view=kategori">Tambah kategori untuk membuka pengajuan transaksi.</Link> : "Minta admin membuat kategori agar transaksi bisa diajukan."}
       </p>}
       {entries.length ? (
         <ul className="finance-list">
@@ -118,9 +118,9 @@ export function Ledger({ workspace, data, user, admin, personal, page, showForm 
         </ul>
       ) : <p className="finance-empty">Belum ada transaksi di halaman ini.</p>}
       {(page > 0 || data.has_next) && <nav className="finance-pages" aria-label="Halaman transaksi">
-        {page > 0 && <Link href={`?view=transaksi&page=${page - 1}`}>Sebelumnya</Link>}
+        {page > 0 && <Link prefetch={false} href={`?view=transaksi&page=${page - 1}`}>Sebelumnya</Link>}
         <span>Halaman {page + 1}</span>
-        {data.has_next && <Link href={`?view=transaksi&page=${page + 1}`}>Berikutnya</Link>}
+        {data.has_next && <Link prefetch={false} href={`?view=transaksi&page=${page + 1}`}>Berikutnya</Link>}
       </nav>}
     </section>
   );

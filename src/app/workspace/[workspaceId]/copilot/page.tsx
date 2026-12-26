@@ -16,7 +16,7 @@ export default async function CopilotPage({ params }: { params: Promise<{ worksp
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
-        <Link className="workspace-link" href={`/workspace/${workspaceId}`}>{name}</Link>
+        <Link className="workspace-link" prefetch={false} href={`/workspace/${workspaceId}`}>{name}</Link>
         <h1>AI Copilot</h1>
         <p className="team-muted">{positionLabels[membership.position]} · Asisten tanya-jawab read-only</p>
       </header>
