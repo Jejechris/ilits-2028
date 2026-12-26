@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useId, useState } from "react";
 import { FormNotice } from "@/components/form-notice";
 import { organizationPositions } from "@/modules/access/organization-positions";
 import { positionLabels, type OrganizationPosition } from "@/modules/access/policy";
@@ -11,21 +10,6 @@ type SubEvent = { id: string; name: string };
 
 function Feedback({ state }: { state: WorkspaceFormState }) {
   return <FormNotice error={state.error} message={state.message} revision={state.revision} />;
-}
-
-/**
- * Segarkan Server Component setelah mutasi berhasil tanpa memblokir transisi useActionState
- * dan tetap menjaga elemen <details> yang sedang terbuka.
- */
-function useRefreshOnSuccess(revision?: number, message?: string) {
-  const router = useRouter();
-  const lastRefreshed = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    if (!message || revision === undefined || lastRefreshed.current === revision) return;
-    lastRefreshed.current = revision;
-    router.refresh();
-  }, [message, revision, router]);
 }
 
 export function NameForm({ workspace }: { workspace?: string }) {
@@ -87,13 +71,26 @@ export function MemberForm({ workspace, events, member }: {
 }) {
   const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member?.id ?? null, false), {});
   const values = state.values ?? { email: "", position: member?.position ?? "", subEvent: member?.sub_event_id ?? "" };
-  useRefreshOnSuccess(state.revision, state.message);
+  const reloading = Boolean(state.message);
+
+  useEffect(() => {
+    if (!reloading) return;
+    if (!member) {
+      if (new URLSearchParams(window.location.search).get("open") === "invite") {
+        window.location.reload();
+      } else {
+        window.location.replace("?open=invite");
+      }
+      return;
+    }
+    window.location.reload();
+  }, [reloading, member]);
 
   return (
     <form action={action} className="team-form">
       <MemberInputs key={state.revision ?? 0} events={events} existing={Boolean(member)} values={values} />
       <Feedback state={state} />
-      <button className="primary" disabled={pending}>{pending ? "Menyimpan…" : member ? "Simpan keanggotaan" : "Tambah anggota"}</button>
+      <button className="primary" disabled={pending || reloading}>{pending ? "Menyimpan…" : member ? "Simpan keanggotaan" : "Tambah anggota"}</button>
     </form>
   );
 }

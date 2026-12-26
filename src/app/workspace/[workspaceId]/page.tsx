@@ -15,8 +15,11 @@ function formatShortRupiah(raw: string): string {
   }).format(value);
 }
 
-export default async function OrganizationWorkspace({ params }: { params: Promise<{ workspaceId: string }> }) {
-  const { workspaceId } = await params;
+export default async function OrganizationWorkspace({ params, searchParams }: {
+  params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ open?: string }>;
+}) {
+  const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
   const { supabase, user, name, membership } = await requireWorkspace(workspaceId);
   if (membership.kind === "PERSONAL") redirect(`/workspace/${workspaceId}/finance`);
 
@@ -154,7 +157,7 @@ export default async function OrganizationWorkspace({ params }: { params: Promis
                 </li>
               ))}
             </ul>
-            <details className="team-panel">
+            <details className="team-panel" open={query.open === "invite"}>
               <summary>Tambah anggota</summary>
               <p className="team-muted">Anggota perlu masuk dengan email ITS sekali untuk memverifikasi akunnya.</p>
               <MemberForm workspace={workspaceId} events={events} />
