@@ -129,6 +129,8 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await subEvent.getByLabel("Nama sub-event").fill("DEMO Safari");
     await subEvent.getByRole("button", { name: "Tambah sub-event" }).click();
     const eventLink = page.getByRole("list").getByRole("link", { name: "DEMO Safari", exact: true });
+    await expect(eventLink.or(subEvent.getByRole("alert"))).toBeVisible();
+    await expect(subEvent.getByRole("alert")).toHaveCount(0);
     await expect(eventLink).toBeVisible();
 
     const invite = page.locator("details.team-panel").filter({ hasText: "Tambah anggota" });
@@ -138,6 +140,8 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await invite.getByLabel("Sub-event penugasan").selectOption({ label: "DEMO Safari" });
     await invite.getByRole("button", { name: "Tambah anggota" }).click();
     const rosterRow = page.getByRole("listitem").filter({ hasText: newEmail });
+    await expect(rosterRow.or(invite.getByRole("alert"))).toBeVisible();
+    await expect(invite.getByRole("alert")).toHaveCount(0);
     await expect(rosterRow).toContainText("DEMO Safari");
     await expect(invite.getByLabel("Jabatan", { exact: true })).toHaveValue("");
     await expect(invite.getByLabel("Sub-event penugasan")).toHaveCount(0);

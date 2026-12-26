@@ -7,6 +7,8 @@ import type { OrganizationPosition } from "@/modules/access/policy";
 import { requireItsSession } from "@/modules/access/server";
 
 export interface WorkspaceFormState {
+  revision?: number;
+  value?: string;
   error?: string;
   message?: string;
 }
@@ -18,7 +20,6 @@ export interface MemberFields {
 }
 
 export interface MemberFormState extends WorkspaceFormState {
-  revision?: number;
   values?: MemberFields;
 }
 
@@ -28,22 +29,31 @@ function failure(error: { code: string; message: string }): WorkspaceFormState {
   return { error: "Perubahan belum tersimpan. Periksa isian dan coba lagi." };
 }
 
-export async function createPersonal(_: WorkspaceFormState, form: FormData): Promise<WorkspaceFormState> {
+export async function createPersonal(previous: WorkspaceFormState, form: FormData): Promise<WorkspaceFormState> {
   const { supabase } = await requireItsSession();
-  const { data, error } = await supabase.rpc("workspace_personal_create", { p_name: String(form.get("name") ?? "").trim() });
-  if (error) return failure(error);
+  const revision = (previous.revision ?? 0) + 1;
+  const value = String(form.get("name") ?? "").trim();
+  const { data, error } = await supabase.rpc("workspace_personal_create", { p_name: value });
+  if (error) return { revision, value, ...failure(error) };
   revalidatePath("/workspace");
   redirect(`/workspace/${data}/finance`);
 }
 
-export async function createSubEvent(workspace: string, _: WorkspaceFormState, form: FormData): Promise<WorkspaceFormState> {
+export async function createSubEvent(
+  workspace: string,
+  previous: WorkspaceFormState,
+  form: FormData,
+): Promise<WorkspaceFormState> {
   const { supabase } = await requireItsSession();
+  const revision = (previous.revision ?? 0) + 1;
+  const value = String(form.get("name") ?? "").trim();
   const { error } = await supabase.rpc("workspace_sub_event_create", {
-    p_workspace: workspace, p_name: String(form.get("name") ?? "").trim(),
+    p_workspace: workspace, p_name: value,
   });
-  if (error) return failure(error);
-  revalidatePath(`/workspace/${workspace}`);
-  return { message: "Sub-event ditambahkan." };
+  if (error) return { revision, value, ...failure(error) };
+  // Biarkan aksi klien selesai lebih dahulu lalu segarkan daftar lewat router.refresh()
+  // agar tidak bentrok dengan transisi useActionState di Next.js App Router.
+  return { revision, message: "Sub-event ditambahkan." };
 }
 
 export async function changeMember(
@@ -72,9 +82,10 @@ export async function changeMember(
   });
   if (error) return { revision, values, ...failure(error) };
 
-  revalidatePath("/workspace");
-  revalidatePath(`/workspace/${workspace}`);
-  revalidatePath(`/workspace/${workspace}/finance`);
-  if (remove && member === user.id) redirect("/workspace");
+  if (remove && member === user.id) {
+    revalidatePath("/workspace");
+    redirect("/workspace");
+  }
+  // Selesaikan mutasi lebih dahulu lalu segarkan daftar anggota di klien lewat router.refresh().
   return { revision, message: remove ? "Akses anggota dicabut." : member ? "Jabatan dan penugasan disimpan." : "Anggota ditambahkan." };
 }

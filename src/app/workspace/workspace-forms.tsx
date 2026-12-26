@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
 import { organizationPositions } from "@/modules/access/organization-positions";
 import { positionLabels, type OrganizationPosition } from "@/modules/access/policy";
@@ -9,18 +10,34 @@ import { changeMember, createPersonal, createSubEvent, type MemberFields, type W
 type SubEvent = { id: string; name: string };
 
 function Feedback({ state }: { state: WorkspaceFormState }) {
-  return <FormNotice error={state.error} message={state.message} />;
+  return <FormNotice error={state.error} message={state.message} revision={state.revision} />;
+}
+
+/**
+ * Segarkan Server Component setelah mutasi berhasil tanpa memblokir transisi useActionState
+ * dan tetap menjaga elemen <details> yang sedang terbuka.
+ */
+function useRefreshOnSuccess(revision?: number, message?: string) {
+  const router = useRouter();
+  const lastRefreshed = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!message || revision === undefined || lastRefreshed.current === revision) return;
+    lastRefreshed.current = revision;
+    router.refresh();
+  }, [message, revision, router]);
 }
 
 export function NameForm({ workspace }: { workspace?: string }) {
   const [state, action, pending] = useActionState(workspace ? createSubEvent.bind(null, workspace) : createPersonal, {});
   const id = useId();
+  useRefreshOnSuccess(state.revision, state.message);
 
   return (
     <form action={action} className="team-form">
-      <div className="team-field">
+      <div key={state.revision ?? 0} className="team-field">
         <label htmlFor={id}>{workspace ? "Nama sub-event" : "Nama workspace personal"}</label>
-        <input id={id} name="name" minLength={1} maxLength={120} required />
+        <input id={id} name="name" minLength={1} maxLength={120} defaultValue={state.value ?? ""} required />
       </div>
       <Feedback state={state} />
       <button className="primary" disabled={pending}>{pending ? "Menyimpan…" : workspace ? "Tambah sub-event" : "Buat workspace personal"}</button>
@@ -66,6 +83,7 @@ export function MemberForm({ workspace, events, member }: {
 }) {
   const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member?.id ?? null, false), {});
   const values = state.values ?? { email: "", position: member?.position ?? "", subEvent: member?.sub_event_id ?? "" };
+  useRefreshOnSuccess(state.revision, state.message);
 
   return (
     <form action={action} className="team-form">
@@ -78,6 +96,8 @@ export function MemberForm({ workspace, events, member }: {
 
 export function RemoveMemberForm({ workspace, member }: { workspace: string; member: string }) {
   const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member, true), {});
+  useRefreshOnSuccess(state.revision, state.message);
+
   return (
     <form action={action} className="team-form">
       <p className="team-muted">Anggota akan kehilangan akses ke workspace dan sub-event terkait.</p>
