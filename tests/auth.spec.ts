@@ -22,6 +22,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
   await db.connect();
 
   const failedResponses: string[] = [];
+  const recentResponses: string[] = [];
   const pendingRequests = new Map<unknown, string>();
   page.on("pageerror", (err) => console.error("[pageerror]", err.message));
   page.on("request", (req) => pendingRequests.set(req, `${req.method()} ${req.url()}`));
@@ -31,7 +32,10 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     failedResponses.push(`FAILED ${req.method()} ${req.url()} (${req.failure()?.errorText ?? "unknown"})`);
   });
   page.on("response", (res) => {
-    if (res.status() >= 400) failedResponses.push(`${res.status()} ${res.request().method()} ${res.url()}`);
+    const entry = `${res.status()} ${res.request().method()} ${res.url()}`;
+    recentResponses.push(entry);
+    if (recentResponses.length > 15) recentResponses.shift();
+    if (res.status() >= 400) failedResponses.push(entry);
   });
 
   try {
@@ -116,6 +120,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await page.getByLabel("Nominal (Rp)").fill("250000,50");
     await page.getByRole("button", { name: "Ajukan transaksi", exact: true }).click();
     await expect(page).toHaveURL(/\?view=transaksi$/);
+    await page.waitForLoadState("networkidle");
     const entry = page.getByRole("listitem").filter({ hasText: "DEMO Pengajuan sponsor" });
     await expect(entry.getByText("Menunggu admin lain.")).toBeVisible();
     await expect(entry.getByRole("button", { name: "Setujui", exact: true })).toHaveCount(0);
@@ -149,6 +154,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(eventLink.or(subEvent.getByRole("alert"))).toBeVisible();
     await expect(subEvent.getByRole("alert")).toHaveCount(0);
     await expect(eventLink).toBeVisible();
+    await page.waitForLoadState("networkidle");
 
     const invite = page.locator("details.team-panel").filter({ hasText: "Tambah anggota" });
     await invite.locator("summary").click();
@@ -164,6 +170,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(rosterRow.or(invite.getByRole("alert"))).toBeVisible();
     await expect(invite.getByRole("alert")).toHaveCount(0);
     await expect(rosterRow).toContainText("DEMO Safari");
+    await page.waitForLoadState("networkidle");
     await expect(invite.getByLabel("Jabatan", { exact: true })).toHaveValue("");
     await expect(invite.getByLabel("Sub-event penugasan")).toHaveCount(0);
 
@@ -265,10 +272,13 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await expect(page).toHaveURL(/\/login$/);
   } catch (error) {
     const mainText = await page.locator("main").innerText().catch(() => "");
+    const readyState = await page.evaluate(() => document.readyState).catch(() => "unknown");
     console.error("[auth-test-failure]", {
       url: page.url(),
+      readyState,
       pendingRequests: [...pendingRequests.values()],
       failedResponses: failedResponses.slice(-10),
+      recentResponses,
       mainPreview: mainText.replace(/\s+/g, " ").slice(0, 300),
     });
     throw error;
