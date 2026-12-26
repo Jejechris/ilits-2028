@@ -23,8 +23,15 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
 
   const failedResponses: string[] = [];
   const recentResponses: string[] = [];
+  const consoleMessages: string[] = [];
+  const rscResponses: string[] = [];
   const pendingRequests = new Map<unknown, string>();
   page.on("pageerror", (err) => console.error("[pageerror]", err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || msg.type() === "warning") {
+      consoleMessages.push(`[${msg.type()}] ${msg.text()}`);
+    }
+  });
   page.on("request", (req) => pendingRequests.set(req, `${req.method()} ${req.url()}`));
   page.on("requestfinished", (req) => pendingRequests.delete(req));
   page.on("requestfailed", (req) => {
@@ -36,6 +43,16 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     recentResponses.push(entry);
     if (recentResponses.length > 15) recentResponses.shift();
     if (res.status() >= 400) failedResponses.push(entry);
+    if (res.url().includes("_rsc=")) {
+      const reqHeaders = res.request().headers();
+      const ct = res.headers()["content-type"] ?? "";
+      void res.text().then((body) => {
+        rscResponses.push(
+          `${res.status()} ${res.url()} [ct=${ct}, prefetch=${reqHeaders["next-router-prefetch"] ?? "0"}, len=${body.length}] ${body.replace(/\s+/g, " ").slice(0, 180)}`,
+        );
+        if (rscResponses.length > 6) rscResponses.shift();
+      }).catch(() => {});
+    }
   });
 
   try {
@@ -273,11 +290,19 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
   } catch (error) {
     const mainText = await page.locator("main").innerText().catch(() => "");
     const readyState = await page.evaluate(() => document.readyState).catch(() => "unknown");
+    const historyInfo = await page.evaluate(() => ({
+      length: window.history.length,
+      hasNA: Boolean(window.history.state?.__NA),
+      hasTree: Boolean(window.history.state?.__PRIVATE_NEXTJS_INTERNALS_TREE),
+    })).catch(() => null);
     console.error("[auth-test-failure]", {
       url: page.url(),
       readyState,
+      historyInfo,
+      consoleMessages: consoleMessages.slice(-10),
       pendingRequests: [...pendingRequests.values()],
       failedResponses: failedResponses.slice(-10),
+      rscResponses,
       recentResponses,
       mainPreview: mainText.replace(/\s+/g, " ").slice(0, 300),
     });
