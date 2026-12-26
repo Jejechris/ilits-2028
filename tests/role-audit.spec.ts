@@ -22,7 +22,19 @@ interface RouteAudit {
   scrollOverflowPx: number;
 }
 
-async function loginViaOtp(page: Page, email: string) {
+/**
+ * Mendaftar & masuk lewat alur OTP GoTrue asli (identik dengan auth.spec.ts),
+ * lalu memasangkan keanggotaan workspace untuk user ID yang dibuat GoTrue.
+ */
+async function signupAndLoginViaOtp(
+  page: Page,
+  db: Client,
+  email: string,
+  workspace: string,
+  role: "ADMIN" | "MEMBER",
+  position: RoleKey,
+  subEventId: string | null,
+): Promise<string> {
   await page.goto("/login");
   await page.getByLabel("Email mahasiswa ITS").fill(email);
   await page.getByRole("button", { name: "Kirim kode masuk" }).click();
@@ -42,10 +54,21 @@ async function loginViaOtp(page: Page, email: string) {
     return code;
   }).toMatch(/^\d{6}$/);
 
+  const userRes = await db.query("select id from auth.users where email = $1", [email]);
+  expect(userRes.rowCount).toBe(1);
+  const userId = userRes.rows[0].id as string;
+
+  await db.query(
+    "insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id) values ($1, $2, $3, $4, $5)",
+    [workspace, userId, role, position, subEventId],
+  );
+
   await page.getByLabel("Kode verifikasi").fill(code!);
   await page.getByRole("button", { name: "Verifikasi dan masuk" }).click();
   await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page.getByText("DEMO Audit Matrix")).toBeVisible();
   await page.waitForLoadState("networkidle");
+  return userId;
 }
 
 async function auditStep(
@@ -75,7 +98,6 @@ async function auditStep(
     const type = req.resourceType();
     if (type === "document" || type === "fetch" || type === "xhr") {
       const parsed = new URL(req.url());
-      // Abaikan query cache-buster _rsc agar deteksi request duplikat akurat pada endpoint yang sama.
       parsed.searchParams.delete("_rsc");
       const key = `${req.method()} ${parsed.pathname}${parsed.search}`;
       requestCounts.set(key, (requestCounts.get(key) ?? 0) + 1);
@@ -102,7 +124,6 @@ async function auditStep(
     await expect(headingLocator).toBeVisible();
     await expect(headingLocator).toContainText(expectedHeading);
     await page.waitForLoadState("networkidle");
-    // Beri jendela singkat 250ms untuk menangkap prefetch liar setelah render.
     await page.waitForTimeout(250);
 
     const heading = (await headingLocator.innerText()).trim();
@@ -148,68 +169,75 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
 
   const workspace = randomUUID();
   const subEvent = randomUUID();
-  const roles: Array<{ key: RoleKey; role: "ADMIN" | "MEMBER"; id: string; email: string }> = [
-    { key: "KADIV", role: "ADMIN", id: randomUUID(), email: `demo_audit_kadiv_${randomUUID()}@student.its.ac.id` },
-    { key: "WAKADIV", role: "ADMIN", id: randomUUID(), email: `demo_audit_wakadiv_${randomUUID()}@student.its.ac.id` },
-    { key: "STAFF_AHLI", role: "MEMBER", id: randomUUID(), email: `demo_audit_expert_${randomUUID()}@student.its.ac.id` },
-    { key: "STAFF", role: "MEMBER", id: randomUUID(), email: `demo_audit_staff_${randomUUID()}@student.its.ac.id` },
+  const roles: Array<{ key: RoleKey; role: "ADMIN" | "MEMBER"; email: string }> = [
+    { key: "KADIV", role: "ADMIN", email: `demo_audit_kadiv_${randomUUID()}@student.its.ac.id` },
+    { key: "WAKADIV", role: "ADMIN", email: `demo_audit_wakadiv_${randomUUID()}@student.its.ac.id` },
+    { key: "STAFF_AHLI", role: "MEMBER", email: `demo_audit_expert_${randomUUID()}@student.its.ac.id` },
+    { key: "STAFF", role: "MEMBER", email: `demo_audit_staff_${randomUUID()}@student.its.ac.id` },
   ];
 
   const allResults: RouteAudit[] = [];
 
   try {
     await db.query("insert into public.workspaces (id, name) values ($1, 'DEMO Audit Matrix')", [workspace]);
-    await db.query("insert into public.event_sub_events (id, workspace_id, name, event_date) values ($1, $2, 'DEMO Audit Event', '2027-01-15')", [
-      subEvent, workspace,
-    ]);
-    for (const user of roles) {
-      await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())", [
-        user.id, user.email,
-      ]);
-      await db.query(
-        "insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id) values ($1, $2, $3, $4, $5)",
-        [workspace, user.id, user.role, user.key, user.key === "STAFF" ? subEvent : null],
-      );
-    }
-
-    // Seed minimal data uji berlabel DEMO agar setiap modul menampilkan isi nyata saat audit
-    const kadiv = roles[0].id;
-    await db.query("begin");
-    await db.query("set local role authenticated");
-    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: kadiv })]);
-    await db.query("select public.docs_save($1, $2)", [
-      workspace,
-      JSON.stringify({
-        action: "SAVE",
-        kind: "DRIVE_FOLDER",
-        title: "DEMO Master Drive",
-        external_id: "1DemoAuditFolderId12345",
-        url: "https://drive.google.com/drive/folders/1DemoAuditFolderId12345",
-        sub_event_id: subEvent,
-      }),
-    ]);
-    await db.query("select public.feed_create($1, $2, $3)", [
-      workspace,
-      JSON.stringify({
-        kind: "DELAY_ALERT",
-        title: "DEMO Alert Audit",
-        body: "Uji konfirmasi pos lapangan.",
-        sub_event_id: subEvent,
-      }),
-      randomUUID(),
-    ]);
-    await db.query("select public.ops_save($1, 'FORDA', $2)", [
-      workspace,
-      JSON.stringify({ action: "SAVE", region_name: "DEMO Forda Audit", coordinator: "DEMO PIC", target_participants: 100, confirmed_participants: 60 }),
-    ]);
-    await db.query("commit");
+    await db.query(
+      "insert into public.event_sub_events (id, workspace_id, name, event_date) values ($1, $2, 'DEMO Audit Event', '2027-01-15')",
+      [subEvent, workspace],
+    );
 
     for (const actor of roles) {
       const context = await browser.newContext({ viewport: { width: 1366, height: 850 } });
       const page = await context.newPage();
 
       try {
-        await loginViaOtp(page, actor.email);
+        const userId = await signupAndLoginViaOtp(
+          page,
+          db,
+          actor.email,
+          workspace,
+          actor.role,
+          actor.key,
+          actor.key === "STAFF" ? subEvent : null,
+        );
+
+        // Seed minimal data uji berlabel DEMO memakai akun KADIV terverifikasi agar setiap modul terisi nyata
+        if (actor.key === "KADIV") {
+          await db.query("begin");
+          await db.query("set local role authenticated");
+          await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: userId })]);
+          await db.query("select public.docs_save($1, $2)", [
+            workspace,
+            JSON.stringify({
+              action: "SAVE",
+              kind: "DRIVE_FOLDER",
+              title: "DEMO Master Drive",
+              external_id: "1DemoAuditFolderId12345",
+              url: "https://drive.google.com/drive/folders/1DemoAuditFolderId12345",
+              sub_event_id: subEvent,
+            }),
+          ]);
+          await db.query("select public.feed_create($1, $2, $3)", [
+            workspace,
+            JSON.stringify({
+              kind: "DELAY_ALERT",
+              title: "DEMO Alert Audit",
+              body: "Uji konfirmasi pos lapangan.",
+              sub_event_id: subEvent,
+            }),
+            randomUUID(),
+          ]);
+          await db.query("select public.ops_save($1, 'FORDA', $2)", [
+            workspace,
+            JSON.stringify({
+              action: "SAVE",
+              region_name: "DEMO Forda Audit",
+              coordinator: "DEMO PIC",
+              target_participants: 100,
+              confirmed_participants: 60,
+            }),
+          ]);
+          await db.query("commit");
+        }
 
         // 1. Workspace Overview
         const overview = await auditStep(page, actor.key, "overview", /DEMO Audit Matrix/, async () => {
@@ -236,7 +264,6 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           const maxDeltaY = Math.max(...beforeY.map((y, idx) => Math.abs(afterY[idx] - y)));
           console.log("[sidebar-hover-proof]", JSON.stringify({ linkCount: count, beforeY, afterY, maxDeltaY }));
           expect(maxDeltaY).toBeLessThanOrEqual(0.5);
-          // Pindahkan kursor keluar dari sidebar
           await page.mouse.move(700, 100);
           await page.waitForTimeout(300);
         }
@@ -254,7 +281,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toBeVisible();
         }
 
-        // 3. Event Hub (kembali ke overview lalu klik sub-event)
+        // 3. Event Hub
         const eventHub = await auditStep(page, actor.key, "event-hub", /DEMO Audit Event/, async () => {
           await rail.getByRole("link", { name: "Ringkasan" }).click();
           await expect(page.getByRole("heading", { name: "DEMO Audit Matrix" })).toBeVisible();
