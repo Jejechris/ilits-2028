@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseConfig } from "./config";
 import type { Database } from "./database";
+import { supabaseServerFetch } from "./fetch";
 
 export async function createSupabaseServerClient() {
   const config = supabaseConfig();
@@ -9,6 +10,7 @@ export async function createSupabaseServerClient() {
 
   const jar = await cookies();
   return createServerClient<Database>(config.url, config.key, {
+    global: { fetch: supabaseServerFetch },
     cookies: {
       getAll: () => jar.getAll(),
       setAll(values) {

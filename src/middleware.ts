@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/config";
+import { supabaseServerFetch } from "@/lib/supabase/fetch";
 
 export async function middleware(request: NextRequest) {
   const config = supabaseConfig();
@@ -8,6 +9,7 @@ export async function middleware(request: NextRequest) {
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.key, {
+    global: { fetch: supabaseServerFetch },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(values, headers) {

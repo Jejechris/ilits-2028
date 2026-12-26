@@ -22,7 +22,14 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
   await db.connect();
 
   const failedResponses: string[] = [];
+  const pendingRequests = new Map<unknown, string>();
   page.on("pageerror", (err) => console.error("[pageerror]", err.message));
+  page.on("request", (req) => pendingRequests.set(req, `${req.method()} ${req.url()}`));
+  page.on("requestfinished", (req) => pendingRequests.delete(req));
+  page.on("requestfailed", (req) => {
+    pendingRequests.delete(req);
+    failedResponses.push(`FAILED ${req.method()} ${req.url()} (${req.failure()?.errorText ?? "unknown"})`);
+  });
   page.on("response", (res) => {
     if (res.status() >= 400) failedResponses.push(`${res.status()} ${res.request().method()} ${res.url()}`);
   });
@@ -260,6 +267,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     const mainText = await page.locator("main").innerText().catch(() => "");
     console.error("[auth-test-failure]", {
       url: page.url(),
+      pendingRequests: [...pendingRequests.values()],
       failedResponses: failedResponses.slice(-10),
       mainPreview: mainText.replace(/\s+/g, " ").slice(0, 300),
     });
