@@ -1,4 +1,5 @@
 export const eventFields = {
+  EVENT_DATE_SET: ["event_date"],
   STATION_SAVE: ["id", "name", "location"],
   STATION_CHECK: ["id", "ready"],
   RUNDOWN_SAVE: ["id", "title", "start", "end", "station", "note"],
@@ -9,6 +10,37 @@ export const eventFields = {
 
 export type EventCommand = keyof typeof eventFields;
 export type EventScope = { workspace: string; event: string };
+
+export type VipStatus = "NOT_ARRIVED" | "OTW" | "HOLDING_ROOM" | "BACKSTAGE" | "ON_STAGE" | "DONE";
+
+export interface VipTracker {
+  id: string;
+  name: string;
+  role: string;
+  lo_name: string | null;
+  location: string | null;
+  status: VipStatus;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export const vipStatuses: readonly VipStatus[] = [
+  "NOT_ARRIVED",
+  "OTW",
+  "HOLDING_ROOM",
+  "BACKSTAGE",
+  "ON_STAGE",
+  "DONE",
+];
+
+export const vipStatusLabels: Record<VipStatus, string> = {
+  NOT_ARRIVED: "Belum tiba",
+  OTW: "Dalam perjalanan",
+  HOLDING_ROOM: "Holding room",
+  BACKSTAGE: "Backstage",
+  ON_STAGE: "Di panggung",
+  DONE: "Selesai",
+};
 
 export interface Station {
   id: string;

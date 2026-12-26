@@ -11,22 +11,16 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0f1f38",
     shortcuts: [
       {
-        name: "Mode Demo",
-        short_name: "Demo",
-        description: "Buka preview interaktif tanpa login",
-        url: "/demo",
+        name: "Workspace Panitia",
+        short_name: "Workspace",
+        description: "Buka daftar workspace organisasi & personal",
+        url: "/workspace",
       },
       {
-        name: "Keuangan (Demo)",
-        short_name: "Keuangan",
-        description: "Lihat ringkasan & arus kas",
-        url: "/demo#keuangan",
-      },
-      {
-        name: "Event Hub (Demo)",
-        short_name: "Event Hub",
-        description: "Lihat pos, VIP & progres tugas",
-        url: "/demo#event",
+        name: "Masuk Akun ITS",
+        short_name: "Masuk",
+        description: "Login dengan email @student.its.ac.id",
+        url: "/login",
       },
     ],
   };

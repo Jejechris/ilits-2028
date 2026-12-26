@@ -83,6 +83,22 @@
 .finance-shares > li { padding: .625rem .375rem; border-top: 1px solid var(--line); }
 .finance-pages { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .finance-pages a { display: inline-flex; min-height: 2.75rem; align-items: center; }
+.ledger-receipt-wrap { margin-top: .25rem; }
+.ledger-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .15rem .55rem;
+  border-radius: 9999px;
+  border: 1px solid #c9d7ef;
+  background: var(--info-surface);
+  color: var(--brand);
+  font-size: .78rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.ledger-receipt:hover { background: #d8e6fb; text-decoration: underline; }
+.lpj-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 @media (max-width: 39rem) {
   .finance .module-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr)); }
@@ -96,4 +112,11 @@
   .ledger-date { display: flex; gap: .125rem .5rem; grid-column: 1 / -1; flex-wrap: wrap; }
   .finance-row { flex-direction: column; }
   .finance-row-values { text-align: start; }
+}
+
+@media print {
+  .app-top, .workspace-rail, .module-tabs, .lpj-actions, .finance-back { display: none !important; }
+  .workspace-shell { display: block !important; }
+  .page-surface { padding: 0 !important; max-width: none !important; }
+  .finance-summary, .finance-list { box-shadow: none !important; }
 }

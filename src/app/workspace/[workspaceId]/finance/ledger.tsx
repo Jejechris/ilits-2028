@@ -24,6 +24,13 @@ function Entry({ workspace, entry, user, admin, personal }: {
         <div className="ledger-copy">
           <strong>{entry.note}</strong>
           <p>{entry.category}{entry.category_detail ? ` / ${entry.category_detail}` : ""} · {entry.maker}</p>
+          {entry.receipt_url && (
+            <p className="ledger-receipt-wrap">
+              <a className="ledger-receipt" href={entry.receipt_url} target="_blank" rel="noopener noreferrer">
+                Bukti nota Drive ↗
+              </a>
+            </p>
+          )}
         </div>
         <div className="ledger-value">
           <strong className="ledger-amount" data-kind={entry.kind}>{rupiah(entry.amount)}</strong>
@@ -87,7 +94,19 @@ export function Ledger({ workspace, data, user, admin, personal, page, showForm 
         <div className="finance-entry-form">
           <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()} submitLabel={personal ? "Catat transaksi" : undefined}
             transaction={{ categories: activeCategories, goals: data.goals.filter((goal) => !goal.completed) }}
-            fields={[amount, day, { name: "note", label: "Keterangan", maxLength: 500 }]} />
+            fields={[
+              amount,
+              day,
+              {
+                name: "receipt_url",
+                label: "Tautan bukti nota Drive (opsional)",
+                type: "url",
+                required: false,
+                maxLength: 500,
+                placeholder: "https://drive.google.com/file/d/…",
+              },
+              { name: "note", label: "Keterangan", maxLength: 500 },
+            ]} />
         </div>
       )}
       {!activeCategories.length && <p className="finance-empty">

@@ -1,10 +1,17 @@
 "use server";
 
 import { requireItsSession } from "@/modules/access/server";
-import { eventFields, type EventCommand, type EventScope } from "@/modules/events/types";
+import { eventFields, vipStatuses, type EventCommand, type EventScope, type VipStatus } from "@/modules/events/types";
 
 export interface EventFormState {
   request: string;
+  attempt?: number;
+  values?: Record<string, string>;
+  error?: string;
+  message?: string;
+}
+
+export interface VipFormState {
   attempt?: number;
   values?: Record<string, string>;
   error?: string;
@@ -45,4 +52,64 @@ export async function saveEvent(
     return { ...failure, error: message };
   }
   return { request: state.request, message: "Perubahan tersimpan." };
+}
+
+export async function saveVip(
+  scope: EventScope, state: VipFormState, form: FormData,
+): Promise<VipFormState> {
+  const { supabase } = await requireItsSession();
+  const action = String(form.get("action") ?? "SAVE").trim();
+  const id = String(form.get("id") ?? "").trim();
+  const name = String(form.get("name") ?? "").trim();
+  const role = String(form.get("role") ?? "").trim();
+  const loName = String(form.get("lo_name") ?? "").trim();
+  const location = String(form.get("location") ?? "").trim();
+  const statusRaw = String(form.get("status") ?? "NOT_ARRIVED").trim();
+  const values = { id, name, role, lo_name: loName, location, status: statusRaw };
+  const failure = { attempt: (state.attempt ?? 0) + 1, values };
+
+  if (action === "DELETE") {
+    const { error } = await supabase.rpc("vip_save", {
+      p_workspace: scope.workspace,
+      p_sub_event: scope.event,
+      p_input: { action: "DELETE", id },
+    });
+    if (error) {
+      return { ...failure, error: ["P0001", "42501"].includes(error.code) ? error.message : "Data VIP belum dapat dihapus." };
+    }
+    return { message: "Data VIP dihapus." };
+  }
+
+  if (!vipStatuses.includes(statusRaw as VipStatus)) {
+    return { ...failure, error: "Pilih status kehadiran VIP yang valid." };
+  }
+
+  const payload: Record<string, string | null> = {
+    status: statusRaw,
+    location: location || null,
+    lo_name: loName || null,
+  };
+  if (id) {
+    payload.id = id;
+  } else {
+    if (!name || !role) {
+      return { ...failure, error: "Nama dan jabatan/peran tamu VIP wajib diisi." };
+    }
+    payload.name = name;
+    payload.role = role;
+  }
+
+  const { error } = await supabase.rpc("vip_save", {
+    p_workspace: scope.workspace,
+    p_sub_event: scope.event,
+    p_input: payload,
+  });
+  if (error) {
+    const message = ["P0001", "42501"].includes(error.code)
+      ? error.message
+      : "Perubahan VIP belum tersimpan. Periksa isian dan coba lagi.";
+    return { ...failure, error: message };
+  }
+
+  return { message: id ? "Status VIP diperbarui." : "Tamu VIP ditambahkan." };
 }

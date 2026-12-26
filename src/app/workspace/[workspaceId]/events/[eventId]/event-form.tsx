@@ -11,7 +11,7 @@ export interface Field {
   value?: string | null;
   length?: number;
   optional?: boolean;
-  type?: "datetime-local" | "text";
+  type?: "datetime-local" | "date" | "text";
   choices?: Array<{ id: string; name: string }>;
 }
 
@@ -29,6 +29,11 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
     // Finish the mutation before replacing its form with the updated list.
     if (!new URLSearchParams(window.location.search).has("open")) {
       window.location.reload();
+      return;
+    }
+    if (command === "EVENT_DATE_SET") {
+      const currentView = new URLSearchParams(window.location.search).get("view");
+      window.location.replace(currentView ? `?view=${encodeURIComponent(currentView)}` : window.location.pathname);
       return;
     }
     const destination = command === "RUNDOWN_SAVE" ? "rundown#event-rundown"

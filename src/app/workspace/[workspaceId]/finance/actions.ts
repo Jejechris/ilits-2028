@@ -1,7 +1,7 @@
 "use server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { financeFields, type FinanceAction } from "@/modules/finance/types";
+import { financeFields, isGoogleReceiptUrl, type FinanceAction } from "@/modules/finance/types";
 
 export interface FinanceFormState {
   request: string;
@@ -28,6 +28,10 @@ export async function writeFinance(
   const amount = input.amount;
   if (typeof amount === "string" && (!/^\d+([.,]\d{1,2})?$/.test(amount) || !/[1-9]/.test(amount))) {
     return { ...failure, error: "Masukkan nominal di atas Rp 0 dengan maksimal dua angka desimal." };
+  }
+  const receiptUrl = typeof input.receipt_url === "string" ? input.receipt_url : "";
+  if (action === "TRANSACTION_SUBMIT" && receiptUrl && !isGoogleReceiptUrl(receiptUrl)) {
+    return { ...failure, error: "Tautan bukti nota harus menggunakan domain drive.google.com atau docs.google.com." };
   }
   const { error } = await supabase.rpc("finance_write", {
     p_workspace: workspaceId,

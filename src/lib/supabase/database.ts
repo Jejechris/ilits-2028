@@ -1,6 +1,6 @@
 import type { Membership, OrganizationPosition, WorkspaceKind } from "@/modules/access/policy";
 import type { DocResource } from "@/modules/docs/types";
-import type { EventCommand, EventDetail } from "@/modules/events/types";
+import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/types";
 import type { FeedItem } from "@/modules/feed/types";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 
@@ -29,7 +29,7 @@ export interface Database {
         Relationships: [];
       };
       event_sub_events: {
-        Row: { id: string; workspace_id: string; workspace_kind: WorkspaceKind; name: string; created_at: string };
+        Row: { id: string; workspace_id: string; workspace_kind: WorkspaceKind; name: string; event_date: string | null; created_at: string };
         Insert: never;
         Update: never;
         Relationships: [];
@@ -56,6 +56,8 @@ export interface Database {
         };
         Returns: string;
       };
+      vip_list: { Args: { p_workspace: string; p_sub_event: string }; Returns: VipTracker[] };
+      vip_save: { Args: { p_workspace: string; p_sub_event: string; p_input: Record<string, string | null> }; Returns: string };
       workspace_personal_create: { Args: { p_name: string }; Returns: string };
       workspace_sub_event_create: { Args: { p_workspace: string; p_name: string }; Returns: string };
       workspace_roster: {

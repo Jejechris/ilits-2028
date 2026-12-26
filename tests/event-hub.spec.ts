@@ -76,6 +76,32 @@ test("Event Hub mengisolasi sub-event dan membatasi perubahan rundown serta pos"
   await expect(hub(staff, workspace, second)).rejects.toThrow();
   await expect(hub(outsider, workspace, first)).rejects.toThrow();
   expect((await hub(expert, workspace, second)).rundown).toEqual([]);
+
+  // Target tanggal acara (EVENT_DATE_SET) & VIP Live Tracker
+  await write(admin, workspace, first, "EVENT_DATE_SET", { event_date: "2027-01-10" });
+  await expect(write(staff, workspace, first, "EVENT_DATE_SET", { event_date: "2027-01-12" })).rejects.toThrow();
+  await expect(write(admin, workspace, first, "EVENT_DATE_SET", { event_date: "10-01-2027" })).rejects.toThrow();
+
+  const vipId = await asUser(admin, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ name: "DEMO Rektor", role: "Rektor ITS", lo_name: "Dimas", status: "NOT_ARRIVED" }),
+  ]);
+  await expect(asUser(staff, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ name: "DEMO Ilegal", role: "Tamu" }),
+  ])).rejects.toThrow();
+  await asUser(staff, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ id: vipId, status: "HOLDING_ROOM", location: "Gedung A" }),
+  ]);
+  const vips = (await asUser(staff, "select public.vip_list($1, $2) as result", [workspace, first])) as Array<{
+    id: string; status: string; location: string | null;
+  }>;
+  expect(vips).toEqual([expect.objectContaining({ id: vipId, status: "HOLDING_ROOM", location: "Gedung A" })]);
+  await expect(asUser(staff, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ action: "DELETE", id: vipId }),
+  ])).rejects.toThrow();
+  await asUser(admin, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ action: "DELETE", id: vipId }),
+  ]);
+  expect(await asUser(admin, "select public.vip_list($1, $2) as result", [workspace, first])).toEqual([]);
 });
 
 test("progress diajukan, ditinjau sekali, dan dicatat dalam histori", async () => {

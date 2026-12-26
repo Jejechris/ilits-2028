@@ -203,7 +203,6 @@ input:disabled { background: #ebe7df; }
 .field { display: grid; gap: .4rem; }
 .field-hint { color: var(--muted); font-size: .875rem; }
 .login-form input[name="code"] { font-variant-numeric: tabular-nums; letter-spacing: .22em; }
-.login-demo-action { display: grid; gap: .45rem; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid var(--line); }
 
 @media (max-width: 48rem) {
   .login { display: block; min-height: 100svh; background: var(--surface); }

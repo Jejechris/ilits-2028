@@ -48,11 +48,15 @@ Setiap akun ITS terverifikasi dapat membuat satu workspace personal. Hanya pemil
 
 ## Event Hub
 
-Buka workspace organisasi dan pilih sub-event. Kadiv dan Wakadiv membuat atau mengubah rundown, pos lapangan, serta tugas dengan PIC dan pos opsional. Jadwal ditampilkan dalam WIB. Admin dapat menandai pos siap atau belum siap. Pemeriksaan pos menyimpan pelaku dan waktu.
+Buka workspace organisasi dan pilih sub-event. Kadiv dan Wakadiv mengatur target tanggal pelaksanaan (countdown `H-X` WIB), membuat atau mengubah rundown, pos lapangan, tamu VIP/pembicara, serta tugas dengan PIC dan pos opsional. Jadwal ditampilkan dalam WIB lengkap dengan **Simulasi Geser Rundown** (`-15` s.d. `+60` menit) untuk pratinjau penyesuaian jadwal lapangan dan salin pesan alert ke Feed. Admin dapat menandai pos siap atau belum siap. Pemeriksaan pos menyimpan pelaku dan waktu. Seluruh anggota dalam cakupan sub-event (termasuk LO) dapat memperbarui status & lokasi tamu VIP secara langsung di tab **VIP & Tamu**.
 
 Staff Ahli dapat mengajukan perubahan progres untuk sub-event di workspace yang sama. Staff dapat mengajukan progres untuk sub-event yang ditugaskan. Pilihan progres tersedia pada 0%, 25%, 50%, 75%, 100%, dan angka bulat kustom. Setiap tugas bisa mempunyai satu pengajuan menunggu. Kadiv atau Wakadiv menyetujui atau menolak pengajuan, termasuk pengajuan progres mereka sendiri. Penolakan memerlukan alasan. Nilai terakhir yang disetujui tetap menjadi progres resmi, dan riwayat menyimpan nilai sebelum dan sesudah, pelaku, serta waktu.
 
-Event Hub memakai konfigurasi Supabase yang sama dengan modul lain. CI menguji akses lintas sub-event, keputusan progres serentak, rundown, dan kesiapan pos dengan data sintetis.
+Event Hub memakai konfigurasi Supabase yang sama dengan modul lain. CI menguji akses lintas sub-event, keputusan progres serentak, rundown, kesiapan pos, target tanggal acara, dan VIP tracker dengan data sintetis.
+
+## Laporan LPJ & Bukti Nota Keuangan
+
+Setiap pengajuan transaksi mendukung tautan **Bukti Nota Google Drive/Docs** opsional (Google tetap menjadi sumber kebenaran berkas tanpa duplikasi storage). Pada tab **Laporan**, Kadiv, Wakadiv, dan Staff Ahli dapat mengunduh **Rekap LPJ (.csv)** berformat UTF-8 BOM (siap dibuka langsung di Excel/Sheets dengan perlindungan CSV formula injection) atau mencetak/menyimpan tampilan laporan ke PDF. Halaman `/workspace` juga menampilkan **Ringkasan Eksekutif** lintas workspace organisasi yang diikuti.
 
 ## Fase 4 — Dokumen & Spreadsheet Explorer
 

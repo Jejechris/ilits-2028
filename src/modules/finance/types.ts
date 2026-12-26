@@ -15,7 +15,7 @@ export const financeFields = {
   GOAL_CREATE: ["name", "amount", "target_day"],
   DUES_CREATE: ["name", "category", "amount", "due_day", "members"],
   DUES_PAYMENT: ["dues", "member", "day"],
-  TRANSACTION_SUBMIT: ["category", "detail", "goal", "amount", "day", "note"],
+  TRANSACTION_SUBMIT: ["category", "detail", "goal", "amount", "day", "note", "receipt_url"],
   APPROVE: ["id"],
   SELF_APPROVE: ["id", "reason"],
   REJECT: ["id", "reason"],
@@ -49,6 +49,7 @@ export interface LedgerEntry {
   status: EntryStatus;
   amount: string;
   note: string;
+  receipt_url: string | null;
   category: string;
   category_detail: string | null;
   maker: string;
@@ -112,4 +113,31 @@ export function rupiah(value: string): string {
 const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 export function calendarDay(value: string): string {
   return date.format(new Date(value));
+}
+
+// Validasi tautan bukti nota agar penyimpanan file tetap berada di Google Drive/Docs.
+const GOOGLE_RECEIPT_RE = /^https:\/\/(drive\.google\.com|docs\.google\.com)\//;
+export function isGoogleReceiptUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  return trimmed.length <= 500 && GOOGLE_RECEIPT_RE.test(trimmed);
+}
+
+// Penjumlahan nominal desimal hingga 2 angka di belakang koma secara presisi menggunakan BigInt (sen).
+export function sumDecimalStrings(values: string[]): string {
+  let totalCents = BigInt(0);
+  for (const raw of values) {
+    const cleaned = raw.trim();
+    const match = cleaned.match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
+    if (!match) continue;
+    const sign = match[1] === "-" ? BigInt(-1) : BigInt(1);
+    const whole = BigInt(match[2]);
+    const frac = BigInt((match[3] ?? "").padEnd(2, "0"));
+    totalCents += sign * (whole * BigInt(100) + frac);
+  }
+  const negative = totalCents < BigInt(0);
+  const abs = negative ? -totalCents : totalCents;
+  const whole = abs / BigInt(100);
+  const frac = abs % BigInt(100);
+  const fracStr = frac === BigInt(0) ? "" : `.${frac.toString().padStart(2, "0").replace(/0+$/, "")}`;
+  return `${negative ? "-" : ""}${whole.toString()}${fracStr}`;
 }

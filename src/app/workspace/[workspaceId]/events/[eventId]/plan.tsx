@@ -2,10 +2,7 @@ import { randomUUID } from "node:crypto";
 import { jakartaDateTime, type EventDetail, type EventScope, type RundownItem, type Station } from "@/modules/events/types";
 import { EventForm } from "./event-form";
 import { EventDisclosure } from "./disclosure";
-
-function localDateTime(value: string): string {
-  return jakartaDateTime.format(new Date(`${value}:00+07:00`));
-}
+import { RundownBoard } from "./rundown-board";
 
 function RundownForm({ scope, detail, item }: { scope: EventScope; detail: EventDetail; item?: RundownItem }) {
   return <EventForm scope={scope} command="RUNDOWN_SAVE" request={randomUUID()} label="Simpan rundown"
@@ -26,29 +23,25 @@ function StationForm({ scope, station }: { scope: EventScope; station?: Station 
     ]} />;
 }
 
-export function Rundown({ scope, detail, admin, opened }: { scope: EventScope; detail: EventDetail; admin: boolean; opened?: string }) {
+export function Rundown({ scope, eventName, detail, admin, opened }: {
+  scope: EventScope; eventName: string; detail: EventDetail; admin: boolean; opened?: string;
+}) {
+  const editPanels = Object.fromEntries(
+    admin
+      ? detail.rundown.map((item) => [
+          item.id,
+          <EventDisclosure key={item.id} label="Edit agenda" view="rundown" panel={`edit-agenda-${item.id}`} opened={opened} quiet>
+            <RundownForm scope={scope} detail={detail} item={item} />
+          </EventDisclosure>,
+        ])
+      : [],
+  );
+
   return (
     <section className="team-section event-section" aria-labelledby="event-rundown">
       <h2 id="event-rundown">Rundown <span className="event-timezone">WIB</span></h2>
       {detail.rundown.length ? (
-        <ol className="team-list event-list">
-          {detail.rundown.map((item) => (
-            <li key={item.id} className="event-plan-row">
-              <div className="event-agenda-time">
-                <time dateTime={`${item.start}:00+07:00`}>{localDateTime(item.start)}</time>
-                {item.end && <span>Selesai {localDateTime(item.end)}</span>}
-              </div>
-              <div>
-                <h3>{item.title}</h3>
-                {item.station && <p className="team-muted">{item.station}</p>}
-                {item.note && <p>{item.note}</p>}
-                {admin && <EventDisclosure label="Edit agenda" view="rundown" panel={`edit-agenda-${item.id}`} opened={opened} quiet>
-                  <RundownForm scope={scope} detail={detail} item={item} />
-                </EventDisclosure>}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <RundownBoard scope={scope} eventName={eventName} items={detail.rundown} editPanels={editPanels} />
       ) : <p className="team-muted">Belum ada rundown untuk sub-event ini.</p>}
       {admin && <EventDisclosure label="Tambah agenda" view="rundown" panel="new-agenda" opened={opened}>
         <RundownForm scope={scope} detail={detail} />

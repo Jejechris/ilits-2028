@@ -8,11 +8,12 @@ import { writeFinance } from "./actions";
 export interface Field {
   name: string;
   label: string;
-  type?: "text" | "date" | "amount" | "select" | "checkboxes";
+  type?: "text" | "date" | "amount" | "select" | "checkboxes" | "url";
   options?: Named[];
   required?: boolean;
   maxLength?: number;
   defaultValue?: string;
+  placeholder?: string;
 }
 
 interface Props {
@@ -103,7 +104,7 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
                   <option value="">Pilih</option>
                   {field.options?.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
                 </select>
-              ) : field.maxLength === 500 ? (
+              ) : field.maxLength === 500 && field.type !== "url" ? (
                 <textarea id={fieldId} name={field.name} required={field.required ?? true}
                   defaultValue={value} rows={2} maxLength={field.maxLength} />
               ) : (
@@ -112,6 +113,7 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
                   inputMode={field.type === "amount" ? "decimal" : undefined}
                   pattern={field.type === "amount" ? "[0-9]+([.,][0-9]{1,2})?" : undefined}
                   title={field.type === "amount" ? "Gunakan titik atau koma untuk desimal. Masukkan maksimal dua angka desimal." : undefined}
+                  placeholder={field.placeholder}
                   defaultValue={value}
                   maxLength={field.maxLength ?? (field.type === "amount" ? 16 : 120)} />
               )}

@@ -1,17 +1,30 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
+import { getJakartaCountdown } from "@/modules/event/rundown-utils";
+import { EventDisclosure } from "./disclosure";
+import { EventForm } from "./event-form";
 import { Progress } from "./progress";
 import { Rundown, Stations } from "./plan";
+import { VipSection } from "./vip";
 import "./event.css";
 
 const tabs = [
   { id: "progres", label: "Progres tugas" },
   { id: "rundown", label: "Rundown" },
   { id: "pos", label: "Pos lapangan" },
+  { id: "vip", label: "VIP & Tamu" },
 ] as const;
+
+const eventDateFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Jakarta",
+});
 
 export default async function EventPage({ params, searchParams }: {
   params: Promise<{ workspaceId: string; eventId: string }>;
@@ -21,36 +34,77 @@ export default async function EventPage({ params, searchParams }: {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(eventId)) notFound();
   const { supabase, membership, name } = await requireWorkspace(workspaceId);
   const scope = { workspace: workspaceId, event: eventId };
-  const [event, result] = await Promise.all([
-    supabase.from("event_sub_events").select("name").eq("workspace_id", workspaceId).eq("id", eventId).maybeSingle(),
+  const [event, result, vipResult] = await Promise.all([
+    supabase.from("event_sub_events").select("name, event_date").eq("workspace_id", workspaceId).eq("id", eventId).maybeSingle(),
     supabase.rpc("event_hub_detail", { p_workspace: workspaceId, p_event: eventId }),
+    supabase.rpc("vip_list", { p_workspace: workspaceId, p_sub_event: eventId }),
   ]);
   if (event.error) throw new Error("Sub-event belum dapat dimuat.");
   if (!event.data || result.error?.code === "42501") notFound();
 
   const tab = tabs.find(({ id }) => id === view)?.id ?? "progres";
   const detail = result.data;
+  const vips = vipResult.data ?? [];
   const admin = can(membership, workspaceId, "workspace.manage");
   const complete = detail?.tasks.filter(({ progress }) => progress === 100).length;
   const ready = detail?.stations.filter((station) => station.ready).length;
   const pending = detail?.tasks.filter((task) => task.history.some(({ status }) => status === "PENDING")).length;
+  const countdown = event.data.event_date ? getJakartaCountdown(event.data.event_date) : null;
 
   return (
     <main id="konten" className="team event-shell page-surface" tabIndex={-1}>
       <header className="event-header page-heading">
-        <Link className="workspace-link" href={`/workspace/${workspaceId}#sub-event`}>{name}</Link>
-        <h1>{event.data.name}</h1>
-        <p className="team-muted">{positionLabels[membership.position]}</p>
+        <Link className="workspace-link" prefetch={false} href={`/workspace/${workspaceId}#sub-event`}>{name}</Link>
+        <div className="heading-title-row">
+          <h1>{event.data.name}</h1>
+          {countdown ? (
+            <span className="event-countdown" data-today={countdown.daysLeft === 0}>
+              {countdown.label} · {eventDateFormatter.format(new Date(`${event.data.event_date}T00:00:00+07:00`))}
+            </span>
+          ) : (
+            <span className="event-countdown event-countdown-unset">Tanggal belum diatur</span>
+          )}
+        </div>
+        <div className="event-header-meta">
+          <p className="team-muted">{positionLabels[membership.position]}</p>
+          {admin && (
+            <EventDisclosure
+              label={event.data.event_date ? "Ubah tanggal acara" : "Atur tanggal acara"}
+              view={tab}
+              panel="event-date"
+              opened={open}
+              quiet
+            >
+              <EventForm
+                scope={scope}
+                command="EVENT_DATE_SET"
+                request={randomUUID()}
+                label="Simpan tanggal"
+                fields={[
+                  {
+                    key: "event_date",
+                    label: "Tanggal pelaksanaan (WIB, kosongkan untuk hapus)",
+                    type: "date",
+                    value: event.data.event_date,
+                    optional: true,
+                  },
+                ]}
+              />
+            </EventDisclosure>
+          )}
+        </div>
       </header>
       {detail && <dl className="event-overview" aria-label="Ringkasan sub-event">
         <div><dt>Tugas selesai</dt><dd>{complete}/{detail.tasks.length}</dd></div>
         <div><dt>Pos siap</dt><dd>{ready}/{detail.stations.length}</dd></div>
         <div><dt>Menunggu tinjauan</dt><dd>{pending}</dd></div>
+        <div><dt>Tamu VIP</dt><dd>{vips.length}</dd></div>
       </dl>}
       <ViewNav label="Event Hub" current={tab} views={tabs} />
       {detail ? (
-        tab === "rundown" ? <Rundown scope={scope} detail={detail} admin={admin} opened={open} /> :
+        tab === "rundown" ? <Rundown scope={scope} eventName={event.data.name} detail={detail} admin={admin} opened={open} /> :
         tab === "pos" ? <Stations scope={scope} detail={detail} admin={admin} opened={open} /> :
+        tab === "vip" ? <VipSection scope={scope} vips={vips} admin={admin} opened={open} /> :
         <Progress scope={scope} detail={detail} admin={admin} opened={open} />
       ) : <p role="alert" className="error">Event Hub belum dapat dimuat. Muat ulang halaman.</p>}
     </main>

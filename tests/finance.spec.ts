@@ -61,9 +61,16 @@ test("maker-checker, idempotensi, isolasi, audit VOID, dan fallback 24 jam", asy
   const { workspace, otherWorkspace, maker, checker, expert, staff } = await fixture();
   const category = await command(maker, workspace, "CATEGORY_CREATE", { name: "Sponsor", kind: "INCOME" });
   const request = randomUUID();
-  const entry = { category, amount: "100000.25", day: "2026-12-05", note: "DEMO Sponsor" };
+  const receiptUrl = "https://drive.google.com/file/d/1DemoReceiptLink/view";
+  const entry = { category, amount: "100000.25", day: "2026-12-05", note: "DEMO Sponsor", receipt_url: receiptUrl };
+  await expect(command(expert, workspace, "TRANSACTION_SUBMIT", {
+    ...entry, receipt_url: "https://example.test/nota.pdf",
+  })).rejects.toThrow();
   const pending = await command(expert, workspace, "TRANSACTION_SUBMIT", entry, request);
   expect(await command(expert, workspace, "TRANSACTION_SUBMIT", entry, request)).toBe(pending);
+  expect((await read(expert, workspace, true)).transactions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: pending, receipt_url: receiptUrl }),
+  ]));
   await expect(command(expert, workspace, "TRANSACTION_SUBMIT", { ...entry, amount: "10" }, request)).rejects.toThrow();
   await expect(command(staff, workspace, "TRANSACTION_SUBMIT", entry)).rejects.toThrow();
   await expect(read(staff, workspace, true)).rejects.toThrow();

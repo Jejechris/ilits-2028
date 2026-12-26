@@ -2,9 +2,10 @@ import Link from "next/link";
 import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
-import { calendarDay, kindLabels, rupiah, statusLabels, type EntryStatus, type FinanceDetail } from "@/modules/finance/types";
+import { calendarDay, kindLabels, rupiah, statusLabels, type EntryStatus, type FinanceDetail, type Summary } from "@/modules/finance/types";
 import { Budgets, Categories, Dues, Goals } from "./management";
 import { Ledger } from "./ledger";
+import { LpjExportActions } from "./lpj-export-button";
 import "./finance.css";
 
 const views = {
@@ -18,10 +19,13 @@ const views = {
 
 const monthLabel = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
 
-function Report({ data }: { data: FinanceDetail }) {
+function Report({ workspaceName, summary, data }: { workspaceName: string; summary: Summary | null; data: FinanceDetail }) {
   return (
     <section className="finance-stack">
-      <h2>Laporan kas</h2>
+      <div className="finance-section-head">
+        <h2>Laporan kas</h2>
+        {summary && <LpjExportActions workspaceName={workspaceName} summary={summary} detail={data} />}
+      </div>
       <h3>Status transaksi</h3>
       <ul className="finance-list">
         {(Object.entries(statusLabels) as Array<[EntryStatus, string]>).map(([status, label]) => (
@@ -99,7 +103,7 @@ export default async function FinancePage({ params, searchParams }: {
         view === "target" ? <Goals workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "iuran" ? <Dues workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "kategori" ? <Categories workspace={workspaceId} data={detail.data} admin={admin} /> :
-        view === "laporan" ? <Report data={detail.data} /> :
+        view === "laporan" ? <Report workspaceName={name} summary={summary.data} data={detail.data} /> :
         <Ledger workspace={workspaceId} data={detail.data} admin={admin} personal={personal} user={user.id}
           page={page} showForm={query.form === "pengajuan"} />
       )}

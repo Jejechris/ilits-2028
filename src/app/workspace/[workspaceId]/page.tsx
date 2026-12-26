@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
+import { getJakartaCountdown } from "@/modules/event/rundown-utils";
 import { feedKindLabels } from "@/modules/feed/types";
 import { MemberForm, NameForm, RemoveMemberForm } from "../workspace-forms";
 
@@ -27,7 +28,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
   // Muat ringkasan dan daftar secara paralel dalam satu render atomik agar
   // tidak memicu layout shift atau konflik transisi Suspense saat form mutasi disegarkan.
   const [subEvents, roster, financeSummary, docsList, feedList] = await Promise.all([
-    supabase.from("event_sub_events").select("id, name").eq("workspace_id", workspaceId).order("name"),
+    supabase.from("event_sub_events").select("id, name, event_date").eq("workspace_id", workspaceId).order("name"),
     admin ? supabase.rpc("workspace_roster", { p_workspace: workspaceId }) : null,
     supabase.rpc("finance_summary", { p_workspace: workspaceId }),
     supabase.rpc("docs_list", { p_workspace: workspaceId }),
@@ -113,13 +114,19 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
           {subEvents.error ? <p role="alert" className="error">Sub-event belum dapat dimuat.</p> :
             events.length ? (
               <ul className="team-list">
-                {events.map((event) => (
-                  <li key={event.id} className="sub-event-row">
-                    <Link className="workspace-link sub-event-link" prefetch={false} href={`/workspace/${workspaceId}/events/${event.id}`}>
-                      {event.name}<span aria-hidden="true">↗</span>
-                    </Link>
-                  </li>
-                ))}
+                {events.map((event) => {
+                  const countdown = event.event_date ? getJakartaCountdown(event.event_date) : null;
+                  return (
+                    <li key={event.id} className="sub-event-row">
+                      <Link className="workspace-link sub-event-link" prefetch={false} href={`/workspace/${workspaceId}/events/${event.id}`}>
+                        <span>{event.name}</span>
+                        <span className="sub-event-meta" aria-hidden="true">
+                          {countdown ? `${countdown.label} · ↗` : "↗"}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             ) : <p className="team-muted">{membership.position === "STAFF" ? "Belum ada sub-event yang ditugaskan." : "Belum ada sub-event."}</p>}
           {admin && <details className="team-panel"><summary>Tambah sub-event</summary><NameForm workspace={workspaceId} /></details>}

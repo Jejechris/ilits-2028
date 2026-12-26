@@ -313,10 +313,6 @@
 
 .overview-stat .overview-stat-hint { color: var(--card-accent, var(--brand)); }
 
-.demo-panel-enter {
-  animation: ilits-fade-up var(--motion-enter) both;
-}
-
 .mini-progress {
   width: 100%;
   height: .35rem;
