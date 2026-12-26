@@ -27,6 +27,8 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...props}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /></svg>;
     case "feed":
       return <svg {...props}><path d="m3 11 18-5v12L3 13v-2Z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>;
+    case "ops":
+      return <svg {...props}><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /><path d="m9 14 2 2 4-4" /></svg>;
     case "copilot":
       return <svg {...props}><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" /></svg>;
     default:
@@ -41,6 +43,7 @@ export function WorkspaceNav({ workspace, personal, admin }: { workspace: string
     : pathname === `${base}/finance` ? "finance"
     : pathname === `${base}/docs` ? "docs"
     : pathname === `${base}/feed` ? "feed"
+    : pathname === `${base}/ops` ? "ops"
     : pathname === `${base}/copilot` ? "copilot"
     : "home";
 
@@ -63,6 +66,9 @@ export function WorkspaceNav({ workspace, personal, admin }: { workspace: string
         </Link>
         <Link href={`${base}/feed`} prefetch={false} aria-current={active === "feed" ? "page" : undefined}>
           <NavIcon name="feed" /><span className="rail-label">Pengumuman</span>
+        </Link>
+        <Link href={`${base}/ops`} prefetch={false} aria-current={active === "ops" ? "page" : undefined}>
+          <NavIcon name="ops" /><span className="rail-label">Koordinasi</span>
         </Link>
         <Link href={`${base}/copilot`} prefetch={false} aria-current={active === "copilot" ? "page" : undefined}>
           <NavIcon name="copilot" /><span className="rail-label">AI Copilot</span>

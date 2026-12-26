@@ -51,21 +51,36 @@ describe("akses workspace", () => {
     expect(can(owner, "p", "workspace.manage")).toBe(false);
     expect(can(owner, "p", "docs.read")).toBe(false);
     expect(can(owner, "p", "feed.read")).toBe(false);
+    expect(can(owner, "p", "feed.ack")).toBe(false);
+    expect(can(owner, "p", "ops.read")).toBe(false);
+    expect(can(owner, "p", "handoff.export")).toBe(false);
     expect(can(owner, "p", "copilot.ask")).toBe(false);
     expect(can({ ...owner, kind: "ORGANISASI" }, "p", "finance.submit")).toBe(false);
   });
 
-  it("memetakan izin dokumen, pengumuman, dan AI copilot sesuai jabatan", () => {
+  it("memetakan izin dokumen, pengumuman, koordinasi, estafet, dan AI copilot sesuai jabatan", () => {
     expect(can(staff, "a", "docs.read")).toBe(true);
     expect(can(staff, "a", "docs.manage")).toBe(false);
     expect(can(staff, "a", "feed.read")).toBe(true);
     expect(can(staff, "a", "feed.post")).toBe(false);
+    expect(can(staff, "a", "feed.ack")).toBe(true);
+    expect(can(staff, "a", "ops.read")).toBe(true);
+    expect(can(staff, "a", "ops.write")).toBe(false);
+    expect(can(staff, "a", "ops.delete")).toBe(false);
+    expect(can(staff, "a", "handoff.export")).toBe(false);
     expect(can(staff, "a", "copilot.ask")).toBe(true);
 
     expect(can(expert, "a", "docs.manage")).toBe(false);
     expect(can(expert, "a", "feed.post")).toBe(true);
+    expect(can(expert, "a", "feed.ack")).toBe(true);
+    expect(can(expert, "a", "ops.write")).toBe(true);
+    expect(can(expert, "a", "ops.delete")).toBe(false);
+    expect(can(expert, "a", "handoff.export")).toBe(true);
 
     expect(can(admin, "a", "docs.manage")).toBe(true);
+    expect(can(admin, "a", "ops.delete")).toBe(true);
+    expect(can(admin, "a", "handoff.export")).toBe(true);
     expect(can(deputy, "a", "feed.post")).toBe(true);
+    expect(can(deputy, "a", "ops.delete")).toBe(true);
   });
 });

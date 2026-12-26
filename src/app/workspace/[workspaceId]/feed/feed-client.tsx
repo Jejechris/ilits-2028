@@ -16,6 +16,18 @@ function formatTimestamp(iso: string): string {
   }
 }
 
+function formatShortTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date(iso)) + " WIB";
+  } catch {
+    return "";
+  }
+}
+
 const deliveryStatusLabel: Record<string, string> = {
   SENT: "Terkirim",
   SKIPPED: "Dilewati",
@@ -24,16 +36,20 @@ const deliveryStatusLabel: Record<string, string> = {
 
 export function FeedClient({
   workspaceId,
+  currentUserId,
   initialItems,
   subEvents,
   canPost,
+  canAck,
   whatsappConfigured,
   telegramConfigured,
 }: {
   workspaceId: string;
+  currentUserId: string;
   initialItems: FeedItem[];
   subEvents: Array<{ id: string; name: string }>;
   canPost: boolean;
+  canAck: boolean;
   whatsappConfigured: boolean;
   telegramConfigured: boolean;
 }) {
@@ -50,6 +66,11 @@ export function FeedClient({
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
+  // Label pos lapangan agar panitia cukup isi sekali lalu klik konfirmasi 1 ketukan pada setiap alert.
+  const [posLabel, setPosLabel] = useState("");
+  const [ackingId, setAckingId] = useState<string | null>(null);
+  const [ackFeedback, setAckFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
   async function refreshItems() {
     const res = await fetch(`/api/workspaces/${workspaceId}/feed`, { cache: "no-store" });
     if (res.ok) {
@@ -57,6 +78,34 @@ export function FeedClient({
       if (payload.items) setItems(payload.items);
     }
     router.refresh();
+  }
+
+  async function handleAcknowledge(itemId: string) {
+    setAckFeedback(null);
+    setAckingId(itemId);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/feed/${itemId}/ack`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ posLabel: posLabel.trim() || null }),
+      });
+      const payload = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setAckFeedback({ kind: "error", text: payload.error || "Konfirmasi gagal dicatat." });
+      } else {
+        setAckFeedback({
+          kind: "success",
+          text: posLabel.trim()
+            ? `Konfirmasi tercatat atas nama pos "${posLabel.trim()}".`
+            : "Konfirmasi penerimaan pengumuman tercatat.",
+        });
+        await refreshItems();
+      }
+    } catch {
+      setAckFeedback({ kind: "error", text: "Koneksi gagal saat mencatat konfirmasi pos." });
+    } finally {
+      setAckingId(null);
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -123,35 +172,32 @@ export function FeedClient({
             Satu sumber kebenaran pengumuman. Fan-out ke WhatsApp/Telegram bersifat searah (notifikasi saja).
           </p>
 
-          <div className="copilot-chips" role="group" aria-label="Preset pesan cepat" style={{ display: "flex", flexWrap: "wrap", gap: ".45rem", marginBottom: ".25rem" }}>
+          <div className="feed-presets" role="group" aria-label="Preset pesan cepat">
             <button
               type="button"
-              className="secondary"
-              style={{ minHeight: "2.35rem", fontSize: ".8125rem", padding: ".3rem .7rem" }}
+              className="secondary feed-preset-btn"
               onClick={() => {
                 setKind("DELAY_ALERT");
                 setTitle("Alert keterlambatan sesi");
-                setBody("Perhatian tim lapangan: terdapat pergeseran rundown selama [X] menit. Mohon sesuaikan kesiapan pos dan konfirmasi kembali.");
+                setBody("Perhatian tim lapangan: terdapat pergeseran rundown selama [X] menit. Mohon sesuaikan kesiapan pos dan klik konfirmasi terima.");
               }}
             >
               Preset: Alert keterlambatan
             </button>
             <button
               type="button"
-              className="secondary"
-              style={{ minHeight: "2.35rem", fontSize: ".8125rem", padding: ".3rem .7rem" }}
+              className="secondary feed-preset-btn"
               onClick={() => {
                 setKind("WEATHER_PLAN_B");
                 setTitle("Aktivasi Plan B cuaca");
-                setBody("Potensi hujan terdeteksi di area outdoor. Seluruh pos lapangan menyiapkan transisi ke lokasi cadangan sesuai SOP.");
+                setBody("Potensi hujan terdeteksi di area outdoor. Seluruh pos lapangan menyiapkan transisi ke lokasi cadangan sesuai SOP dan klik konfirmasi terima.");
               }}
             >
               Preset: Plan B cuaca
             </button>
             <button
               type="button"
-              className="secondary"
-              style={{ minHeight: "2.35rem", fontSize: ".8125rem", padding: ".3rem .7rem" }}
+              className="secondary feed-preset-btn"
               onClick={() => {
                 setKind("POS_CHECKIN");
                 setTitle("Laporan check-in pos siap");
@@ -274,41 +320,120 @@ export function FeedClient({
 
       <section aria-labelledby="feed-list-heading" className="feed-card">
         <div className="feed-list-head">
-          <h2 id="feed-list-heading">Linimasa pengumuman</h2>
+          <div>
+            <h2 id="feed-list-heading">Linimasa pengumuman</h2>
+            <p className="field-hint">Gunakan tombol konfirmasi agar koordinator tahu pos lapangan sudah menerima instruksi.</p>
+          </div>
           <button type="button" className="secondary" onClick={refreshItems}>
             Muat ulang
           </button>
         </div>
 
+        {canAck && (
+          <div className="feed-pos-bar">
+            <label htmlFor="feed-pos-label">Pos / divisi kamu untuk konfirmasi cepat (opsional)</label>
+            <input
+              id="feed-pos-label"
+              value={posLabel}
+              onChange={(e) => setPosLabel(e.target.value)}
+              maxLength={80}
+              placeholder="Mis. Pos Gerbang Barat, LO Panggung, atau Perkap"
+            />
+          </div>
+        )}
+
+        {ackFeedback && (
+          <p
+            className={`notice ${ackFeedback.kind === "error" ? "notice-error" : "notice-success"}`}
+            role={ackFeedback.kind === "error" ? "alert" : "status"}
+          >
+            {ackFeedback.text}
+          </p>
+        )}
+
         {items.length === 0 ? (
           <p className="team-muted">Belum ada pengumuman atau pembaruan operasional.</p>
         ) : (
           <ol className="feed-list">
-            {items.map((item) => (
-              <li key={item.id} className="feed-item">
-                <div className="feed-item-meta">
-                  <span className={`feed-badge feed-badge-${item.kind.toLowerCase()}`}>
-                    {feedKindLabels[item.kind]}
-                  </span>
-                  {item.sub_event && <span className="field-hint">{item.sub_event}</span>}
-                  <span className="field-hint">{formatTimestamp(item.created_at)}</span>
-                </div>
-                <h3>{item.title}</h3>
-                <p className="feed-item-body">{item.body}</p>
-                <p className="field-hint">Oleh {item.author}</p>
+            {items.map((item) => {
+              const acks = item.acknowledgements ?? [];
+              const myAck = acks.find((ack) => ack.user_id === currentUserId);
+              const isEmergency = item.kind === "DELAY_ALERT" || item.kind === "WEATHER_PLAN_B";
 
-                {item.deliveries.length > 0 && (
-                  <ul className="feed-deliveries" aria-label="Riwayat notifikasi">
-                    {item.deliveries.map((delivery) => (
-                      <li key={delivery.id}>
-                        <strong>{delivery.channel}</strong>: {deliveryStatusLabel[delivery.status] ?? delivery.status}
-                        {delivery.detail ? ` — ${delivery.detail}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
+              return (
+                <li
+                  key={item.id}
+                  className={isEmergency ? "feed-item feed-item-urgent" : "feed-item"}
+                >
+                  <div className="feed-item-meta">
+                    <span className={`feed-badge feed-badge-${item.kind.toLowerCase()}`}>
+                      {feedKindLabels[item.kind]}
+                    </span>
+                    {item.sub_event && <span className="field-hint">{item.sub_event}</span>}
+                    <span className="field-hint">{formatTimestamp(item.created_at)}</span>
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p className="feed-item-body">{item.body}</p>
+                  <p className="field-hint">Oleh {item.author}</p>
+
+                  {canAck && (
+                    <div className="feed-ack-bar">
+                      <span className={acks.length > 0 ? "feed-ack-count feed-ack-count-active" : "feed-ack-count"}>
+                        {acks.length > 0
+                          ? `${acks.length} panitia sudah konfirmasi`
+                          : isEmergency
+                            ? "Menunggu konfirmasi pos lapangan"
+                            : "Belum ada konfirmasi baca"}
+                      </span>
+
+                      <button
+                        type="button"
+                        className={
+                          myAck
+                            ? "secondary feed-ack-btn feed-ack-done"
+                            : isEmergency
+                              ? "primary feed-ack-btn"
+                              : "secondary feed-ack-btn"
+                        }
+                        disabled={ackingId === item.id}
+                        onClick={() => handleAcknowledge(item.id)}
+                      >
+                        {ackingId === item.id
+                          ? "Mencatat..."
+                          : myAck
+                            ? "✓ Sudah dikonfirmasi"
+                            : isEmergency
+                              ? "Pos saya sudah terima & jalankan"
+                              : "Konfirmasi terima"}
+                      </button>
+                    </div>
+                  )}
+
+                  {acks.length > 0 && (
+                    <ul className="feed-ack-list" aria-label="Daftar konfirmasi pos">
+                      {acks.map((ack) => (
+                        <li key={ack.user_id} className="feed-ack-chip">
+                          <strong>{ack.actor}</strong>
+                          {ack.pos_label && <span> · {ack.pos_label}</span>}
+                          <small> ({formatShortTime(ack.acknowledged_at)})</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {item.deliveries.length > 0 && (
+                    <ul className="feed-deliveries" aria-label="Riwayat notifikasi">
+                      {item.deliveries.map((delivery) => (
+                        <li key={delivery.id}>
+                          <strong>{delivery.channel}</strong>: {deliveryStatusLabel[delivery.status] ?? delivery.status}
+                          {delivery.detail ? ` — ${delivery.detail}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
       </section>

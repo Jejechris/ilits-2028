@@ -17,6 +17,13 @@ export interface FeedDelivery {
   sent_at: string;
 }
 
+export interface FeedAcknowledgement {
+  user_id: string;
+  actor: string;
+  pos_label: string | null;
+  acknowledged_at: string;
+}
+
 export interface FeedItem {
   id: string;
   workspace_id: string;
@@ -28,6 +35,7 @@ export interface FeedItem {
   author: string;
   created_at: string;
   deliveries: FeedDelivery[];
+  acknowledgements?: FeedAcknowledgement[];
 }
 
 export interface FeedFanoutResult {

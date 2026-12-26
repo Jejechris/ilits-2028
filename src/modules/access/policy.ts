@@ -21,6 +21,11 @@ type Permission =
   | "docs.manage"
   | "feed.read"
   | "feed.post"
+  | "feed.ack"
+  | "ops.read"
+  | "ops.write"
+  | "ops.delete"
+  | "handoff.export"
   | "copilot.ask";
 
 export const positionLabels: Record<Position, string> = {
@@ -43,10 +48,13 @@ export function can(
   if (!membership || membership.workspaceId !== workspaceId) return false;
   if (membership.kind === "PERSONAL") {
     return membership.role === "ADMIN" && membership.position === "OWNER"
-      && permission !== "workspace.manage" && permission !== "finance.approve"
-      && permission !== "docs.read" && permission !== "docs.manage"
-      && permission !== "feed.read" && permission !== "feed.post"
-      && permission !== "copilot.ask";
+      && (
+        permission === "workspace.read"
+        || permission === "finance.summary"
+        || permission === "finance.detail"
+        || permission === "finance.submit"
+        || permission === "finance.configure"
+      );
   }
   if (membership.position === "OWNER") return false;
 
@@ -58,16 +66,21 @@ export function can(
     case "finance.summary":
     case "docs.read":
     case "feed.read":
+    case "feed.ack":
+    case "ops.read":
     case "copilot.ask":
       return true;
     case "finance.detail":
     case "finance.submit":
     case "feed.post":
+    case "ops.write":
+    case "handoff.export":
       return admin || membership.position === "STAFF_AHLI";
     case "workspace.manage":
     case "finance.configure":
     case "finance.approve":
     case "docs.manage":
+    case "ops.delete":
       return admin;
   }
 }

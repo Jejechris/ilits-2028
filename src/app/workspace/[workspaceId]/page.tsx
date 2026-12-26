@@ -102,6 +102,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
       <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
         <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/docs`}>Dokumen &amp; Sheets</Link>
         <Link className="primary" prefetch={false} href={`/workspace/${workspaceId}/feed`}>Pengumuman</Link>
+        <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/ops`}>Koordinasi &amp; Estafet</Link>
         <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/copilot`}>Tanya AI Copilot</Link>
       </div>
 

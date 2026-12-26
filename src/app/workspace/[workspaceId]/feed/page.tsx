@@ -7,11 +7,12 @@ import "./feed.css";
 
 export default async function FeedPage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
-  const { supabase, membership, name } = await requireWorkspace(workspaceId);
+  const { supabase, user, membership, name } = await requireWorkspace(workspaceId);
   if (membership.kind === "PERSONAL") redirect(`/workspace/${workspaceId}/finance`);
   if (!can(membership, workspaceId, "feed.read")) redirect(`/workspace/${workspaceId}`);
 
   const canPost = can(membership, workspaceId, "feed.post");
+  const canAck = can(membership, workspaceId, "feed.ack");
   const [feedResult, subEventsResult] = await Promise.all([
     supabase.rpc("feed_list", { p_workspace: workspaceId, p_limit: 30 }),
     supabase.from("event_sub_events").select("id, name").eq("workspace_id", workspaceId).order("name"),
@@ -23,9 +24,9 @@ export default async function FeedPage({ params }: { params: Promise<{ workspace
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
-        <Link className="workspace-link" href={`/workspace/${workspaceId}`}>{name}</Link>
+        <Link className="workspace-link" prefetch={false} href={`/workspace/${workspaceId}`}>{name}</Link>
         <h1>Pengumuman &amp; Feed</h1>
-        <p className="team-muted">{positionLabels[membership.position]} · Kanal tunggal dengan notifikasi searah</p>
+        <p className="team-muted">{positionLabels[membership.position]} · Kanal tunggal dengan konfirmasi pos &amp; notifikasi searah</p>
       </header>
 
       {feedResult.error ? (
@@ -33,9 +34,11 @@ export default async function FeedPage({ params }: { params: Promise<{ workspace
       ) : (
         <FeedClient
           workspaceId={workspaceId}
+          currentUserId={user.id}
           initialItems={feedResult.data ?? []}
           subEvents={subEventsResult.data ?? []}
           canPost={canPost}
+          canAck={canAck}
           whatsappConfigured={whatsappConfigured}
           telegramConfigured={telegramConfigured}
         />

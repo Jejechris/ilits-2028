@@ -66,9 +66,18 @@ Halaman `/workspace/[workspaceId]/docs` menyimpan tautan folder Google Drive dan
 
 ## Fase 5 — Pengumuman & Feed
 
-Halaman `/workspace/[workspaceId]/feed` menjadi satu sumber kebenaran untuk pengumuman operasional (`STATUS_UPDATE`, `DELAY_ALERT`, `WEATHER_PLAN_B`, `POS_CHECKIN`, `ANNOUNCEMENT`). Kadiv, Wakadiv, dan Staff Ahli menerbitkan pengumuman melalui `POST /api/workspaces/[workspaceId]/feed` yang juga memicu fan-out notifikasi searah ke WhatsApp (Fonnte) dan/atau Telegram bila dicentang dan dikonfigurasi. Endpoint `GET /api/workspaces/[workspaceId]/feed/status` menyediakan ringkasan status cepat read-only.
+Halaman `/workspace/[workspaceId]/feed` menjadi satu sumber kebenaran untuk pengumuman operasional (`STATUS_UPDATE`, `DELAY_ALERT`, `WEATHER_PLAN_B`, `POS_CHECKIN`, `ANNOUNCEMENT`). Kadiv, Wakadiv, dan Staff Ahli menerbitkan pengumuman melalui `POST /api/workspaces/[workspaceId]/feed` yang juga memicu fan-out notifikasi searah ke WhatsApp (Fonnte) dan/atau Telegram bila dicentang dan dikonfigurasi. Seluruh anggota dalam cakupan sub-event (termasuk Staff lapangan) dapat menekan **Konfirmasi Terima / Pos Saya Sudah Terima & Jalankan** (`POST /api/workspaces/[workspaceId]/feed/[itemId]/ack`) lengkap dengan label pos/divisi opsional untuk verifikasi instruksi darurat Hari-H. Endpoint `GET /api/workspaces/[workspaceId]/feed/status` menyediakan ringkasan status cepat read-only.
 
 - Variabel opsional: `FONNTE_TOKEN`, `FONNTE_DEFAULT_TARGET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+
+## Koordinasi Lintas Divisi & Paket Estafet ILITS 2029
+
+Halaman `/workspace/[workspaceId]/ops` menyatukan tiga tracker operasional kunci ILITS beserta memori institusional akhir periode:
+
+- **Forda & Regional Readiness:** pantau izin sekolah, target vs peserta terkonfirmasi, status subsidi/bagi hasil, dan tautan Google Drive masing-masing Forum Daerah (*Welcome / TOSN × Forda*).
+- **Tracker Perizinan 39 HMD & Gedung:** alur 5 tahap (`Draf → Paraf PO → Dirmawa ITS → Dekanat/HMD → Izin Terbit`) lintas Kestari–Perkap–Departemen dengan tombol naik-tahap 1 klik dan tautan berkas Google Drive/Docs.
+- **Deliverables Sponsorship:** daftar kewajiban MoU sponsor (logo backdrop, unggahan Medfo, ad-libs MC, booth) dengan PIC, tenggat, status (`Belum → Sedang jalan → Selesai`), dan tautan bukti Google Drive/Canva.
+- **Paket Estafet ILITS 2029 (`GET /api/workspaces/[workspaceId]/handoff`):** tersedia untuk Kadiv, Wakadiv, dan Staff Ahli untuk mengunduh **Handbook Estafet (.md)** dan **Arsip Data (.json)** yang merangkum ringkasan audit kas, sub-event, tautan vault Drive/Sheets/Canva, Forda, perizinan, sponsor, dan catatan tindak lanjut tanpa menduplikasi file penyimpanan Google Drive.
 
 ## Fase 6 — AI Copilot (Read-Only)
 

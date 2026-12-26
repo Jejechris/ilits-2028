@@ -3,6 +3,7 @@ import type { DocResource } from "@/modules/docs/types";
 import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/types";
 import type { FeedItem } from "@/modules/feed/types";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
+import type { HandoffSnapshot, OpsEntity, OpsOverview } from "@/modules/ops/types";
 
 export interface Database {
   public: {
@@ -48,6 +49,16 @@ export interface Database {
         };
         Returns: string;
       };
+      feed_acknowledge: {
+        Args: { p_workspace: string; p_item: string; p_pos_label?: string | null };
+        Returns: { feed_item_id: string; user_id: string; pos_label: string | null; acknowledged_at: string };
+      };
+      ops_overview: { Args: { p_workspace: string }; Returns: OpsOverview };
+      ops_save: {
+        Args: { p_workspace: string; p_entity: OpsEntity; p_input: Record<string, string | number | null> };
+        Returns: string;
+      };
+      handoff_snapshot: { Args: { p_workspace: string }; Returns: HandoffSnapshot };
       event_hub_detail: { Args: { p_workspace: string; p_event: string }; Returns: EventDetail };
       event_hub_write: {
         Args: {

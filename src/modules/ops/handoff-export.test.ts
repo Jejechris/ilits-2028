@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { buildHandoffFilename, buildHandoffMarkdown } from "./handoff-export";
+import type { HandoffSnapshot } from "./types";
+
+const sampleSnapshot: HandoffSnapshot = {
+  generated_at: "2026-12-26T10:30:00.000Z",
+  workspace: {
+    id: "00000000-0000-0000-0000-000000000001",
+    name: "ILITS 2028 | Central Event",
+    generated_by: "senna.its",
+    position: "KADIV",
+  },
+  members: {
+    total: 12,
+    by_position: { KADIV: 1, WAKADIV: 1, STAFF_AHLI: 3, STAFF: 7 },
+  },
+  finance: {
+    income: "15000000",
+    outgoing: "4500000",
+    balance: "10500000",
+    status_counts: { APPROVED: 8, PENDING: 2, VOID: 1 },
+    budgets: [
+      {
+        name: "RAB Produksi",
+        category: "Logistik",
+        start_day: "2026-12-01",
+        end_day: "2027-01-31",
+        amount: "10000000",
+        realized: "4500000",
+        archived: false,
+      },
+    ],
+    categories: [{ name: "Sponsor", kind: "INCOME", approved_total: "15000000" }],
+  },
+  sub_events: [
+    {
+      id: "ev-1",
+      name: "Open Campus",
+      event_date: "2027-01-24",
+      stations_total: 4,
+      stations_ready: 3,
+      tasks_total: 5,
+      tasks_done: 4,
+      avg_progress: 88,
+      rundown_count: 10,
+      vip_count: 2,
+    },
+  ],
+  docs: [
+    {
+      title: "Master Drive | ILITS 2028",
+      kind: "DRIVE_FOLDER",
+      url: "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrSt",
+      sub_event: null,
+      note: "Folder utama",
+    },
+  ],
+  ops: {
+    forda: [
+      {
+        region_name: "Forda Surabaya",
+        coordinator: "Alya",
+        school_permit_status: "IN_PROGRESS",
+        target_participants: 400,
+        confirmed_participants: 320,
+        subsidy_status: "APPROVED",
+        drive_url: "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrSt",
+        note: null,
+      },
+    ],
+    permits: [
+      {
+        unit_name: "Teknik Informatika (HMTC)",
+        title: "Peminjaman Gedung Tower 2",
+        sub_event: "Open Campus",
+        pic_name: "Nadia",
+        stage: "DIRMAWA",
+        target_date: "2027-01-12",
+        doc_url: "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrSt/edit",
+        note: null,
+      },
+    ],
+    sponsors: [
+      {
+        sponsor_name: "Bank Kampus",
+        tier_label: "Platinum",
+        obligation: "3x ad-libs MC & logo photobooth",
+        pic_name: "Rizky",
+        due_date: "2027-01-20",
+        status: "PROSES",
+        proof_url: null,
+        note: null,
+      },
+    ],
+  },
+  feed: {
+    total_items: 6,
+    total_acks: 18,
+    recent: [
+      {
+        id: "feed-1",
+        kind: "DELAY_ALERT",
+        title: "Registrasi mundur 10 menit",
+        sub_event: "Open Campus",
+        created_at: "2026-12-26T08:00:00.000Z",
+        ack_count: 5,
+      },
+    ],
+  },
+};
+
+describe("handoff-export", () => {
+  it("membuat nama berkas arsip yang bersih sesuai tanggal WIB", () => {
+    const file = buildHandoffFilename("ILITS 2028 / Central Event!", "md", new Date("2026-12-26T18:00:00Z"));
+    expect(file).toBe("paket-estafet-ilits-ilits-2028-central-event-2026-12-27.md");
+  });
+
+  it("menghasilkan Markdown Paket Estafet lengkap dengan tindak lanjut otomatis", () => {
+    const md = buildHandoffMarkdown(sampleSnapshot);
+    expect(md).toContain("# Paket Estafet Operasional — ILITS 2028 | Central Event");
+    expect(md).toContain("## 1. Ringkasan Keuangan & Audit Terverifikasi");
+    expect(md).toContain("10.500.000");
+    expect(md).toContain("Master Drive \\| ILITS 2028");
+    expect(md).toContain("Forda Surabaya");
+    expect(md).toContain("Teknik Informatika (HMTC)");
+    expect(md).toContain("Bank Kampus");
+    expect(md).toContain("Registrasi mundur 10 menit");
+    expect(md).toContain("Selesaikan 2 transaksi kas yang masih berstatus PENDING");
+    expect(md).toContain("Tindak lanjuti 1 surat perizinan HMD/gedung");
+    expect(md).toContain("Lengkapi bukti eksekusi untuk 1 deliverables sponsor");
+    expect(md).toContain("Follow up izin sekolah pada 1 Forda/daerah");
+  });
+});

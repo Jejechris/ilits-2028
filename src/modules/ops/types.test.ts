@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeOpsMetrics,
+  getNextDeliverableStatus,
+  getNextPermitStage,
+  isValidGoogleDriveUrl,
+  isValidProofUrl,
+  type OpsOverview,
+} from "./types";
+
+describe("ops domain helpers", () => {
+  it("memajukan tahap perizinan secara berurutan hingga TERBIT", () => {
+    expect(getNextPermitStage("DRAFT")).toBe("PARAF_PO");
+    expect(getNextPermitStage("PARAF_PO")).toBe("DIRMAWA");
+    expect(getNextPermitStage("DIRMAWA")).toBe("DEKANAT");
+    expect(getNextPermitStage("DEKANAT")).toBe("TERBIT");
+    expect(getNextPermitStage("TERBIT")).toBeNull();
+  });
+
+  it("memajukan status deliverables sponsor hingga SELESAI", () => {
+    expect(getNextDeliverableStatus("BELUM")).toBe("PROSES");
+    expect(getNextDeliverableStatus("PROSES")).toBe("SELESAI");
+    expect(getNextDeliverableStatus("SELESAI")).toBeNull();
+  });
+
+  it("memvalidasi tautan Google Drive/Docs dan Canva sesuai kebijakan non-duplikasi storage", () => {
+    expect(isValidGoogleDriveUrl("")).toBe(true);
+    expect(isValidGoogleDriveUrl("https://drive.google.com/drive/folders/abc1234567")).toBe(true);
+    expect(isValidGoogleDriveUrl("https://docs.google.com/document/d/abc1234567/edit")).toBe(true);
+    expect(isValidGoogleDriveUrl("https://canva.com/design/abc")).toBe(false);
+    expect(isValidGoogleDriveUrl("http://drive.google.com/insecure")).toBe(false);
+
+    expect(isValidProofUrl("https://www.canva.com/design/DAG123/view")).toBe(true);
+    expect(isValidProofUrl("https://drive.google.com/file/d/abc1234567/view")).toBe(true);
+    expect(isValidProofUrl("https://evil.example.com/file")).toBe(false);
+  });
+
+  it("menghitung metrik kesiapan lintas Forda, Perizinan, dan Sponsor", () => {
+    const overview: OpsOverview = {
+      forda: [
+        {
+          id: "f1",
+          region_name: "Forda Malang",
+          coordinator: "Raka",
+          school_permit_status: "APPROVED",
+          target_participants: 200,
+          confirmed_participants: 180,
+          subsidy_status: "APPROVED",
+          drive_url: null,
+          note: null,
+          updated_by: "senna",
+          updated_at: "2026-12-26T00:00:00Z",
+        },
+        {
+          id: "f2",
+          region_name: "Forda Kediri",
+          coordinator: "Dina",
+          school_permit_status: "IN_PROGRESS",
+          target_participants: 150,
+          confirmed_participants: 90,
+          subsidy_status: "PROPOSED",
+          drive_url: null,
+          note: null,
+          updated_by: "senna",
+          updated_at: "2026-12-26T00:00:00Z",
+        },
+      ],
+      permits: [
+        {
+          id: "p1",
+          sub_event_id: null,
+          sub_event: null,
+          unit_name: "HMTC / Tower 2",
+          title: "Peminjaman ruang briefing",
+          pic_name: "Budi",
+          stage: "TERBIT",
+          target_date: "2027-01-05",
+          doc_url: null,
+          note: null,
+          updated_by: "senna",
+          updated_at: "2026-12-26T00:00:00Z",
+        },
+      ],
+      sponsors: [
+        {
+          id: "s1",
+          sponsor_name: "PT Nusantara Tech",
+          tier_label: "Gold",
+          obligation: "Logo backdrop utama",
+          pic_name: "Lina",
+          due_date: "2027-01-08",
+          status: "SELESAI",
+          proof_url: "https://www.canva.com/design/DAG123/view",
+          note: null,
+          updated_by: "senna",
+          updated_at: "2026-12-26T00:00:00Z",
+        },
+      ],
+      sub_events: [],
+    };
+
+    expect(computeOpsMetrics(overview)).toEqual({
+      fordaTotal: 2,
+      fordaReady: 1,
+      fordaTargetParticipants: 350,
+      fordaConfirmedParticipants: 270,
+      permitsTotal: 1,
+      permitsIssued: 1,
+      permitsInProgress: 0,
+      sponsorsTotal: 1,
+      sponsorsDone: 1,
+      readinessPercent: 75,
+    });
+  });
+});

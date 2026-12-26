@@ -1,0 +1,228 @@
+import { positionLabels } from "../access/policy";
+import { feedKindLabels } from "../feed/types";
+import {
+  deliverableStatusLabels,
+  fordaPermitLabels,
+  permitStageLabels,
+  subsidyLabels,
+  type HandoffSnapshot,
+} from "./types";
+
+function formatRupiah(raw: string): string {
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric)) return "Rp0";
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(numeric);
+}
+
+function formatWib(iso: string): string {
+  try {
+    return (
+      new Intl.DateTimeFormat("id-ID", {
+        dateStyle: "long",
+        timeStyle: "short",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date(iso)) + " WIB"
+    );
+  } catch {
+    return iso;
+  }
+}
+
+function sanitizeCell(value: string | null | undefined): string {
+  if (!value) return "—";
+  return value.replaceAll("|", "\\|").replace(/\r?\n/g, " ").trim() || "—";
+}
+
+/** Membuat nama berkas arsip estafet yang aman untuk Google Drive & sistem berkas Windows/macOS/Linux. */
+export function buildHandoffFilename(
+  workspaceName: string,
+  ext: "md" | "json",
+  now: Date = new Date(),
+): string {
+  const slug = workspaceName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || "ilits-2028";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return `paket-estafet-ilits-${slug}-${parts}.${ext}`;
+}
+
+/** Menghasilkan dokumen Markdown siap-arsip "Paket Estafet ILITS 2029" dari snapshot read-only. */
+export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
+  const lines: string[] = [];
+  const positionText = positionLabels[snapshot.workspace.position] ?? snapshot.workspace.position;
+
+  lines.push(`# Paket Estafet Operasional — ${snapshot.workspace.name}`);
+  lines.push("");
+  lines.push("> Dokumen memori institusional untuk serah terima kepanitiaan **INI LHO ITS! 2028 → 2029**.");
+  lines.push("> Berkas asli tetap berada di Google Drive/Sheets/Canva; dokumen ini menghimpun tautan resmi, ringkasan audit kas, progres sub-event, serta status koordinasi.");
+  lines.push("");
+  lines.push(`- **Diarsipkan pada:** ${formatWib(snapshot.generated_at)}`);
+  lines.push(`- **Disusun oleh:** \`${snapshot.workspace.generated_by}\` (${positionText})`);
+  lines.push(`- **Total anggota terdaftar:** ${snapshot.members.total} panitia`);
+
+  const positionBreakdown = Object.entries(snapshot.members.by_position)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([pos, count]) => `${pos}: ${count}`)
+    .join(" · ");
+  if (positionBreakdown) {
+    lines.push(`- **Sebaran jabatan:** ${positionBreakdown}`);
+  }
+  lines.push("");
+
+  // 1. Keuangan & Audit
+  lines.push("## 1. Ringkasan Keuangan & Audit Terverifikasi");
+  lines.push("");
+  lines.push(`- **Total pemasukan (APPROVED):** ${formatRupiah(snapshot.finance.income)}`);
+  lines.push(`- **Total keluar & alokasi simpanan (APPROVED):** ${formatRupiah(snapshot.finance.outgoing)}`);
+  lines.push(`- **Saldo berjalan:** ${formatRupiah(snapshot.finance.balance)}`);
+  const pendingTx = snapshot.finance.status_counts.PENDING ?? 0;
+  const approvedTx = snapshot.finance.status_counts.APPROVED ?? 0;
+  const rejectedTx = snapshot.finance.status_counts.REJECTED ?? 0;
+  const voidTx = snapshot.finance.status_counts.VOID ?? 0;
+  lines.push(`- **Status transaksi:** ${approvedTx} disetujui · ${pendingTx} menunggu · ${rejectedTx} ditolak · ${voidTx} VOID`);
+  lines.push("");
+
+  if (snapshot.finance.budgets.length > 0) {
+    lines.push("### Realisasi Anggaran (RAB)");
+    lines.push("");
+    lines.push("| Anggaran | Kategori | Periode | Pagu | Realisasi | Status |");
+    lines.push("| --- | --- | --- | ---: | ---: | --- |");
+    for (const budget of snapshot.finance.budgets) {
+      lines.push(
+        `| ${sanitizeCell(budget.name)} | ${sanitizeCell(budget.category)} | ${budget.start_day} s.d. ${budget.end_day} | ${formatRupiah(budget.amount)} | ${formatRupiah(budget.realized)} | ${budget.archived ? "Diarsipkan" : "Aktif"} |`,
+      );
+    }
+    lines.push("");
+  }
+
+  // 2. Sub-Event & Event Hub
+  lines.push("## 2. Sub-Event & Kesiapan Lapangan");
+  lines.push("");
+  if (snapshot.sub_events.length === 0) {
+    lines.push("_Belum ada sub-event tercatat di workspace ini._");
+  } else {
+    lines.push("| Sub-Event | Tanggal Acara | Pos Siap | Tugas Selesai | Rata-rata Progres | Rundown | VIP |");
+    lines.push("| --- | --- | ---: | ---: | ---: | ---: | ---: |");
+    for (const ev of snapshot.sub_events) {
+      lines.push(
+        `| ${sanitizeCell(ev.name)} | ${ev.event_date ?? "Belum diatur"} | ${ev.stations_ready}/${ev.stations_total} | ${ev.tasks_done}/${ev.tasks_total} | ${ev.avg_progress}% | ${ev.rundown_count} | ${ev.vip_count} |`,
+      );
+    }
+  }
+  lines.push("");
+
+  // 3. Vault Dokumen
+  lines.push("## 3. Vault Dokumen Resmi (Google Drive, Sheets & Canva)");
+  lines.push("");
+  if (snapshot.docs.length === 0) {
+    lines.push("_Belum ada tautan dokumen resmi yang terhubung._");
+  } else {
+    lines.push("| Judul | Jenis | Cakupan | Tautan | Catatan |");
+    lines.push("| --- | --- | --- | --- | --- |");
+    for (const doc of snapshot.docs) {
+      lines.push(
+        `| ${sanitizeCell(doc.title)} | ${sanitizeCell(doc.kind)} | ${sanitizeCell(doc.sub_event ?? "Seluruh workspace")} | ${doc.url} | ${sanitizeCell(doc.note)} |`,
+      );
+    }
+  }
+  lines.push("");
+
+  // 4. Forda & Regional
+  lines.push("## 4. Kesiapan Forda & Regional (Welcome / TOSN × Forda)");
+  lines.push("");
+  if (snapshot.ops.forda.length === 0) {
+    lines.push("_Belum ada catatan kesiapan Forda / daerah._");
+  } else {
+    lines.push("| Daerah / Forda | Koordinator | Izin Sekolah | Peserta (Terkonfirmasi / Target) | Subsidi | Berkas Drive |");
+    lines.push("| --- | --- | --- | ---: | --- | --- |");
+    for (const f of snapshot.ops.forda) {
+      lines.push(
+        `| ${sanitizeCell(f.region_name)} | ${sanitizeCell(f.coordinator)} | ${fordaPermitLabels[f.school_permit_status]} | ${f.confirmed_participants}/${f.target_participants} | ${subsidyLabels[f.subsidy_status]} | ${f.drive_url ?? "—"} |`,
+      );
+    }
+  }
+  lines.push("");
+
+  // 5. Perizinan 39 HMD / Gedung
+  lines.push("## 5. Tracker Perizinan 39 HMD, Departemen & Gedung");
+  lines.push("");
+  if (snapshot.ops.permits.length === 0) {
+    lines.push("_Belum ada surat perizinan tercatat._");
+  } else {
+    lines.push("| Unit / HMD / Gedung | Perihal Surat | Sub-Event | PIC | Tahap | Target | Tautan |");
+    lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+    for (const p of snapshot.ops.permits) {
+      lines.push(
+        `| ${sanitizeCell(p.unit_name)} | ${sanitizeCell(p.title)} | ${sanitizeCell(p.sub_event ?? "Umum")} | ${sanitizeCell(p.pic_name)} | ${permitStageLabels[p.stage]} | ${p.target_date ?? "—"} | ${p.doc_url ?? "—"} |`,
+      );
+    }
+  }
+  lines.push("");
+
+  // 6. Deliverables Sponsor
+  lines.push("## 6. Deliverables Sponsor & Bukti Eksekusi");
+  lines.push("");
+  if (snapshot.ops.sponsors.length === 0) {
+    lines.push("_Belum ada deliverables sponsorship tercatat._");
+  } else {
+    lines.push("| Sponsor | Paket / Tier | Kewajiban | PIC | Tenggat | Status | Bukti |");
+    lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+    for (const s of snapshot.ops.sponsors) {
+      lines.push(
+        `| ${sanitizeCell(s.sponsor_name)} | ${sanitizeCell(s.tier_label)} | ${sanitizeCell(s.obligation)} | ${sanitizeCell(s.pic_name)} | ${s.due_date ?? "—"} | ${deliverableStatusLabels[s.status]} | ${s.proof_url ?? "—"} |`,
+      );
+    }
+  }
+  lines.push("");
+
+  // 7. Ringkasan Feed & Konfirmasi Hari-H
+  lines.push("## 7. Log Pengumuman & Konfirmasi Baca Pos Hari-H");
+  lines.push("");
+  lines.push(`- **Total pengumuman diterbitkan:** ${snapshot.feed.total_items}`);
+  lines.push(`- **Total konfirmasi baca pos:** ${snapshot.feed.total_acks}`);
+  if (snapshot.feed.recent.length > 0) {
+    lines.push("");
+    lines.push("| Waktu (WIB) | Jenis | Judul | Sub-Event | Konfirmasi Pos |");
+    lines.push("| --- | --- | --- | --- | ---: |");
+    for (const item of snapshot.feed.recent) {
+      lines.push(
+        `| ${formatWib(item.created_at)} | ${feedKindLabels[item.kind] ?? item.kind} | ${sanitizeCell(item.title)} | ${sanitizeCell(item.sub_event ?? "Seluruh workspace")} | ${item.ack_count} |`,
+      );
+    }
+  }
+  lines.push("");
+
+  // 8. Daftar Tindak Lanjut Estafet
+  const openItems: string[] = [];
+  if (pendingTx > 0) openItems.push(`Selesaikan ${pendingTx} transaksi kas yang masih berstatus PENDING sebelum tutup buku LPJ.`);
+  const unissuedPermits = snapshot.ops.permits.filter((item) => item.stage !== "TERBIT").length;
+  if (unissuedPermits > 0) openItems.push(`Tindak lanjuti ${unissuedPermits} surat perizinan HMD/gedung yang belum berstatus Izin Terbit.`);
+  const openSponsors = snapshot.ops.sponsors.filter((item) => item.status !== "SELESAI").length;
+  if (openSponsors > 0) openItems.push(`Lengkapi bukti eksekusi untuk ${openSponsors} deliverables sponsor yang belum selesai.`);
+  const unapprovedForda = snapshot.ops.forda.filter((item) => item.school_permit_status !== "APPROVED").length;
+  if (unapprovedForda > 0) openItems.push(`Follow up izin sekolah pada ${unapprovedForda} Forda/daerah.`);
+
+  lines.push("## 8. Catatan Tindak Lanjut untuk Estafet 2029");
+  lines.push("");
+  if (openItems.length === 0) {
+    lines.push("- Seluruh item audit kas, perizinan, sponsor, dan Forda sudah tuntas. Siap diarsipkan ke folder Google Drive LPJ resmi.");
+  } else {
+    for (const note of openItems) {
+      lines.push(`- ${note}`);
+    }
+  }
+  lines.push("");
+
+  return lines.join("\n");
+}

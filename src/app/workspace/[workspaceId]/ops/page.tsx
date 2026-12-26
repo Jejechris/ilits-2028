@@ -1,0 +1,66 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { can, positionLabels } from "@/modules/access/policy";
+import { requireWorkspace } from "@/modules/access/server";
+import type { HandoffSnapshot, OpsOverview } from "@/modules/ops/types";
+import { OpsClient, type OpsTab } from "./ops-client";
+import "./ops.css";
+
+const EMPTY_OVERVIEW: OpsOverview = {
+  forda: [],
+  permits: [],
+  sponsors: [],
+  sub_events: [],
+};
+
+const VALID_TABS: OpsTab[] = ["forda", "perizinan", "sponsor", "estafet"];
+
+export default async function OpsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
+  const { supabase, membership, name } = await requireWorkspace(workspaceId);
+  if (membership.kind === "PERSONAL") redirect(`/workspace/${workspaceId}/finance`);
+  if (!can(membership, workspaceId, "ops.read")) redirect(`/workspace/${workspaceId}`);
+
+  const canWrite = can(membership, workspaceId, "ops.write");
+  const canDelete = can(membership, workspaceId, "ops.delete");
+  const canExport = can(membership, workspaceId, "handoff.export");
+
+  const [overviewRes, handoffRes] = await Promise.all([
+    supabase.rpc("ops_overview", { p_workspace: workspaceId }),
+    canExport ? supabase.rpc("handoff_snapshot", { p_workspace: workspaceId }) : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  const initialTab: OpsTab = VALID_TABS.includes(query.tab as OpsTab) ? (query.tab as OpsTab) : "forda";
+
+  return (
+    <main id="konten" className="team page-surface" tabIndex={-1}>
+      <header className="team-header page-heading">
+        <Link className="workspace-link" prefetch={false} href={`/workspace/${workspaceId}`}>{name}</Link>
+        <h1>Koordinasi &amp; Estafet</h1>
+        <p className="team-muted">
+          {positionLabels[membership.position]} · Forda &amp; Regional, Perizinan 39 HMD/Gedung, Deliverables Sponsor, dan Paket Estafet ILITS 2029
+        </p>
+      </header>
+
+      {overviewRes.error ? (
+        <p role="alert" className="notice notice-error">Data koordinasi belum dapat dimuat.</p>
+      ) : (
+        <OpsClient
+          workspaceId={workspaceId}
+          initialOverview={(overviewRes.data as OpsOverview | null) ?? EMPTY_OVERVIEW}
+          initialHandoff={(handoffRes.data as HandoffSnapshot | null) ?? null}
+          initialTab={initialTab}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          canExport={canExport}
+        />
+      )}
+    </main>
+  );
+}
