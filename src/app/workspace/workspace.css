@@ -743,7 +743,7 @@ button.overview-stat .overview-stat-hint {
   .header-logout { padding-inline: .45rem; font-size: .8rem; }
 }
 
-@media (max-width: 23.5rem) {
+@media (max-width: 34rem) {
   .app-top-inner {
     flex-wrap: wrap;
     padding: .35rem .625rem;
@@ -751,6 +751,9 @@ button.overview-stat .overview-stat-hint {
   }
   .app-top-right {
     margin-inline-start: auto;
+    gap: .35rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 

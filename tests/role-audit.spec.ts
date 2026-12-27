@@ -583,15 +583,19 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
         }
 
         // Bukti mekanis Isu #1: pastikan indikator loading tipis useLinkStatus benar-benar muncul saat
-        // respons RSC dingin (belum tersimpan di Router Cache) tertahan singkat, tidak nge-blank, lalu hilang setelah selesai.
+        // respons RSC dingin (belum tersimpan di Router Cache) tertahan, tidak nge-blank, lalu hilang setelah selesai.
         if (actor.key === "PO") {
           await rail.getByRole("link", { name: "Keuangan" }).click();
           await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toBeVisible();
-          let delayed = false;
+          let releaseRoute: () => void = () => {};
+          let intercepted = false;
           const delayHandler = async (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
-            if (!delayed && route.request().url().includes("_rsc=")) {
-              delayed = true;
-              await new Promise((resolve) => setTimeout(resolve, 400));
+            if (!intercepted && route.request().url().includes("_rsc=")) {
+              intercepted = true;
+              await new Promise<void>((resolve) => {
+                releaseRoute = resolve;
+                setTimeout(resolve, 4_000);
+              });
             }
             await route.continue();
           };
@@ -604,6 +608,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             await expect(page.locator('[data-route-loading="true"]')).toBeVisible({ timeout: 5_000 });
             const mainVisibleWhilePending = await page.locator("main h1").first().isVisible();
             expect(mainVisibleWhilePending).toBe(true);
+            releaseRoute();
             await clickPromise;
             await expect(page.getByRole("heading", { name: "Laporan kas" })).toBeVisible();
             await expect(page.locator('[data-route-loading="true"]')).toHaveCount(0);
@@ -613,6 +618,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               routeProgressCleared: true,
             }));
           } finally {
+            releaseRoute();
             await page.unroute(`**/workspace/${workspace}/finance*view=laporan*`, delayHandler);
           }
 
