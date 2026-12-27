@@ -6,17 +6,24 @@ import { FormNotice } from "@/components/form-notice";
 
 const initialState: LoginState = {};
 
-export function LoginForm({ configured }: { configured: boolean }) {
+export function LoginForm({
+  configured,
+  initialError,
+}: {
+  configured: boolean;
+  initialError?: string;
+}) {
   const [state, action, pending] = useActionState(login, initialState);
   const code = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (state.email) code.current?.focus();
   }, [state.email]);
+  const displayError = state.attempt ? state.error : initialError;
 
   return (
     <form action={action} className="login-form">
       {state.email && <p role="status" className="notice notice-info">Kode masuk dikirim ke <strong>{state.email}</strong>.</p>}
-      <FormNotice error={state.error} revision={state.attempt} />
+      <FormNotice error={displayError} revision={state.attempt} />
       {!configured && <p role="status" className="notice notice-info">Layanan masuk belum dikonfigurasi.</p>}
       <div className="field" key={state.attempt ?? 0}>
         {state.email ? (

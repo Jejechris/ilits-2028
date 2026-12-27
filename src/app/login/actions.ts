@@ -11,6 +11,14 @@ export interface LoginState {
   error?: string;
 }
 
+function resolveAuthCallbackUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) return `${configured.replace(/\/+$/, "")}/auth/callback`;
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) return `https://${vercelProd.replace(/^https?:\/\//, "").replace(/\/+$/, "")}/auth/callback`;
+  return "http://127.0.0.1:3000/auth/callback";
+}
+
 export async function login(state: LoginState, form: FormData): Promise<LoginState> {
   const attempt = (state.attempt ?? 0) + 1;
   if (form.get("intent") === "reset") {
@@ -25,7 +33,10 @@ export async function login(state: LoginState, form: FormData): Promise<LoginSta
   if (!supabase) return { attempt, draftEmail: email, error: "Layanan masuk belum dikonfigurasi." };
 
   if (!state.email) {
-    const { error } = await supabase.auth.signInWithOtp({ email });
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: resolveAuthCallbackUrl() },
+    });
     return error
       ? { attempt, draftEmail: email, error: "Kode belum terkirim. Periksa alamat email atau coba lagi sebentar." }
       : { attempt, email };

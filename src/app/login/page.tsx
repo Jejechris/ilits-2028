@@ -2,7 +2,12 @@ import { supabaseConfig } from "@/lib/supabase/config";
 import { Brand } from "@/components/brand";
 import { LoginForm } from "./login-form";
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error: callbackError } = await searchParams;
   return (
     <main id="konten" className="login">
       <section className="identity" aria-label="INI LHO ITS! 2028">
@@ -20,7 +25,7 @@ export default function LoginPage() {
             <span>Explorer</span>
             <span>AI Copilot</span>
           </div>
-          <LoginForm configured={Boolean(supabaseConfig())} />
+          <LoginForm configured={Boolean(supabaseConfig())} initialError={callbackError} />
           <p className="field-hint login-help">Belum menerima kode masuk? Periksa folder Spam atau Junk pada email ITS kamu.</p>
         </div>
       </section>
