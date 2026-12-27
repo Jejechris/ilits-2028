@@ -1,4 +1,5 @@
 import type { Membership, OrganizationPosition, WorkspaceKind } from "@/modules/access/policy";
+import type { WorkspaceInvite } from "@/modules/access/roster-csv";
 import type { DocResource } from "@/modules/docs/types";
 import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/types";
 import type { FeedItem } from "@/modules/feed/types";
@@ -85,6 +86,21 @@ export interface Database {
         };
         Returns: string;
       };
+      workspace_claim_invites: { Args: Record<never, never>; Returns: number };
+      workspace_invites_list: { Args: { p_workspace: string }; Returns: WorkspaceInvite[] };
+      workspace_invites_bulk_save: {
+        Args: {
+          p_workspace: string;
+          p_rows: Array<{ email: string; position: OrganizationPosition; sub_event_id: string | null }>;
+        };
+        Returns: {
+          activated: number;
+          queued: number;
+          skipped: number;
+          rejected: Array<{ row: number; email: string; reason: string }>;
+        };
+      };
+      workspace_invite_revoke: { Args: { p_workspace: string; p_invite: string }; Returns: string };
       finance_summary: { Args: { p_workspace: string }; Returns: Summary };
       finance_detail: { Args: { p_workspace: string; p_page?: number }; Returns: FinanceDetail };
       finance_write: {

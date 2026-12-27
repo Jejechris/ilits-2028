@@ -199,7 +199,7 @@ test("Koordinasi Forda, Perizinan 39 HMD, Sponsor Deliverables, dan Paket Estafe
     JSON.stringify({
       action: "SAVE",
       region_name: "DEMO Forda Malang",
-      coordinator: "Raka",
+      coordinator: "DEMO Raka",
       school_permit_status: "IN_PROGRESS",
       target_participants: 250,
       confirmed_participants: 180,
@@ -214,9 +214,9 @@ test("Koordinasi Forda, Perizinan 39 HMD, Sponsor Deliverables, dan Paket Estafe
     JSON.stringify({
       action: "SAVE",
       sub_event_id: first,
-      unit_name: "HMTC / Tower 2",
+      unit_name: "DEMO HMTC / Tower 2",
       title: "DEMO Peminjaman ruang A",
-      pic_name: "Nadia",
+      pic_name: "DEMO Nadia",
       stage: "DIRMAWA",
       target_date: "2027-01-08",
       doc_url: "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrSt/edit",
@@ -229,9 +229,9 @@ test("Koordinasi Forda, Perizinan 39 HMD, Sponsor Deliverables, dan Paket Estafe
     JSON.stringify({
       action: "SAVE",
       sub_event_id: second,
-      unit_name: "HMTI / Gedung B",
+      unit_name: "DEMO HMTI / Gedung B",
       title: "DEMO Peminjaman ruang B",
-      pic_name: "Budi",
+      pic_name: "DEMO Budi",
       stage: "DRAFT",
     }),
   ]);
@@ -243,8 +243,8 @@ test("Koordinasi Forda, Perizinan 39 HMD, Sponsor Deliverables, dan Paket Estafe
       action: "SAVE",
       sponsor_name: "DEMO PT Mitra Kampus",
       tier_label: "Platinum",
-      obligation: "Logo backdrop utama & 3x ad-libs MC",
-      pic_name: "Lina",
+      obligation: "DEMO Logo backdrop utama & 3x ad-libs MC",
+      pic_name: "DEMO Lina",
       due_date: "2027-01-09",
       status: "PROSES",
       proof_url: "https://www.canva.com/design/DAG123456789/view",
@@ -272,7 +272,7 @@ test("Koordinasi Forda, Perizinan 39 HMD, Sponsor Deliverables, dan Paket Estafe
     sponsors: Array<{ sponsor_name: string }>;
   };
   expect(staffOps.forda.map((item) => item.region_name)).toEqual(["DEMO Forda Malang"]);
-  expect(staffOps.permits.map((item) => item.unit_name)).toEqual(["HMTC / Tower 2"]);
+  expect(staffOps.permits.map((item) => item.unit_name)).toEqual(["DEMO HMTC / Tower 2"]);
   expect(staffOps.sponsors.map((item) => item.sponsor_name)).toEqual(["DEMO PT Mitra Kampus"]);
 
   await expect(
@@ -315,4 +315,78 @@ test("Koordinasi Forda, Perizinan 39 HMD, Sponsor Deliverables, dan Paket Estafe
     forda: unknown[];
   };
   expect(afterDelete.forda).toHaveLength(0);
+});
+
+test("Pre-Approved Roster CSV mengaktifkan akun terverifikasi, mengantre akun baru, dan otomatis klaim saat OTP", async () => {
+  const { workspace, first, admin, expert, outsider } = await setup();
+  const futureUserId = randomUUID();
+  const futureEmail = `demo_future_${futureUserId}@student.its.ac.id`;
+
+  // Staff Ahli tidak boleh mengunggah roster
+  await expect(
+    asUser(expert, "select public.workspace_invites_bulk_save($1, $2) as result", [
+      workspace,
+      JSON.stringify([{ email: futureEmail, position: "STAFF", sub_event_id: first }]),
+    ]),
+  ).rejects.toThrow();
+
+  // Admin mengimpor 1 akun sudah terverifikasi (outsider) + 1 akun belum pernah login (futureEmail) + 1 email ilegal
+  const summary = (await asUser(admin, "select public.workspace_invites_bulk_save($1, $2) as result", [
+    workspace,
+    JSON.stringify([
+      { email: `demo_${outsider}@student.its.ac.id`, position: "STAFF_AHLI", sub_event_id: null },
+      { email: futureEmail, position: "STAFF", sub_event_id: first },
+      { email: "demo_invalid@gmail.com", position: "KADIV", sub_event_id: null },
+    ]),
+  ])) as { activated: number; queued: number; skipped: number; rejected: unknown[] };
+
+  expect(summary.activated).toBe(1);
+  expect(summary.queued).toBe(1);
+  expect(summary.skipped).toBe(0);
+  expect(summary.rejected).toHaveLength(1);
+
+  const pendingInvites = (await asUser(admin, "select public.workspace_invites_list($1) as result", [workspace])) as Array<{
+    id: string; email: string; position: string; sub_event_id: string | null;
+  }>;
+  expect(pendingInvites).toHaveLength(1);
+  expect(pendingInvites[0]).toMatchObject({ email: futureEmail, position: "STAFF", sub_event_id: first });
+
+  // Saat futureEmail selesai verifikasi OTP di auth.users, trigger otomatis mengaktifkan keanggotaannya
+  const db = new Client({ connectionString, statement_timeout: 7000 });
+  await db.connect();
+  try {
+    await db.query(
+      "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+      [futureUserId, futureEmail],
+    );
+  } finally {
+    await db.end();
+  }
+
+  const claimedAgain = (await asUser(futureUserId, "select public.workspace_claim_invites() as result", [])) as number;
+  expect(claimedAgain).toBe(0);
+
+  const afterClaimInvites = (await asUser(admin, "select public.workspace_invites_list($1) as result", [workspace])) as unknown[];
+  expect(afterClaimInvites).toHaveLength(0);
+
+  const roster = (await asUser(admin, "select public.workspace_roster($1) as result", [workspace])) as Array<{
+    id: string; position: string; sub_event_id: string | null;
+  }>;
+  expect(roster).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: outsider, position: "STAFF_AHLI", sub_event_id: null }),
+      expect.objectContaining({ id: futureUserId, position: "STAFF", sub_event_id: first }),
+    ]),
+  );
+
+  // Uji pencabutan undangan tertunda
+  const revokableEmail = `demo_revoke_${randomUUID()}@student.its.ac.id`;
+  await asUser(admin, "select public.workspace_invites_bulk_save($1, $2) as result", [
+    workspace,
+    JSON.stringify([{ email: revokableEmail, position: "WAKADIV", sub_event_id: null }]),
+  ]);
+  const toRevoke = (await asUser(admin, "select public.workspace_invites_list($1) as result", [workspace])) as Array<{ id: string }>;
+  expect(toRevoke).toHaveLength(1);
+  await asUser(admin, "select public.workspace_invite_revoke($1, $2) as result", [workspace, toRevoke[0].id]);
+  expect(await asUser(admin, "select public.workspace_invites_list($1) as result", [workspace])).toEqual([]);
 });

@@ -59,7 +59,7 @@ async function fixture() {
 
 test("maker-checker, idempotensi, isolasi, audit VOID, dan fallback 24 jam", async () => {
   const { workspace, otherWorkspace, maker, checker, expert, staff } = await fixture();
-  const category = await command(maker, workspace, "CATEGORY_CREATE", { name: "Sponsor", kind: "INCOME" });
+  const category = await command(maker, workspace, "CATEGORY_CREATE", { name: "DEMO Sponsor", kind: "INCOME" });
   const request = randomUUID();
   const receiptUrl = "https://drive.google.com/file/d/1DemoReceiptLink/view";
   const entry = { category, amount: "100000.25", day: "2026-12-05", note: "DEMO Sponsor", receipt_url: receiptUrl };
@@ -111,24 +111,24 @@ test("maker-checker, idempotensi, isolasi, audit VOID, dan fallback 24 jam", asy
 
 test("transfer serentak, target simpanan, dan pencatatan iuran", async () => {
   const { workspace, maker, checker, expert } = await fixture();
-  const expense = await command(maker, workspace, "CATEGORY_CREATE", { name: "Logistik", kind: "EXPENSE" });
-  const other = await command(maker, workspace, "CATEGORY_CREATE", { name: "Perjalanan", kind: "EXPENSE" });
-  const income = await command(maker, workspace, "CATEGORY_CREATE", { name: "Iuran", kind: "INCOME" });
-  const saving = await command(maker, workspace, "CATEGORY_CREATE", { name: "Simpanan", kind: "SETORAN" });
+  const expense = await command(maker, workspace, "CATEGORY_CREATE", { name: "DEMO Logistik", kind: "EXPENSE" });
+  const other = await command(maker, workspace, "CATEGORY_CREATE", { name: "DEMO Perjalanan", kind: "EXPENSE" });
+  const income = await command(maker, workspace, "CATEGORY_CREATE", { name: "DEMO Iuran", kind: "INCOME" });
+  const saving = await command(maker, workspace, "CATEGORY_CREATE", { name: "DEMO Simpanan", kind: "SETORAN" });
   const period = { start: "2026-12-01", end: "2026-12-31", amount: "100" };
-  const source = await command(maker, workspace, "BUDGET_CREATE", { ...period, category: expense, name: "Logistik" });
-  const destination = await command(maker, workspace, "BUDGET_CREATE", { ...period, category: other, name: "Perjalanan" });
-  await expect(command(maker, workspace, "BUDGET_CREATE", { ...period, category: expense, name: "Tumpang tindih" })).rejects.toThrow();
+  const source = await command(maker, workspace, "BUDGET_CREATE", { ...period, category: expense, name: "DEMO Logistik" });
+  const destination = await command(maker, workspace, "BUDGET_CREATE", { ...period, category: other, name: "DEMO Perjalanan" });
+  await expect(command(maker, workspace, "BUDGET_CREATE", { ...period, category: expense, name: "DEMO Tumpang tindih" })).rejects.toThrow();
   const spend = await command(expert, workspace, "TRANSACTION_SUBMIT", { category: expense, amount: "30", day: "2026-12-05", note: "DEMO belanja" });
   await command(checker, workspace, "APPROVE", { id: spend });
   const results = await Promise.allSettled([1, 2].map(() =>
     command(maker, workspace, "BUDGET_TRANSFER", { source, destination, amount: "40" })));
   expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
 
-  const goal = await command(maker, workspace, "GOAL_CREATE", { name: "Cadangan", amount: "200" });
+  const goal = await command(maker, workspace, "GOAL_CREATE", { name: "DEMO Cadangan", amount: "200" });
   const contribution = await command(expert, workspace, "TRANSACTION_SUBMIT", { category: saving, goal, amount: "25", day: "2026-12-05", note: "DEMO setoran" });
   await command(checker, workspace, "APPROVE", { id: contribution });
-  const due = await command(maker, workspace, "DUES_CREATE", { category: income, name: "Kas", amount: "50", members: [expert] });
+  const due = await command(maker, workspace, "DUES_CREATE", { category: income, name: "DEMO Kas", amount: "50", members: [expert] });
   const payment = { dues: due, member: expert, day: "2026-12-05" };
   const pending = await command(maker, workspace, "DUES_PAYMENT", payment);
   await expect(command(maker, workspace, "DUES_PAYMENT", payment)).rejects.toThrow();
@@ -153,11 +153,11 @@ test("transfer serentak, target simpanan, dan pencatatan iuran", async () => {
   await command(checker, workspace, "VOID", { id: finalEntry, reason: "DEMO koreksi setoran" });
   expect((await read(expert, workspace, true)).goals).toEqual([expect.objectContaining({ id: goal, completed: false })]);
 
-  await expect(command(maker, workspace, "BUDGET_UPDATE", { id: source, name: "Revisi", amount: "29" })).rejects.toThrow();
-  await command(maker, workspace, "BUDGET_UPDATE", { id: source, name: "Revisi", amount: "65" });
+  await expect(command(maker, workspace, "BUDGET_UPDATE", { id: source, name: "DEMO Revisi", amount: "29" })).rejects.toThrow();
+  await command(maker, workspace, "BUDGET_UPDATE", { id: source, name: "DEMO Revisi", amount: "65" });
   await command(maker, workspace, "BUDGET_ARCHIVE", { id: source });
   await expect(command(maker, workspace, "BUDGET_TRANSFER", { source, destination, amount: "1" })).rejects.toThrow();
-  const detail = await command(maker, workspace, "DETAIL_CREATE", { category: expense, name: "Konsumsi" });
+  const detail = await command(maker, workspace, "DETAIL_CREATE", { category: expense, name: "DEMO Konsumsi" });
   await command(maker, workspace, "DETAIL_ARCHIVE", { id: detail });
   await expect(command(expert, workspace, "TRANSACTION_SUBMIT", {
     category: expense, detail, amount: "5", day: "2026-12-05", note: "DEMO arsip",

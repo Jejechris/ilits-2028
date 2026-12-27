@@ -696,3 +696,72 @@ html[data-rail-pinned="true"] .rail-label {
   html[data-rail-pinned="true"] .workspace-shell { display: block; }
   html[data-rail-pinned="true"] .workspace-rail { width: 100%; }
 }
+
+.offline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding: .6rem var(--content-pad);
+  background: var(--warning-surface);
+  color: var(--warning);
+  border-bottom: 1px solid #e6c68a;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.event-offline-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .6rem;
+  padding: .22rem .65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.roster-import-wrap {
+  display: grid;
+  gap: .75rem;
+  padding-top: .45rem;
+}
+
+.roster-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.roster-file-btn {
+  cursor: pointer;
+}
+
+.roster-preview {
+  display: grid;
+  gap: .35rem;
+  padding: .6rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.roster-error-list {
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  font-size: .84rem;
+}
+
+.roster-pending {
+  display: grid;
+  gap: .45rem;
+  margin-top: .35rem;
+}
+
+.roster-pending h3 {
+  font-size: .95rem;
+  margin: 0;
+}

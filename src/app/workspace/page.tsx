@@ -7,6 +7,8 @@ import { NameForm } from "./workspace-forms";
 
 export default async function WorkspacePage() {
   const { supabase, user } = await requireItsSession();
+  // Aktifkan otomatis undangan pre-approved roster yang tertunda (idempoten).
+  await supabase.rpc("workspace_claim_invites");
   const { data, error } = await supabase
     .from("workspace_members")
     .select("workspace_id, role, position, workspace_kind, workspaces!inner(name)")

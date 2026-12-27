@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { requireItsSession } from "@/modules/access/server";
 import { eventFields, vipStatuses, type EventCommand, type EventScope, type VipStatus } from "@/modules/events/types";
 
@@ -51,7 +52,7 @@ export async function saveEvent(
       : "Perubahan belum tersimpan. Periksa isian dan coba lagi.";
     return { ...failure, error: message };
   }
-  return { request: state.request, message: "Perubahan tersimpan." };
+  return { request: randomUUID(), attempt: (state.attempt ?? 0) + 1, message: "Perubahan tersimpan." };
 }
 
 export async function saveVip(
@@ -77,7 +78,7 @@ export async function saveVip(
     if (error) {
       return { ...failure, error: ["P0001", "42501"].includes(error.code) ? error.message : "Data VIP belum dapat dihapus." };
     }
-    return { message: "Data VIP dihapus." };
+    return { attempt: (state.attempt ?? 0) + 1, message: "Data VIP dihapus." };
   }
 
   if (!vipStatuses.includes(statusRaw as VipStatus)) {
@@ -111,5 +112,5 @@ export async function saveVip(
     return { ...failure, error: message };
   }
 
-  return { message: id ? "Status VIP diperbarui." : "Tamu VIP ditambahkan." };
+  return { attempt: (state.attempt ?? 0) + 1, message: id ? "Status VIP diperbarui." : "Tamu VIP ditambahkan." };
 }

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f1f38" />
+  <title>Mode Baca Offline — INI LHO ITS! 2028</title>
+  <style>
+    :root {
+      --ink: #13233b;
+      --muted: #506078;
+      --brand: #1a4b9c;
+      --navy: #0f1f38;
+      --paper: #f4f1ea;
+      --surface: #fffdfa;
+      --line: #d9d1c2;
+      --accent: #c8532b;
+      --success: #0f6e56;
+      --success-bg: #e1f3ec;
+      --warn: #a1520a;
+      --warn-bg: #fef0d5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.55;
+    }
+    header {
+      background: var(--navy);
+      color: #fffdfa;
+      padding: 1rem clamp(1rem, 4vw, 2.5rem);
+      border-bottom: 3px solid var(--accent);
+    }
+    header h1 { margin: .25rem 0 0; font-size: 1.45rem; letter-spacing: -.02em; }
+    header p { margin: .25rem 0 0; color: #c7d5ec; font-size: .9rem; }
+    main {
+      max-width: 60rem;
+      margin: 0 auto;
+      padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .65rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: .9rem 1.1rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .6rem;
+    }
+    button, a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.75rem;
+      padding: .5rem 1rem;
+      border-radius: .4rem;
+      font-weight: 650;
+      font-size: .9rem;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid var(--brand);
+      background: var(--brand);
+      color: #fff;
+    }
+    a.btn-sec {
+      background: var(--surface);
+      color: var(--brand);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .6rem;
+      padding: 1.15rem;
+      display: grid;
+      gap: .9rem;
+    }
+    .card h2 { margin: 0; font-size: 1.2rem; }
+    .meta { font-size: .84rem; color: var(--muted); }
+    .grid-2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+    li { padding: .6rem .75rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
+    .pill {
+      display: inline-block;
+      padding: .12rem .5rem;
+      border-radius: 9999px;
+      font-size: .75rem;
+      font-weight: 700;
+    }
+    .pill-ready { background: var(--success-bg); color: var(--success); }
+    .pill-pending { background: var(--warn-bg); color: var(--warn); }
+    .empty { padding: 1.5rem; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: .6rem; background: var(--surface); }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>INI LHO ITS! 2028</strong> · Mode Baca Offline Lapangan</div>
+    <h1>Salinan Rundown, Pos, &amp; VIP Tersimpan</h1>
+    <p>Hanya menampilkan arsip lapangan read-only yang pernah kamu buka saat online. Data kas keuangan tidak pernah disimpan offline.</p>
+  </header>
+  <main>
+    <div class="toolbar">
+      <span id="conn-state" class="meta">Memeriksa koneksi…</span>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+        <button type="button" onclick="window.location.reload()">Coba sambung ulang</button>
+        <a class="btn btn-sec" href="/workspace">Ke Workspace</a>
+      </div>
+    </div>
+    <div id="snapshots"></div>
+  </main>
+  <script>
+    (function () {
+      var KEY = "ilits_event_field_snapshots_v1";
+      var conn = document.getElementById("conn-state");
+      function updateConn() {
+        conn.textContent = navigator.onLine
+          ? "Koneksi kembali tersambung. Kamu bisa membuka workspace live sekarang."
+          : "Sedang offline — menampilkan salinan terakhir dari perangkat ini.";
+      }
+      updateConn();
+      window.addEventListener("online", updateConn);
+      window.addEventListener("offline", updateConn);
+
+      var root = document.getElementById("snapshots");
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+      var list = [];
+      try {
+        var raw = localStorage.getItem(KEY);
+        var parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) list = parsed;
+      } catch (e) { list = []; }
+
+      if (!list.length) {
+        root.innerHTML = '<div class="empty"><strong>Belum ada snapshot sub-event tersimpan di perangkat ini.</strong><p>Buka halaman Event Hub sub-event saat online agar rundown, daftar pos, dan tamu VIP otomatis tersimpan untuk dibaca offline saat Hari-H.</p></div>';
+        return;
+      }
+
+      var vipLabels = {
+        NOT_ARRIVED: "Belum hadir",
+        OTW: "Menuju lokasi",
+        HOLDING_ROOM: "Holding room",
+        BACKSTAGE: "Backstage",
+        ON_STAGE: "Di panggung",
+        DONE: "Selesai"
+      };
+
+      root.innerHTML = list.map(function (snap) {
+        var savedText = snap.savedAt ? new Date(snap.savedAt).toLocaleString("id-ID") : "-";
+        var rundownHtml = (snap.rundown && snap.rundown.length)
+          ? snap.rundown.map(function (r) {
+              return "<li><strong>" + esc(r.start) + (r.end ? " – " + esc(r.end) : "") + "</strong> · " + esc(r.title) +
+                (r.station ? "<div class='meta'>Pos: " + esc(r.station) + "</div>" : "") +
+                (r.note ? "<div class='meta'>" + esc(r.note) + "</div>" : "") + "</li>";
+            }).join("")
+          : "<li class='meta'>Belum ada slot rundown.</li>";
+
+        var stationsHtml = (snap.stations && snap.stations.length)
+          ? snap.stations.map(function (st) {
+              return "<li><strong>" + esc(st.name) + "</strong> <span class='pill " + (st.ready ? "pill-ready" : "pill-pending") + "'>" + (st.ready ? "Siap" : "Belum siap") + "</span>" +
+                (st.location ? "<div class='meta'>" + esc(st.location) + "</div>" : "") + "</li>";
+            }).join("")
+          : "<li class='meta'>Belum ada pos lapangan.</li>";
+
+        var vipsHtml = (snap.vips && snap.vips.length)
+          ? snap.vips.map(function (v) {
+              return "<li><strong>" + esc(v.name) + "</strong> (" + esc(v.role) + ") · <span class='pill pill-pending'>" + esc(vipLabels[v.status] || v.status) + "</span>" +
+                "<div class='meta'>" + (v.lo_name ? "LO: " + esc(v.lo_name) + " · " : "") + (v.location ? "Lokasi: " + esc(v.location) : "Lokasi belum diisi") + "</div></li>";
+            }).join("")
+          : "<li class='meta'>Belum ada tamu VIP tercatat.</li>";
+
+        return "<section class='card'>" +
+          "<div><div class='meta'>" + esc(snap.workspaceName) + (snap.eventDate ? " · Tanggal " + esc(snap.eventDate) : "") + "</div>" +
+          "<h2>" + esc(snap.eventName) + "</h2>" +
+          "<div class='meta'>Disimpan offline: " + esc(savedText) + "</div></div>" +
+          "<div><h3>Rundown WIB</h3><ul>" + rundownHtml + "</ul></div>" +
+          "<div class='grid-2'><div><h3>Pos Lapangan</h3><ul>" + stationsHtml + "</ul></div>" +
+          "<div><h3>Tamu VIP &amp; Pembicara</h3><ul>" + vipsHtml + "</ul></div></div>" +
+          "</section>";
+      }).join("");
+    })();
+  </script>
+</body>
+</html>

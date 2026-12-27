@@ -1,19 +1,32 @@
 "use client";
 
-import { useActionState, useEffect, useId } from "react";
+import { useActionState, useEffect, useId, useRef, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
 import { vipStatuses, vipStatusLabels, type EventScope, type VipTracker } from "@/modules/events/types";
 import { saveVip } from "./actions";
 
+function useVipSoftRefresh(attempt?: number, message?: string) {
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+  const lastRefreshed = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!message || attempt === undefined || lastRefreshed.current === attempt) return;
+    lastRefreshed.current = attempt;
+    startTransition(() => {
+      router.replace("?view=vip#event-vip");
+      router.refresh();
+    });
+  }, [attempt, message, router]);
+
+  return refreshing;
+}
+
 export function VipCreateForm({ scope }: { scope: EventScope }) {
   const [state, submit, pending] = useActionState(saveVip.bind(null, scope), {});
   const base = useId();
-  const saved = Boolean(state.message);
-
-  useEffect(() => {
-    if (!saved) return;
-    window.location.replace("?view=vip#event-vip");
-  }, [saved]);
+  const refreshing = useVipSoftRefresh(state.attempt, state.message);
 
   return (
     <form action={submit} className="team-form event-form">
@@ -70,7 +83,7 @@ export function VipCreateForm({ scope }: { scope: EventScope }) {
         </div>
       </div>
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-      <button className="primary" disabled={pending || saved}>
+      <button className="primary" disabled={pending || refreshing}>
         {pending ? "Menyimpan…" : "Tambah tamu VIP"}
       </button>
     </form>
@@ -80,12 +93,7 @@ export function VipCreateForm({ scope }: { scope: EventScope }) {
 export function VipUpdateForm({ scope, vip }: { scope: EventScope; vip: VipTracker }) {
   const [state, submit, pending] = useActionState(saveVip.bind(null, scope), {});
   const base = useId();
-  const saved = Boolean(state.message);
-
-  useEffect(() => {
-    if (!saved) return;
-    window.location.replace("?view=vip#event-vip");
-  }, [saved]);
+  const refreshing = useVipSoftRefresh(state.attempt, state.message);
 
   return (
     <form action={submit} className="vip-inline-form">
@@ -121,7 +129,7 @@ export function VipUpdateForm({ scope, vip }: { scope: EventScope; vip: VipTrack
         </div>
       </div>
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-      <button className="secondary" disabled={pending || saved}>
+      <button className="secondary" disabled={pending || refreshing}>
         {pending ? "Menyimpan…" : "Perbarui posisi"}
       </button>
     </form>
@@ -130,19 +138,14 @@ export function VipUpdateForm({ scope, vip }: { scope: EventScope; vip: VipTrack
 
 export function VipDeleteForm({ scope, vipId }: { scope: EventScope; vipId: string }) {
   const [state, submit, pending] = useActionState(saveVip.bind(null, scope), {});
-  const saved = Boolean(state.message);
-
-  useEffect(() => {
-    if (!saved) return;
-    window.location.replace("?view=vip#event-vip");
-  }, [saved]);
+  const refreshing = useVipSoftRefresh(state.attempt, state.message);
 
   return (
     <form action={submit} className="vip-delete-form">
       <input type="hidden" name="action" value="DELETE" />
       <input type="hidden" name="id" value={vipId} />
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-      <button className="secondary team-danger" disabled={pending || saved}>
+      <button className="secondary team-danger" disabled={pending || refreshing}>
         {pending ? "Menghapus…" : "Hapus tamu"}
       </button>
     </form>

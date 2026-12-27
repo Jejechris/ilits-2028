@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
 import { actionLabels, type Category, type FinanceAction, type Named } from "@/modules/finance/types";
 import { writeFinance } from "./actions";
@@ -33,17 +34,21 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
   const [selected, setSelected] = useState<{ revision: string; id: string }>();
   const category = transaction?.categories.find(({ id }) =>
     id === (selected?.revision === revision ? selected.id : state.values?.category));
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+  const lastRefreshed = useRef<string | undefined>(undefined);
   const id = useId();
   const needsGoal = category?.kind === "SETORAN" && Boolean(transaction?.goals.length);
-  const saved = Boolean(state.message);
   useEffect(() => {
-    if (!saved) return;
-    if (action === "TRANSACTION_SUBMIT") {
-      window.location.replace("?view=transaksi");
-      return;
-    }
-    window.location.reload();
-  }, [saved, action]);
+    if (!state.message || lastRefreshed.current === revision) return;
+    lastRefreshed.current = revision;
+    startTransition(() => {
+      if (action === "TRANSACTION_SUBMIT") {
+        router.replace("?view=transaksi");
+      }
+      router.refresh();
+    });
+  }, [state.message, revision, action, router]);
 
   return (
     <form action={submit} className={compact ? "finance-form compact" : "finance-form"}>
@@ -123,7 +128,7 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
       </div>
       <div className="finance-submit">
         <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-        <button className={compact && action !== "APPROVE" ? "secondary" : "primary"} disabled={pending || saved}>
+        <button className={compact && action !== "APPROVE" ? "secondary" : "primary"} disabled={pending || refreshing}>
           {pending ? "Menyimpan…" : submitLabel ?? actionLabels[action]}
         </button>
       </div>

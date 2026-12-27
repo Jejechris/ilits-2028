@@ -5,6 +5,7 @@ import { requireWorkspace } from "@/modules/access/server";
 import { getJakartaCountdown } from "@/modules/event/rundown-utils";
 import { feedKindLabels } from "@/modules/feed/types";
 import { MemberForm, NameForm, RemoveMemberForm } from "../workspace-forms";
+import { RosterImportPanel } from "./roster-import";
 
 function formatShortRupiah(raw: string): string {
   const value = Number(raw);
@@ -27,9 +28,10 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
   const admin = can(membership, workspaceId, "workspace.manage");
   // Muat ringkasan dan daftar secara paralel dalam satu render atomik agar
   // tidak memicu layout shift atau konflik transisi Suspense saat form mutasi disegarkan.
-  const [subEvents, roster, financeSummary, docsList, feedList] = await Promise.all([
+  const [subEvents, roster, invites, financeSummary, docsList, feedList] = await Promise.all([
     supabase.from("event_sub_events").select("id, name, event_date").eq("workspace_id", workspaceId).order("name"),
     admin ? supabase.rpc("workspace_roster", { p_workspace: workspaceId }) : null,
+    admin ? supabase.rpc("workspace_invites_list", { p_workspace: workspaceId }) : null,
     supabase.rpc("finance_summary", { p_workspace: workspaceId }),
     supabase.rpc("docs_list", { p_workspace: workspaceId }),
     supabase.rpc("feed_list", { p_workspace: workspaceId, p_limit: 1 }),
@@ -170,6 +172,11 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
               <p className="team-muted">Anggota perlu masuk dengan email ITS sekali untuk memverifikasi akunnya.</p>
               <MemberForm workspace={workspaceId} events={events} />
             </details>
+            <RosterImportPanel
+              workspaceId={workspaceId}
+              events={events}
+              initialInvites={invites?.data ?? []}
+            />
           </section>
         )}
       </div>

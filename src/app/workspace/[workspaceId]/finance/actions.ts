@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { financeFields, isGoogleReceiptUrl, type FinanceAction } from "@/modules/finance/types";
 
@@ -47,9 +48,10 @@ export async function writeFinance(
     return { ...failure, error: message };
   }
 
-  // Selesaikan mutasi lebih dahulu lalu segarkan daftar di klien agar transisi useActionState tidak tertahan.
+  // Selesaikan mutasi lebih dahulu dengan kunci idempoten baru agar soft refresh klien bisa langsung dipakai ulang.
   return {
-    request: state.request,
+    request: randomUUID(),
+    attempt: (state.attempt ?? 0) + 1,
     message: action === "TRANSACTION_SUBMIT" ? "Transaksi tersimpan." : "Perubahan tersimpan.",
   };
 }

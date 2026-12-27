@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { RouteLink } from "@/components/route-link";
 import { Brand } from "@/components/brand";
 import { CommandPalette } from "@/components/command-palette";
+import { LogoutForm, PwaRegister } from "@/components/pwa-register";
+import { RouteLink } from "@/components/route-link";
 import { logout } from "./actions";
 import "./workspace.css";
 
@@ -19,10 +20,11 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           <div className="app-top-right">
             <CommandPalette />
             <span className="header-status-chip"><span className="status-dot" aria-hidden="true" />ITS Terverifikasi</span>
-            <form action={logout}><button className="plain-button header-logout">Keluar</button></form>
+            <LogoutForm action={logout} />
           </div>
         </div>
       </header>
+      <PwaRegister />
       {children}
     </div>
   );

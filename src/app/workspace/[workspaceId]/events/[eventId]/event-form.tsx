@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
 import type { EventCommand, EventScope } from "@/modules/events/types";
 import { saveEvent } from "./actions";
@@ -23,23 +24,28 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
   const revision = `${state.request}:${state.attempt ?? 0}`;
   const [selection, setSelection] = useState<{ revision: string; value: string }>();
   const selected = selection?.revision === revision ? selection.value : state.values?.progress_mode;
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+  const lastRefreshed = useRef<string | undefined>(undefined);
   const base = useId();
   useEffect(() => {
-    if (!state.message) return;
-    // Finish the mutation before replacing its form with the updated list.
-    if (!new URLSearchParams(window.location.search).has("open")) {
-      window.location.reload();
-      return;
-    }
-    if (command === "EVENT_DATE_SET") {
-      const currentView = new URLSearchParams(window.location.search).get("view");
-      window.location.replace(currentView ? `?view=${encodeURIComponent(currentView)}` : window.location.pathname);
-      return;
-    }
-    const destination = command === "RUNDOWN_SAVE" ? "rundown#event-rundown"
-      : command.startsWith("STATION_") ? "pos#event-stations" : "progres#event-progress";
-    window.location.replace(`?view=${destination}`);
-  }, [state.message, command]);
+    if (!state.message || lastRefreshed.current === revision) return;
+    lastRefreshed.current = revision;
+    startTransition(() => {
+      const search = new URLSearchParams(window.location.search);
+      if (search.has("open")) {
+        if (command === "EVENT_DATE_SET") {
+          const currentView = search.get("view");
+          router.replace(currentView ? `?view=${encodeURIComponent(currentView)}` : window.location.pathname);
+        } else {
+          const destination = command === "RUNDOWN_SAVE" ? "rundown#event-rundown"
+            : command.startsWith("STATION_") ? "pos#event-stations" : "progres#event-progress";
+          router.replace(`?view=${destination}`);
+        }
+      }
+      router.refresh();
+    });
+  }, [state.message, revision, command, router]);
 
   return (
     <form action={action} className="team-form event-form">
@@ -90,7 +96,7 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
         </div>
       )}
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-      <button disabled={pending || Boolean(state.message)} className={command === "STATION_CHECK" || hidden.approve === "false" ? "secondary" : "primary"}>
+      <button disabled={pending || refreshing} className={command === "STATION_CHECK" || hidden.approve === "false" ? "secondary" : "primary"}>
         {pending ? "Menyimpan…" : label}
       </button>
     </form>

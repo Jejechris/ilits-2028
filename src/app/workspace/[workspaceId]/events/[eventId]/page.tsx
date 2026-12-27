@@ -5,8 +5,10 @@ import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
 import { getJakartaCountdown } from "@/modules/event/rundown-utils";
+import { buildEventFieldSnapshot } from "@/modules/events/offline-cache";
 import { EventDisclosure } from "./disclosure";
 import { EventForm } from "./event-form";
+import { EventOfflineSync } from "./offline-sync";
 import { Progress } from "./progress";
 import { Rundown, Stations } from "./plan";
 import { VipSection } from "./vip";
@@ -67,6 +69,19 @@ export default async function EventPage({ params, searchParams }: {
         </div>
         <div className="event-header-meta">
           <p className="team-muted">{positionLabels[membership.position]}</p>
+          {detail && (
+            <EventOfflineSync
+              snapshot={buildEventFieldSnapshot({
+                workspaceId,
+                workspaceName: name,
+                eventId,
+                eventName: event.data.name,
+                eventDate: event.data.event_date,
+                detail,
+                vips,
+              })}
+            />
+          )}
           {admin && (
             <EventDisclosure
               label={event.data.event_date ? "Ubah tanggal acara" : "Atur tanggal acara"}

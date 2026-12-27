@@ -42,7 +42,11 @@ Lakukan bootstrap sekali per workspace. Setelah itu Kadiv dan Wakadiv mengurus a
 
 RLS membatasi pembacaan workspace ke anggota dengan email ITS terverifikasi. Pilih nama workspace dari halaman awal untuk membuka keuangan. Staff hanya melihat total masuk, total keluar, dan saldo berjalan. Staff Ahli dapat membaca detail dan mengajukan transaksi. Kadiv dan Wakadiv mengurus kategori, anggaran, transfer limit, target, dan iuran.
 
-Di `Kelola workspace`, admin dapat menambah anggota yang sudah memverifikasi email ITS, mengganti jabatan atau penugasan, dan mencabut akses. Staff ditugaskan ke satu sub-event organisasi. Staff Ahli dan admin melihat semua sub-event di workspace, sedangkan Staff lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi ditolak.
+Di `Kelola workspace`, admin dapat menambah anggota yang sudah memverifikasi email ITS, mengimpor **Pre-Approved Roster (.csv / tempel dari Google Sheets)** hingga 350 baris agar panitia baru otomatis aktif begitu menyelesaikan login OTP pertama, mengganti jabatan atau penugasan, dan mencabut akses. Staff ditugaskan ke satu sub-event organisasi. Staff Ahli dan admin melihat semua sub-event di workspace, sedangkan Staff lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi ditolak.
+
+## Mode Baca Offline PWA (Ketahanan Sinyal Hari-H)
+
+Platform dilengkapi Web App Manifest (`manifest.ts`), ikon PWA 192×192 & 512×512 (`public/icons/`), Service Worker (`public/sw.js`), dan halaman pembaca offline (`public/offline.html`). Saat membuka Event Hub dalam kondisi online, salinan read-only **rundown WIB, pos lapangan, dan tamu VIP** otomatis tersimpan di perangkat agar tetap bisa dibuka ketika sinyal kampus drop di Hari-H. Demi keamanan, data keuangan **tidak pernah** di-cache offline, dan seluruh snapshot perangkat langsung dihapus saat panitia menekan **Keluar**.
 
 Setiap akun ITS terverifikasi dapat membuat satu workspace personal. Hanya pemilik yang dapat membukanya, dan transaksi pribadi langsung dicatat dengan audit `PERSONAL_RECORD`. Iuran dan pengelolaan anggota tersedia di workspace organisasi.
 

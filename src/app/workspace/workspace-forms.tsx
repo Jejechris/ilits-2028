@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
 import { organizationPositions } from "@/modules/access/organization-positions";
 import { positionLabels, type OrganizationPosition } from "@/modules/access/policy";
@@ -12,14 +13,30 @@ function Feedback({ state }: { state: WorkspaceFormState }) {
   return <FormNotice error={state.error} message={state.message} revision={state.revision} />;
 }
 
+/**
+ * Menyegarkan Server Component secara halus (soft refresh) setelah mutasi berhasil
+ * tanpa full-page reload dan tetap mempertahankan panel <details> yang terbuka.
+ */
+function useSoftRefreshOnSuccess(revision?: number, message?: string) {
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+  const lastRefreshed = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!message || revision === undefined || lastRefreshed.current === revision) return;
+    lastRefreshed.current = revision;
+    startTransition(() => {
+      router.refresh();
+    });
+  }, [message, revision, router]);
+
+  return refreshing;
+}
+
 export function NameForm({ workspace }: { workspace?: string }) {
   const [state, action, pending] = useActionState(workspace ? createSubEvent.bind(null, workspace) : createPersonal, {});
   const id = useId();
-  const reloading = Boolean(workspace && state.message);
-
-  useEffect(() => {
-    if (reloading) window.location.reload();
-  }, [reloading]);
+  const refreshing = useSoftRefreshOnSuccess(state.revision, workspace ? state.message : undefined);
 
   return (
     <form action={action} className="team-form">
@@ -28,7 +45,7 @@ export function NameForm({ workspace }: { workspace?: string }) {
         <input id={id} name="name" minLength={1} maxLength={120} defaultValue={state.value ?? ""} required />
       </div>
       <Feedback state={state} />
-      <button className="primary" disabled={pending || reloading}>{pending ? "Menyimpan…" : workspace ? "Tambah sub-event" : "Buat workspace personal"}</button>
+      <button className="primary" disabled={pending || refreshing}>{pending ? "Menyimpan…" : workspace ? "Tambah sub-event" : "Buat workspace personal"}</button>
     </form>
   );
 }
@@ -71,43 +88,26 @@ export function MemberForm({ workspace, events, member }: {
 }) {
   const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member?.id ?? null, false), {});
   const values = state.values ?? { email: "", position: member?.position ?? "", subEvent: member?.sub_event_id ?? "" };
-  const reloading = Boolean(state.message);
-
-  useEffect(() => {
-    if (!reloading) return;
-    if (!member) {
-      if (new URLSearchParams(window.location.search).get("open") === "invite") {
-        window.location.reload();
-      } else {
-        window.location.replace("?open=invite");
-      }
-      return;
-    }
-    window.location.reload();
-  }, [reloading, member]);
+  const refreshing = useSoftRefreshOnSuccess(state.revision, state.message);
 
   return (
     <form action={action} className="team-form">
       <MemberInputs key={state.revision ?? 0} events={events} existing={Boolean(member)} values={values} />
       <Feedback state={state} />
-      <button className="primary" disabled={pending || reloading}>{pending ? "Menyimpan…" : member ? "Simpan keanggotaan" : "Tambah anggota"}</button>
+      <button className="primary" disabled={pending || refreshing}>{pending ? "Menyimpan…" : member ? "Simpan keanggotaan" : "Tambah anggota"}</button>
     </form>
   );
 }
 
 export function RemoveMemberForm({ workspace, member }: { workspace: string; member: string }) {
   const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member, true), {});
-  const reloading = Boolean(state.message);
-
-  useEffect(() => {
-    if (reloading) window.location.reload();
-  }, [reloading]);
+  const refreshing = useSoftRefreshOnSuccess(state.revision, state.message);
 
   return (
     <form action={action} className="team-form">
       <p className="team-muted">Anggota akan kehilangan akses ke workspace dan sub-event terkait.</p>
       <Feedback state={state} />
-      <button className="secondary team-danger" disabled={pending || reloading}>{pending ? "Mencabut…" : "Cabut akses anggota"}</button>
+      <button className="secondary team-danger" disabled={pending || refreshing}>{pending ? "Mencabut…" : "Cabut akses anggota"}</button>
     </form>
   );
 }
