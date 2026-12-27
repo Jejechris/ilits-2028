@@ -55,6 +55,7 @@ export const requireWorkspace = cache(async (workspaceId: string): Promise<Resol
   const { data, error } = await supabase.rpc("workspace_context", { p_workspace: workspaceId });
   if (error) {
     if (error.code === "42501") redirect("/login");
+    console.error("[requireWorkspace]", error.code, error.message);
     throw new Error("Keanggotaan workspace belum dapat dimuat.");
   }
   if (!data) notFound();
