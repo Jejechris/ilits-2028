@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 
 export function EventDisclosure({ label, children, quiet = false, view, panel, opened }: {
   label: string; children: ReactNode; quiet?: boolean; view: string; panel: string; opened?: string;
@@ -10,9 +10,9 @@ export function EventDisclosure({ label, children, quiet = false, view, panel, o
 
   return (
     <div className={quiet ? "event-disclosure event-disclosure-quiet" : "team-panel event-disclosure"}>
-      <Link prefetch={false} href={open ? href : `${href}#${id}`} className="event-disclosure-toggle" aria-expanded={open} aria-controls={id}>
+      <RouteLink href={open ? href : `${href}#${id}`} className="event-disclosure-toggle" aria-expanded={open} aria-controls={id}>
         <span aria-hidden="true">{open ? "−" : "+"}</span>{label}
-      </Link>
+      </RouteLink>
       <div id={id} hidden={!open}>{open ? children : null}</div>
     </div>
   );

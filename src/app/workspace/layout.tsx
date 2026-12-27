@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 import { Brand } from "@/components/brand";
 import { CommandPalette } from "@/components/command-palette";
 import { logout } from "./actions";
@@ -12,7 +12,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
       <header className="app-top">
         <div className="app-top-inner">
           <div className="app-top-left">
-            <Link href="/workspace" prefetch={false} className="brand-link"><Brand /></Link>
+            <RouteLink href="/workspace" className="brand-link"><Brand /></RouteLink>
             <span className="header-sep" aria-hidden="true">/</span>
             <span className="header-context">Operasional Panitia</span>
           </div>

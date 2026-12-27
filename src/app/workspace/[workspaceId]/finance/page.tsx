@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
@@ -83,9 +83,9 @@ export default async function FinancePage({ params, searchParams }: {
   return (
     <main id="konten" className="finance page-surface" tabIndex={-1}>
       <header className="finance-header page-heading">
-        <Link href={personal ? "/workspace" : `/workspace/${workspaceId}`} prefetch={false} className="finance-back">
+        <RouteLink href={personal ? "/workspace" : `/workspace/${workspaceId}`} className="finance-back">
           {personal ? "Semua workspace" : "Beranda workspace"}
-        </Link>
+        </RouteLink>
         <h1>Keuangan</h1>
         <p>{name} · {positionLabels[membership.position]}</p>
       </header>

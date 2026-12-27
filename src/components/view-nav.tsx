@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RouteLink } from "./route-link";
 
 export function ViewNav({ label, current, views }: {
   label: string; current: string;
@@ -7,7 +7,7 @@ export function ViewNav({ label, current, views }: {
   return (
     <nav className="module-tabs" aria-label={label}>
       {views.map(({ id, label: title }) => (
-        <Link key={id} href={`?view=${id}`} prefetch={false} aria-current={id === current ? "page" : undefined}>{title}</Link>
+        <RouteLink key={id} href={`?view=${id}`} aria-current={id === current ? "page" : undefined}>{title}</RouteLink>
       ))}
     </nav>
   );

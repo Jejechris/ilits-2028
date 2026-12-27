@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RailPinButton } from "@/components/command-palette";
+import { RouteLink } from "@/components/route-link";
 
 function NavIcon({ name }: { name: string }) {
   const props = {
@@ -50,34 +50,34 @@ export function WorkspaceNav({ workspace, personal, admin }: { workspace: string
   return (
     <nav className="rail-nav" aria-label={personal ? "Workspace personal" : "Workspace organisasi"}>
       {!personal && <>
-        <Link href={base} prefetch={false} aria-current={active === "home" ? "page" : undefined}>
+        <RouteLink href={base} aria-current={active === "home" ? "page" : undefined}>
           <NavIcon name="home" /><span className="rail-label">Ringkasan</span>
-        </Link>
-        <Link href={`${base}#sub-event`} prefetch={false} aria-current={active === "events" ? "location" : undefined}>
+        </RouteLink>
+        <RouteLink href={`${base}#sub-event`} aria-current={active === "events" ? "location" : undefined}>
           <NavIcon name="events" /><span className="rail-label">Sub-event</span>
-        </Link>
+        </RouteLink>
       </>}
-      <Link href={`${base}/finance`} prefetch={false} aria-current={active === "finance" ? "page" : undefined}>
+      <RouteLink href={`${base}/finance`} aria-current={active === "finance" ? "page" : undefined}>
         <NavIcon name="finance" /><span className="rail-label">Keuangan</span>
-      </Link>
+      </RouteLink>
       {!personal && <>
-        <Link href={`${base}/docs`} prefetch={false} aria-current={active === "docs" ? "page" : undefined}>
+        <RouteLink href={`${base}/docs`} aria-current={active === "docs" ? "page" : undefined}>
           <NavIcon name="docs" /><span className="rail-label">Dokumen</span>
-        </Link>
-        <Link href={`${base}/feed`} prefetch={false} aria-current={active === "feed" ? "page" : undefined}>
+        </RouteLink>
+        <RouteLink href={`${base}/feed`} aria-current={active === "feed" ? "page" : undefined}>
           <NavIcon name="feed" /><span className="rail-label">Pengumuman</span>
-        </Link>
-        <Link href={`${base}/ops`} prefetch={false} aria-current={active === "ops" ? "page" : undefined}>
+        </RouteLink>
+        <RouteLink href={`${base}/ops`} aria-current={active === "ops" ? "page" : undefined}>
           <NavIcon name="ops" /><span className="rail-label">Koordinasi</span>
-        </Link>
-        <Link href={`${base}/copilot`} prefetch={false} aria-current={active === "copilot" ? "page" : undefined}>
+        </RouteLink>
+        <RouteLink href={`${base}/copilot`} aria-current={active === "copilot" ? "page" : undefined}>
           <NavIcon name="copilot" /><span className="rail-label">AI Copilot</span>
-        </Link>
+        </RouteLink>
       </>}
       {admin && (
-        <Link href={`${base}#anggota`} prefetch={false}>
+        <RouteLink href={`${base}#anggota`}>
           <NavIcon name="members" /><span className="rail-label">Anggota</span>
-        </Link>
+        </RouteLink>
       )}
       <RailPinButton />
     </nav>

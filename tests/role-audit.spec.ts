@@ -19,6 +19,7 @@ interface RouteAudit {
   prefetchRequests: number;
   duplicateRequests: string[];
   pendingAtEnd: number;
+  blankMutations: number;
   scrollOverflowPx: number;
 }
 
@@ -119,12 +120,33 @@ async function auditStep(
 
   const started = Date.now();
   try {
+    // Pantau DOM sepanjang transisi rute untuk memastikan <main> tidak pernah hilang/nge-blank.
+    await page.evaluate(() => {
+      const w = window as unknown as { __ilitsBlankCount?: number; __ilitsBlankObs?: MutationObserver };
+      w.__ilitsBlankObs?.disconnect();
+      w.__ilitsBlankCount = 0;
+      const obs = new MutationObserver(() => {
+        const main = document.querySelector("main");
+        if (!main || main.innerText.trim().length === 0) {
+          w.__ilitsBlankCount = (w.__ilitsBlankCount ?? 0) + 1;
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      w.__ilitsBlankObs = obs;
+    });
+
     await navigate();
     const headingLocator = page.locator("main h1").first();
     await expect(headingLocator).toBeVisible();
     await expect(headingLocator).toContainText(expectedHeading);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(250);
+
+    const blankMutations = await page.evaluate(() => {
+      const w = window as unknown as { __ilitsBlankCount?: number; __ilitsBlankObs?: MutationObserver };
+      w.__ilitsBlankObs?.disconnect();
+      return w.__ilitsBlankCount ?? 0;
+    });
 
     const heading = (await headingLocator.innerText()).trim();
     const mainTextLen = await page.locator("main").innerText().then((t) => t.trim().length);
@@ -150,6 +172,7 @@ async function auditStep(
       prefetchRequests,
       duplicateRequests,
       pendingAtEnd: pending.size,
+      blankMutations,
       scrollOverflowPx,
     };
   } finally {
@@ -312,6 +335,36 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await rail.getByRole("link", { name: "AI Copilot" }).click();
         });
         allResults.push(copilot);
+
+        // Bukti mekanis Isu #1: pastikan indikator loading tipis useLinkStatus benar-benar muncul saat
+        // respons RSC tertahan singkat, tidak membuat halaman nge-blank, lalu hilang setelah selesai.
+        if (actor.key === "KADIV") {
+          let delayed = false;
+          const delayHandler = async (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
+            if (!delayed && route.request().url().includes("_rsc=")) {
+              delayed = true;
+              await new Promise((resolve) => setTimeout(resolve, 400));
+            }
+            await route.continue();
+          };
+          await page.route(`**/workspace/${workspace}/finance*`, delayHandler);
+          try {
+            const clickPromise = rail.getByRole("link", { name: "Keuangan" }).click();
+            await expect(page.locator('[data-route-loading="true"]')).toBeVisible({ timeout: 5_000 });
+            const mainVisibleWhilePending = await page.locator("main h1").first().isVisible();
+            expect(mainVisibleWhilePending).toBe(true);
+            await clickPromise;
+            await expect(page.locator("main h1").first()).toContainText(/Keuangan/);
+            await expect(page.locator('[data-route-loading="true"]')).toHaveCount(0);
+            console.log("[route-loading-proof]", JSON.stringify({
+              routeProgressShown: true,
+              mainVisibleWhilePending,
+              routeProgressCleared: true,
+            }));
+          } finally {
+            await page.unroute(`**/workspace/${workspace}/finance*`, delayHandler);
+          }
+        }
       } finally {
         await context.close();
       }
@@ -325,6 +378,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
       expect(row.httpErrors, `${row.role}/${row.module} httpErrors`).toEqual([]);
       expect(row.prefetchRequests, `${row.role}/${row.module} prefetchRequests`).toBe(0);
       expect(row.pendingAtEnd, `${row.role}/${row.module} pendingAtEnd`).toBe(0);
+      expect(row.blankMutations, `${row.role}/${row.module} blankMutations`).toBe(0);
       expect(row.scrollOverflowPx, `${row.role}/${row.module} scrollOverflowPx`).toBe(0);
     }
   } finally {

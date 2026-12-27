@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 import { redirect } from "next/navigation";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
@@ -22,7 +22,7 @@ export default async function DocsPage({ params }: { params: Promise<{ workspace
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
-        <Link className="workspace-link" prefetch={false} href={`/workspace/${workspaceId}`}>{name}</Link>
+        <RouteLink className="workspace-link" href={`/workspace/${workspaceId}`}>{name}</RouteLink>
         <h1>Dokumen &amp; Spreadsheet</h1>
         <p className="team-muted">{positionLabels[membership.position]} · Google tetap menjadi sumber kebenaran file</p>
       </header>

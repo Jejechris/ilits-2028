@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { ViewNav } from "@/components/view-nav";
@@ -54,7 +54,7 @@ export default async function EventPage({ params, searchParams }: {
   return (
     <main id="konten" className="team event-shell page-surface" tabIndex={-1}>
       <header className="event-header page-heading">
-        <Link className="workspace-link" prefetch={false} href={`/workspace/${workspaceId}#sub-event`}>{name}</Link>
+        <RouteLink className="workspace-link" href={`/workspace/${workspaceId}#sub-event`}>{name}</RouteLink>
         <div className="heading-title-row">
           <h1>{event.data.name}</h1>
           {countdown ? (

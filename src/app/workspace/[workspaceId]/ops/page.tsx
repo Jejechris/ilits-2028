@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 import { redirect } from "next/navigation";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
@@ -41,7 +41,7 @@ export default async function OpsPage({
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
-        <Link className="workspace-link" prefetch={false} href={`/workspace/${workspaceId}`}>{name}</Link>
+        <RouteLink className="workspace-link" href={`/workspace/${workspaceId}`}>{name}</RouteLink>
         <h1>Koordinasi &amp; Estafet</h1>
         <p className="team-muted">
           {positionLabels[membership.position]} · Forda &amp; Regional, Perizinan 39 HMD/Gedung, Deliverables Sponsor, dan Paket Estafet ILITS 2029

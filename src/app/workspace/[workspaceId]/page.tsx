@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 import { redirect } from "next/navigation";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
@@ -43,7 +43,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
-        <Link className="workspace-link" prefetch={false} href="/workspace">← Semua workspace</Link>
+        <RouteLink className="workspace-link" href="/workspace">← Semua workspace</RouteLink>
         <div className="heading-title-row">
           <h1>{name}</h1>
           <span className="role-pill">{positionLabels[membership.position]}</span>
@@ -51,7 +51,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
       </header>
 
       <section aria-label="Ringkasan operasional" className="overview-strip">
-        <Link className="overview-stat" prefetch={false} href={`/workspace/${workspaceId}/finance`}>
+        <RouteLink className="overview-stat" href={`/workspace/${workspaceId}/finance`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Saldo berjalan</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -62,7 +62,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
             {financeSummary.data ? formatShortRupiah(financeSummary.data.balance) : "—"}
           </strong>
           <span className="overview-stat-hint">Buka keuangan ↗</span>
-        </Link>
+        </RouteLink>
         <a className="overview-stat" href="#sub-event">
           <div className="stat-head-row">
             <span className="overview-stat-label">Sub-event aktif</span>
@@ -73,7 +73,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
           <strong className="overview-stat-value">{events.length}</strong>
           <span className="overview-stat-hint">Lihat daftar</span>
         </a>
-        <Link className="overview-stat" prefetch={false} href={`/workspace/${workspaceId}/docs`}>
+        <RouteLink className="overview-stat" href={`/workspace/${workspaceId}/docs`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Dokumen terhubung</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -82,8 +82,8 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
           </div>
           <strong className="overview-stat-value">{docsList.error ? "—" : docsCount}</strong>
           <span className="overview-stat-hint">Buka Explorer ↗</span>
-        </Link>
-        <Link className="overview-stat" prefetch={false} href={`/workspace/${workspaceId}/feed`}>
+        </RouteLink>
+        <RouteLink className="overview-stat" href={`/workspace/${workspaceId}/feed`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Pengumuman terbaru</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -96,14 +96,14 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
           <span className="overview-stat-pill">
             {latestFeed ? feedKindLabels[latestFeed.kind] : "Kosong"}
           </span>
-        </Link>
+        </RouteLink>
       </section>
 
       <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
-        <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/docs`}>Dokumen &amp; Sheets</Link>
-        <Link className="primary" prefetch={false} href={`/workspace/${workspaceId}/feed`}>Pengumuman</Link>
-        <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/ops`}>Koordinasi &amp; Estafet</Link>
-        <Link className="secondary" prefetch={false} href={`/workspace/${workspaceId}/copilot`}>Tanya AI Copilot</Link>
+        <RouteLink className="secondary" href={`/workspace/${workspaceId}/docs`}>Dokumen &amp; Sheets</RouteLink>
+        <RouteLink className="primary" href={`/workspace/${workspaceId}/feed`}>Pengumuman</RouteLink>
+        <RouteLink className="secondary" href={`/workspace/${workspaceId}/ops`}>Koordinasi &amp; Estafet</RouteLink>
+        <RouteLink className="secondary" href={`/workspace/${workspaceId}/copilot`}>Tanya AI Copilot</RouteLink>
       </div>
 
       <div className={admin ? "workspace-columns" : "workspace-columns workspace-columns-single"}>
@@ -119,12 +119,12 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
                   const countdown = event.event_date ? getJakartaCountdown(event.event_date) : null;
                   return (
                     <li key={event.id} className="sub-event-row">
-                      <Link className="workspace-link sub-event-link" prefetch={false} href={`/workspace/${workspaceId}/events/${event.id}`}>
+                      <RouteLink className="workspace-link sub-event-link" href={`/workspace/${workspaceId}/events/${event.id}`}>
                         <span>{event.name}</span>
                         <span className="sub-event-meta" aria-hidden="true">
                           {countdown ? `${countdown.label} · ↗` : "↗"}
                         </span>
-                      </Link>
+                      </RouteLink>
                     </li>
                   );
                 })}

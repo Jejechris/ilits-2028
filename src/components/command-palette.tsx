@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 export type CommandItem = {
@@ -34,6 +34,7 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [navigating, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -77,12 +78,16 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
     if (item.action) {
       item.action();
     } else if (item.href) {
-      router.push(item.href);
+      const target = item.href;
+      startTransition(() => {
+        router.push(target);
+      });
     }
   }
 
   return (
     <>
+      {navigating && <span className="route-progress-bar" data-route-loading="true" aria-hidden="true" />}
       <button
         type="button"
         className="cmd-trigger"

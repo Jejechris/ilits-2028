@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RouteLink } from "@/components/route-link";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireItsSession } from "@/modules/access/server";
 import { getJakartaCountdown } from "@/modules/event/rundown-utils";
@@ -109,14 +109,14 @@ export default async function WorkspacePage() {
                       ? "Personal"
                       : `Organisasi${balance ? ` · ${rupiah(balance)}` : ""} · ${eventCount} sub-event`}
                   </span>
-                  <Link className="workspace-link" prefetch={false} href={item.workspace_kind === "PERSONAL"
-                    ? `/workspace/${item.workspace_id}/finance` : `/workspace/${item.workspace_id}`}>{item.workspaces.name}</Link>
+                  <RouteLink className="workspace-link" href={item.workspace_kind === "PERSONAL"
+                    ? `/workspace/${item.workspace_id}/finance` : `/workspace/${item.workspace_id}`}>{item.workspaces.name}</RouteLink>
                 </div>
                 <div className="workspace-row-links">
                   <span className="role-label">{positionLabels[item.position]}</span>
-                  {item.workspace_kind === "ORGANISASI" && <Link prefetch={false} href={`/workspace/${item.workspace_id}${item.role === "ADMIN" ? "#anggota" : "#sub-event"}`}>
+                  {item.workspace_kind === "ORGANISASI" && <RouteLink href={`/workspace/${item.workspace_id}${item.role === "ADMIN" ? "#anggota" : "#sub-event"}`}>
                     {item.role === "ADMIN" ? "Kelola workspace" : "Sub-event"}
-                  </Link>}
+                  </RouteLink>}
                 </div>
               </li>
             );
