@@ -12,6 +12,7 @@ export default async function CopilotPage({ params }: { params: Promise<{ worksp
   if (!can(membership, workspaceId, "copilot.ask")) redirect(`/workspace/${workspaceId}`);
 
   const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const canReadFinance = can(membership, workspaceId, "finance.summary");
 
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
@@ -21,7 +22,11 @@ export default async function CopilotPage({ params }: { params: Promise<{ worksp
         <p className="team-muted">{positionLabels[membership.position]} · Asisten tanya-jawab read-only</p>
       </header>
 
-      <CopilotClient workspaceId={workspaceId} geminiConfigured={geminiConfigured} />
+      <CopilotClient
+        workspaceId={workspaceId}
+        geminiConfigured={geminiConfigured}
+        canReadFinance={canReadFinance}
+      />
     </main>
   );
 }

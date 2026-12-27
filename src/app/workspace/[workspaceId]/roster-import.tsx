@@ -2,17 +2,19 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { positionLabels } from "@/modules/access/policy";
+import { canManagePosition, positionLabels, type Position } from "@/modules/access/policy";
 import { buildRosterCsvTemplate, parseRosterCsv, type WorkspaceInvite } from "@/modules/access/roster-csv";
 
 export function RosterImportPanel({
   workspaceId,
   events,
   initialInvites,
+  actorPosition,
 }: {
   workspaceId: string;
   events: Array<{ id: string; name: string }>;
   initialInvites: WorkspaceInvite[];
+  actorPosition: Position;
 }) {
   const router = useRouter();
   const [rawCsv, setRawCsv] = useState("");
@@ -99,7 +101,8 @@ export function RosterImportPanel({
 
       const s = payload.summary;
       setRawCsv("");
-      const okMessage = `Impor selesai: ${s.activated} langsung aktif, ${s.queued} menunggu login OTP pertama, ${s.skipped} sudah terdaftar.`;
+      const rejectedNote = s.rejected?.length ? `, ${s.rejected.length} ditolak` : "";
+      const okMessage = `Impor selesai: ${s.activated} langsung aktif, ${s.queued} menunggu login OTP pertama, ${s.skipped} sudah terdaftar${rejectedNote}.`;
       try {
         await refreshInvites();
         setNotice({ kind: "success", text: okMessage });
@@ -149,7 +152,7 @@ export function RosterImportPanel({
       </summary>
       <div className="roster-import-wrap">
         <p className="team-muted">
-          Unggah CSV atau tempel langsung dari Google Sheets (<code>email,jabatan,sub_event</code>). Panitia yang sudah pernah login langsung aktif; yang belum login otomatis masuk saat verifikasi OTP pertama.
+          Unggah CSV atau tempel langsung dari Google Sheets (<code>email,jabatan,sub_event</code>). Jabatan yang dikenali: <code>PO, BPH, KADIV, WAKADIV, KASUBDIV, WAKASUBDIV, STAFF_AHLI, STAFF</code> — hanya jabatan sesuai atau di bawah hierarki admin yang dapat diimpor. Panitia yang sudah pernah login langsung aktif; yang belum login otomatis masuk saat verifikasi OTP pertama.
         </p>
 
         <div className="roster-import-actions">
@@ -220,14 +223,16 @@ export function RosterImportPanel({
                       {positionLabels[inv.position]}{inv.sub_event ? ` · ${inv.sub_event}` : ""}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="plain-button team-danger"
-                    disabled={revokingId !== null}
-                    onClick={() => handleRevoke(inv.id)}
-                  >
-                    {revokingId === inv.id ? "Mencabut…" : "Cabut"}
-                  </button>
+                  {canManagePosition(actorPosition, inv.position) && (
+                    <button
+                      type="button"
+                      className="plain-button team-danger"
+                      disabled={revokingId !== null}
+                      onClick={() => handleRevoke(inv.id)}
+                    >
+                      {revokingId === inv.id ? "Mencabut…" : "Cabut"}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

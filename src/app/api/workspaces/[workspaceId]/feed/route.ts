@@ -84,15 +84,19 @@ export async function POST(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (
-    !member ||
-    !can(
-      { workspaceId, role: member.role, position: member.position, kind: member.workspace_kind },
-      workspaceId,
-      "feed.post",
-    )
-  ) {
-    return jsonResponse({ error: "Hanya Kadiv, Wakadiv, atau Staff Ahli yang dapat mengirim pengumuman." }, 403);
+  if (!member) {
+    return jsonResponse({ error: "Hanya jabatan Staff Ahli ke atas yang dapat mengirim pengumuman." }, 403);
+  }
+
+  const membership = {
+    workspaceId,
+    role: member.role,
+    position: member.position,
+    kind: member.workspace_kind,
+  };
+
+  if (!can(membership, workspaceId, "feed.post")) {
+    return jsonResponse({ error: "Hanya jabatan Staff Ahli ke atas yang dapat mengirim pengumuman." }, 403);
   }
 
   const body = (await request.json().catch(() => null)) as {
@@ -139,11 +143,11 @@ export async function POST(
   const rawTelegramChatId = typeof body.telegramChatId === "string" ? body.telegramChatId : "";
   const hasCustomWhatsapp = rawWhatsappTarget.trim().length > 0 || /[\r\n,]/.test(rawWhatsappTarget);
   const hasCustomTelegram = rawTelegramChatId.trim().length > 0 || /[\r\n]/.test(rawTelegramChatId);
-  const isWorkspaceAdmin = member.position === "KADIV" || member.position === "WAKADIV";
+  const canManageWorkspace = can(membership, workspaceId, "workspace.manage");
 
-  if ((hasCustomWhatsapp || hasCustomTelegram) && !isWorkspaceAdmin) {
+  if ((hasCustomWhatsapp || hasCustomTelegram) && !canManageWorkspace) {
     return jsonResponse(
-      { error: "Hanya Kadiv atau Wakadiv yang dapat mengubah target notifikasi kustom." },
+      { error: "Hanya PO, BPH, Kadiv, atau Wakadiv yang dapat mengubah target notifikasi kustom." },
       403,
     );
   }

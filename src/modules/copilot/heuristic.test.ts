@@ -52,4 +52,20 @@ describe("buildHeuristicAnswer", () => {
     expect(answer).toContain("Siaga tenda cadangan");
     expect(answer).toContain("1 progres menunggu tinjauan");
   });
+
+  it("menolak bocoran arus kas saat financeSummary null (Staff Ahli / Staff)", () => {
+    const restrictedContext: CopilotContext = {
+      ...sampleContext,
+      roleLabel: "Staff Ahli",
+      financeSummary: null,
+    };
+    const financeReply = buildHeuristicAnswer("Berapa cash flow dan saldo kas kita?", restrictedContext);
+    expect(financeReply).toContain("Kasubdiv/Wakasubdiv ke atas");
+    expect(financeReply).not.toContain("3.750.000");
+
+    const generalReply = buildHeuristicAnswer("Ringkasan status operasional sekarang", restrictedContext);
+    expect(generalReply).toContain("Safari Faculty");
+    expect(generalReply).not.toContain("Ringkasan keuangan:");
+    expect(generalReply).not.toContain("Kasubdiv/Wakasubdiv ke atas");
+  });
 });

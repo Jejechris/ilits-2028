@@ -26,19 +26,20 @@ async function setup() {
   const first = randomUUID();
   const second = randomUUID();
   const admin = randomUUID();
+  const kasubdiv = randomUUID();
   const expert = randomUUID();
   const staff = randomUUID();
   const outsider = randomUUID();
   try {
     await db.query("insert into public.workspaces (id, name) values ($1, 'DEMO Event')", [workspace]);
     await db.query("insert into public.event_sub_events (id, workspace_id, name) values ($1, $3, 'DEMO A'), ($2, $3, 'DEMO B')", [first, second, workspace]);
-    for (const id of [admin, expert, staff, outsider]) {
+    for (const id of [admin, kasubdiv, expert, staff, outsider]) {
       await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())", [id, `demo_${id}@student.its.ac.id`]);
     }
     await db.query(`insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
-      values ($1, $2, 'ADMIN', 'KADIV', null), ($1, $3, 'MEMBER', 'STAFF_AHLI', null), ($1, $4, 'MEMBER', 'STAFF', $5)`,
-      [workspace, admin, expert, staff, first]);
-    return { workspace, first, second, admin, expert, staff, outsider };
+      values ($1, $2, 'ADMIN', 'KADIV', null), ($1, $3, 'MEMBER', 'KASUBDIV', null), ($1, $4, 'MEMBER', 'STAFF_AHLI', null), ($1, $5, 'MEMBER', 'STAFF', $6)`,
+      [workspace, admin, kasubdiv, expert, staff, first]);
+    return { workspace, first, second, admin, kasubdiv, expert, staff, outsider };
   } finally {
     await db.end();
   }
@@ -55,13 +56,19 @@ function hub(user: string, workspace: string, event: string) {
 }
 
 test("Event Hub mengisolasi sub-event dan membatasi perubahan rundown serta pos", async () => {
-  const { workspace, first, second, admin, expert, staff, outsider } = await setup();
-  const pos = await write(admin, workspace, first, "STATION_SAVE", { name: "DEMO Registrasi", location: "DEMO Pintu A" });
-  await write(admin, workspace, first, "STATION_CHECK", { id: pos, ready: true });
+  const { workspace, first, second, admin, kasubdiv, expert, staff, outsider } = await setup();
+  // KASUBDIV dapat mengelola pos, rundown, target tanggal, dan VIP
+  const pos = await write(kasubdiv, workspace, first, "STATION_SAVE", { name: "DEMO Registrasi", location: "DEMO Pintu A" });
+  await write(kasubdiv, workspace, first, "STATION_CHECK", { id: pos, ready: true });
+  await expect(write(expert, workspace, first, "STATION_SAVE", { name: "DEMO Pos Ilegal" })).rejects.toThrow();
+  await expect(write(expert, workspace, first, "STATION_CHECK", { id: pos, ready: false })).rejects.toThrow();
   await expect(write(staff, workspace, first, "STATION_CHECK", { id: pos, ready: false })).rejects.toThrow();
-  const item = await write(admin, workspace, first, "RUNDOWN_SAVE", {
+  const item = await write(kasubdiv, workspace, first, "RUNDOWN_SAVE", {
     title: "DEMO Pembukaan", start: "2026-12-06T09:00", end: "2026-12-06T09:30", station: pos,
   });
+  await expect(write(expert, workspace, first, "RUNDOWN_SAVE", {
+    title: "DEMO Rundown Ilegal", start: "2026-12-06T09:30", end: "2026-12-06T10:00",
+  })).rejects.toThrow();
   await expect(write(admin, workspace, first, "RUNDOWN_SAVE", {
     title: "DEMO Terbalik", start: "2026-12-06T10:00", end: "2026-12-06T09:00",
   })).rejects.toThrow();
@@ -78,16 +85,23 @@ test("Event Hub mengisolasi sub-event dan membatasi perubahan rundown serta pos"
   expect((await hub(expert, workspace, second)).rundown).toEqual([]);
 
   // Target tanggal acara (EVENT_DATE_SET) & VIP Live Tracker
-  await write(admin, workspace, first, "EVENT_DATE_SET", { event_date: "2027-01-10" });
+  await write(kasubdiv, workspace, first, "EVENT_DATE_SET", { event_date: "2027-01-10" });
+  await expect(write(expert, workspace, first, "EVENT_DATE_SET", { event_date: "2027-01-11" })).rejects.toThrow();
   await expect(write(staff, workspace, first, "EVENT_DATE_SET", { event_date: "2027-01-12" })).rejects.toThrow();
   await expect(write(admin, workspace, first, "EVENT_DATE_SET", { event_date: "10-01-2027" })).rejects.toThrow();
 
-  const vipId = await asUser(admin, "select public.vip_save($1, $2, $3) as result", [
+  const vipId = await asUser(kasubdiv, "select public.vip_save($1, $2, $3) as result", [
     workspace, first, JSON.stringify({ name: "DEMO Rektor", role: "Rektor ITS", lo_name: "Dimas", status: "NOT_ARRIVED" }),
   ]);
+  await expect(asUser(expert, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ name: "DEMO Ilegal SA", role: "Tamu" }),
+  ])).rejects.toThrow();
   await expect(asUser(staff, "select public.vip_save($1, $2, $3) as result", [
     workspace, first, JSON.stringify({ name: "DEMO Ilegal", role: "Tamu" }),
   ])).rejects.toThrow();
+  await asUser(expert, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ id: vipId, status: "OTW", location: "Gerbang Utama" }),
+  ]);
   await asUser(staff, "select public.vip_save($1, $2, $3) as result", [
     workspace, first, JSON.stringify({ id: vipId, status: "HOLDING_ROOM", location: "Gedung A" }),
   ]);
@@ -95,18 +109,22 @@ test("Event Hub mengisolasi sub-event dan membatasi perubahan rundown serta pos"
     id: string; status: string; location: string | null;
   }>;
   expect(vips).toEqual([expect.objectContaining({ id: vipId, status: "HOLDING_ROOM", location: "Gedung A" })]);
+  await expect(asUser(expert, "select public.vip_save($1, $2, $3) as result", [
+    workspace, first, JSON.stringify({ action: "DELETE", id: vipId }),
+  ])).rejects.toThrow();
   await expect(asUser(staff, "select public.vip_save($1, $2, $3) as result", [
     workspace, first, JSON.stringify({ action: "DELETE", id: vipId }),
   ])).rejects.toThrow();
-  await asUser(admin, "select public.vip_save($1, $2, $3) as result", [
+  await asUser(kasubdiv, "select public.vip_save($1, $2, $3) as result", [
     workspace, first, JSON.stringify({ action: "DELETE", id: vipId }),
   ]);
   expect(await asUser(admin, "select public.vip_list($1, $2) as result", [workspace, first])).toEqual([]);
 });
 
 test("progress diajukan, ditinjau sekali, dan dicatat dalam histori", async () => {
-  const { workspace, first, second, admin, expert, staff } = await setup();
-  const task = await write(admin, workspace, first, "TASK_SAVE", { title: "DEMO Siapkan ruangan", owner: staff });
+  const { workspace, first, second, admin, kasubdiv, expert, staff } = await setup();
+  const task = await write(kasubdiv, workspace, first, "TASK_SAVE", { title: "DEMO Siapkan ruangan", owner: staff });
+  await expect(write(expert, workspace, first, "TASK_SAVE", { title: "DEMO Tugas Ilegal", owner: staff })).rejects.toThrow();
   const request = randomUUID();
   const proposal = { task, progress: 75, note: "DEMO Pemeriksaan ruangan" };
   const update = await write(staff, workspace, first, "PROGRESS_PROPOSE", proposal, request);
@@ -114,16 +132,19 @@ test("progress diajukan, ditinjau sekali, dan dicatat dalam histori", async () =
   await expect(write(staff, workspace, first, "PROGRESS_PROPOSE", { ...proposal, progress: 101 })).rejects.toThrow();
   await expect(write(expert, workspace, first, "PROGRESS_PROPOSE", { ...proposal, progress: 50 })).rejects.toThrow();
   await expect(write(staff, workspace, second, "PROGRESS_PROPOSE", proposal)).rejects.toThrow();
+  await expect(write(expert, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true })).rejects.toThrow();
   await expect(write(staff, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true })).rejects.toThrow();
   expect((await hub(staff, workspace, first)).tasks[0].progress).toBe(0);
 
-  const decisions = await Promise.allSettled([1, 2].map(() =>
-    write(admin, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true })));
+  const decisions = await Promise.allSettled([
+    write(admin, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true }),
+    write(kasubdiv, workspace, first, "PROGRESS_REVIEW", { id: update, approve: true }),
+  ]);
   expect(decisions.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
   await expect(write(admin, workspace, first, "PROGRESS_REVIEW", { id: update, approve: false, note: "DEMO ulang" })).rejects.toThrow();
   const custom = await write(expert, workspace, first, "PROGRESS_PROPOSE", { task, progress: 82 });
-  await expect(write(admin, workspace, first, "PROGRESS_REVIEW", { id: custom, approve: false })).rejects.toThrow();
-  await write(admin, workspace, first, "PROGRESS_REVIEW", { id: custom, approve: false, note: "DEMO Verifikasi ulang" });
+  await expect(write(kasubdiv, workspace, first, "PROGRESS_REVIEW", { id: custom, approve: false })).rejects.toThrow();
+  await write(kasubdiv, workspace, first, "PROGRESS_REVIEW", { id: custom, approve: false, note: "DEMO Verifikasi ulang" });
   expect((await hub(expert, workspace, first)).tasks).toEqual([expect.objectContaining({
     progress: 75,
     history: [

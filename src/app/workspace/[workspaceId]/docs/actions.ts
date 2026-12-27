@@ -57,7 +57,7 @@ export async function saveDocResourceAction(
   if (!can(membership, workspaceId, "docs.manage")) {
     return {
       status: "error",
-      message: "Hanya Kadiv atau Wakadiv yang dapat mengelola tautan dokumen.",
+      message: "Hanya PO, BPH, Kadiv, atau Wakadiv yang dapat mengelola tautan dokumen.",
       revision: prev.revision,
       values,
     };
@@ -131,7 +131,7 @@ export async function archiveDocResourceAction(
 ): Promise<DocActionState> {
   const { supabase, membership } = await requireWorkspace(workspaceId);
   if (!can(membership, workspaceId, "docs.manage")) {
-    return { status: "error", message: "Hanya Kadiv atau Wakadiv yang dapat mengarsipkan tautan." };
+    return { status: "error", message: "Hanya PO, BPH, Kadiv, atau Wakadiv yang dapat mengarsipkan tautan." };
   }
 
   const { error } = await supabase.rpc("docs_save", {

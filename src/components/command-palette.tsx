@@ -14,15 +14,17 @@ export type CommandItem = {
 type WorkspaceNavScope = {
   personal: boolean;
   hasMembers: boolean;
+  hasFinance: boolean;
 };
 
 function readWorkspaceNavScope(): WorkspaceNavScope {
-  if (typeof document === "undefined") return { personal: false, hasMembers: false };
+  if (typeof document === "undefined") return { personal: false, hasMembers: false, hasFinance: false };
   const nav = document.querySelector("nav.rail-nav");
-  if (!nav) return { personal: false, hasMembers: false };
+  if (!nav) return { personal: false, hasMembers: false, hasFinance: false };
   return {
     personal: nav.getAttribute("aria-label") === "Workspace personal",
     hasMembers: Boolean(nav.querySelector('a[href$="#anggota"]')),
+    hasFinance: Boolean(nav.querySelector('a[href$="/finance"]')),
   };
 }
 
@@ -39,12 +41,24 @@ function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope
     ];
   }
   return [
-    { id: "home", label: "Ringkasan", hint: "Overview saldo, sub-event & anggota", href: base },
+    {
+      id: "home",
+      label: "Ringkasan",
+      hint: scope.hasFinance ? "Overview saldo, sub-event & anggota" : "Overview sub-event, dokumen & pengumuman",
+      href: base,
+    },
     { id: "events", label: "Sub-event", hint: "Daftar sub-event & Event Hub", href: `${base}#sub-event` },
-    { id: "finance", label: "Keuangan", hint: "Saldo, ledger, anggaran & approval", href: `${base}/finance` },
+    ...(scope.hasFinance
+      ? [{ id: "finance", label: "Keuangan", hint: "Saldo, ledger, anggaran & approval", href: `${base}/finance` }]
+      : []),
     { id: "docs", label: "Dokumen & Sheets", hint: "Google Drive & Sheets Explorer", href: `${base}/docs` },
     { id: "feed", label: "Pengumuman & Feed", hint: "Kanal satu pintu, konfirmasi pos & fan-out", href: `${base}/feed` },
-    { id: "ops", label: "Koordinasi & Estafet", hint: "Forda, Perizinan 39 HMD, Sponsor & Estafet 2029", href: `${base}/ops` },
+    {
+      id: "ops",
+      label: scope.hasFinance ? "Koordinasi & Estafet" : "Koordinasi",
+      hint: scope.hasFinance ? "Forda, Perizinan 39 HMD, Sponsor & Estafet 2029" : "Forda, Perizinan 39 HMD & Sponsor",
+      href: `${base}/ops`,
+    },
     { id: "copilot", label: "AI Copilot", hint: "Asisten read-only sesuai jabatan", href: `${base}/copilot` },
     ...(scope.hasMembers
       ? [{ id: "members", label: "Anggota", hint: "Roster & role akses workspace", href: `${base}#anggota` }]
@@ -57,7 +71,7 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const [scope, setScope] = useState<WorkspaceNavScope>({ personal: false, hasMembers: false });
+  const [scope, setScope] = useState<WorkspaceNavScope>({ personal: false, hasMembers: false, hasFinance: false });
   const [navigating, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();

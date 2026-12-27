@@ -1,3 +1,12 @@
 import type { OrganizationPosition } from "./policy";
 
-export const organizationPositions: OrganizationPosition[] = ["KADIV", "WAKADIV", "STAFF_AHLI", "STAFF"];
+export const organizationPositions: OrganizationPosition[] = [
+  "PO",
+  "BPH",
+  "KADIV",
+  "WAKADIV",
+  "KASUBDIV",
+  "WAKASUBDIV",
+  "STAFF_AHLI",
+  "STAFF",
+];

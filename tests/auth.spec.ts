@@ -13,7 +13,7 @@ test("Auth menolak domain luar langsung di GoTrue", async () => {
   expect(error?.message).toContain("student.its.ac.id");
 });
 
-test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async ({ page }) => {
+test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", async ({ page }) => {
   test.setTimeout(60_000);
   const email = `demo_kadiv_${randomUUID()}@student.its.ac.id`;
   const permittedWorkspace = randomUUID();
@@ -145,7 +145,6 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     console.log("Pengajuan tersimpan sebagai transaksi menunggu persetujuan.");
 
     await expect(page.getByLabel("Kategori", { exact: true })).toHaveCount(0);
-    const financeUrl = page.url();
 
     for (const width of [320, 390, 1366]) {
       await page.setViewportSize({ width, height: 850 });
@@ -271,12 +270,17 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan ringkasan Staff", async (
     await submitProgress(100);
     await expect(page.getByRole("progressbar")).toHaveAttribute("value", "82");
     await expect(page.getByRole("button", { name: "Setujui progres" })).toHaveCount(0);
-    await page.goto(financeUrl);
-    await expect(page.getByRole("heading", { name: "Keuangan" })).toBeVisible();
-    await expect(page.getByText("Saldo berjalan")).toBeVisible();
+    const staffNav = page.getByRole("navigation", { name: "Workspace organisasi" });
+    await expect(staffNav.getByRole("link", { name: "Keuangan" })).toHaveCount(0);
+
+    await page.goto(`/workspace/${permittedWorkspace}/finance`);
+    await expect(page).toHaveURL(new RegExp(`/workspace/${permittedWorkspace}$`));
+    await expect(page.getByRole("heading", { name: "DEMO Operasional" })).toBeVisible();
+    await expect(staffNav.getByRole("link", { name: "Keuangan" })).toHaveCount(0);
+    await expect(page.getByText("Saldo berjalan")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toHaveCount(0);
     await expect(page.getByText("DEMO Pengajuan sponsor")).toHaveCount(0);
-    console.log("Staff hanya melihat ringkasan kas.");
+    console.log("Staff diblokir total dari modul Keuangan dan arus cash flow.");
 
     await db.query("delete from public.workspace_members where user_id = $1", [user.rows[0].id]);
     await page.goto("/workspace");

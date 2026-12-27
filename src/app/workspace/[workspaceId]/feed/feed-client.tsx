@@ -428,7 +428,7 @@ export function FeedClient({
                   </label>
                   {sendWhatsapp && (
                     <div className="field">
-                      <label htmlFor="wa-target">Nomor / ID grup WhatsApp (kosongkan untuk default; override khusus Kadiv/Wakadiv)</label>
+                      <label htmlFor="wa-target">Nomor / ID grup WhatsApp (kosongkan untuk default; override khusus PO/BPH/Kadiv/Wakadiv)</label>
                       <input
                         id="wa-target"
                         value={whatsappTarget}
@@ -452,7 +452,7 @@ export function FeedClient({
                   </label>
                   {sendTelegram && (
                     <div className="field">
-                      <label htmlFor="tg-target">Chat ID Telegram (kosongkan untuk default; override khusus Kadiv/Wakadiv)</label>
+                      <label htmlFor="tg-target">Chat ID Telegram (kosongkan untuk default; override khusus PO/BPH/Kadiv/Wakadiv)</label>
                       <input
                         id="tg-target"
                         value={telegramChatId}

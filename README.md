@@ -24,25 +24,28 @@ GitHub Actions menjalankan lint, type-check, unit test, build, beserta migration
 
 Gunakan proyek `ilits-2028` terpisah. Pastikan target `npx supabase link` adalah proyek baru sebelum menerapkan migration dengan `npx supabase db push --remote`. Aktifkan Confirm email, nonaktifkan anonymous sign-in, dan aktifkan Auth Hook **Before User Created** untuk `private.restrict_signup_email` setelah migration diterapkan. Pasang isi `supabase/templates/otp.html` untuk template **Confirm signup** dan **Magic link**, dengan panjang OTP 6 digit dan kedaluwarsa 600 detik. Gunakan SMTP terotorisasi agar email bisa diterima akun ITS. Set Site URL ke alamat aplikasi dan isi URL serta publishable key di lingkungan aplikasi. Uji domain yang ditolak dan pengiriman OTP sebelum membuka akses panitia.
 
-Pendaftaran email tidak memberi keanggotaan organisasi. Setelah calon admin pertama menyelesaikan login OTP, operator database dapat membuat workspace organisasi sekaligus menetapkan Kadiv dari SQL Editor proyek yang benar. Ganti nama dan email contoh sebelum menjalankan perintah berikut.
+Pendaftaran email tidak memberi keanggotaan organisasi. Setelah calon Project Officer (PO) menyelesaikan login OTP, operator database dapat membuat workspace organisasi sekaligus menetapkan PO dari SQL Editor proyek yang benar. Ganti nama dan email contoh sebelum menjalankan perintah berikut.
 
 ```sql
 select private.bootstrap_organization('ILITS 2028', 'admin@student.its.ac.id');
 ```
 
-Lakukan bootstrap sekali per workspace. Setelah itu Kadiv dan Wakadiv mengurus anggota dan sub-event dari aplikasi. Migration menjadi sumber perubahan skema. CI memakai database yang dapat dibuang. Jika rilis aplikasi perlu dipulihkan, kembalikan versi aplikasi dan gunakan migration koreksi untuk perubahan skema yang sudah dipakai.
+Lakukan bootstrap sekali per workspace. Setelah itu PO, BPH, Kadiv, dan Wakadiv mengurus anggota sesuai hierarki jabatan serta sub-event dari aplikasi. Migration menjadi sumber perubahan skema. CI memakai database yang dapat dibuang. Jika rilis aplikasi perlu dipulihkan, kembalikan versi aplikasi dan gunakan migration koreksi untuk perubahan skema yang sudah dipakai.
 
 ## Kontrak akses
 
-| Jabatan | Role | Ringkasan kas | Detail dan pengajuan | Persetujuan |
+| Jabatan | Role | Arus kas & Keuangan | Event Hub & Operasional | Kelola anggota (hierarki) |
 | --- | --- | --- | --- | --- |
-| Kadiv / Wakadiv | `ADMIN` | Ya | Ya | Maker-checker |
-| Staff Ahli | `MEMBER` | Ya | Ya | — |
-| Staff | `MEMBER` | Ya | — | — |
+| Project Officer (`PO`) | `ADMIN` | Penuh + Approval maker-checker / VOID / RAB | Penuh (semua sub-event + hapus ops) | Semua jabatan (`PO`–`STAFF`) |
+| BPH (`BPH`) | `ADMIN` | Penuh + Approval maker-checker / VOID / RAB | Penuh (semua sub-event + hapus ops) | `KADIV`–`STAFF` |
+| Kadiv / Wakadiv (`KADIV` / `WAKADIV`) | `ADMIN` | Penuh + Approval maker-checker / VOID / RAB | Penuh (semua sub-event + hapus ops) | `KASUBDIV`–`STAFF` |
+| Kasubdiv / Wakasubdiv (`KASUBDIV` / `WAKASUBDIV`) | `MEMBER` | Baca penuh, arus kas, pengajuan transaksi, LPJ, Estafet | Kelola semua sub-event, pos, rundown, & ops (tanpa hapus) | — |
+| Staff Ahli (`STAFF_AHLI`) | `MEMBER` | **Diblokir total** (termasuk ringkasan saldo & kas sponsor) | Baca semua sub-event, ajukan progres, post feed, tulis ops non-kas | — |
+| Staff (`STAFF`) | `MEMBER` | **Diblokir total** (termasuk ringkasan saldo & kas sponsor) | Baca & ajukan progres hanya di 1 sub-event penugasan, konfirmasi feed | — |
 
-RLS membatasi pembacaan workspace ke anggota dengan email ITS terverifikasi. Pilih nama workspace dari halaman awal untuk membuka keuangan. Staff hanya melihat total masuk, total keluar, dan saldo berjalan. Staff Ahli dapat membaca detail dan mengajukan transaksi. Kadiv dan Wakadiv mengurus kategori, anggaran, transfer limit, target, dan iuran.
+RLS membatasi pembacaan workspace ke anggota dengan email ITS terverifikasi. Pilih nama workspace dari halaman awal untuk membuka ringkasan. Akses arus kas dan modul Keuangan dibatasi ketat mulai **Wakasubdiv ke atas** (`PO`, `BPH`, `KADIV`, `WAKADIV`, `KASUBDIV`, `WAKASUBDIV`); `STAFF_AHLI` dan `STAFF` ditolak di level database (`42501`), API, AI Copilot, maupun UI. `PO`, `BPH`, `KADIV`, dan `WAKADIV` menyetujui transaksi (maker-checker) serta mengurus kategori, anggaran, transfer limit, target, dan iuran.
 
-Di `Kelola workspace`, admin dapat menambah anggota yang sudah memverifikasi email ITS, mengimpor **Pre-Approved Roster (.csv / tempel dari Google Sheets)** hingga 350 baris agar panitia baru otomatis aktif begitu menyelesaikan login OTP pertama, mengganti jabatan atau penugasan, dan mencabut akses. Staff ditugaskan ke satu sub-event organisasi. Staff Ahli dan admin melihat semua sub-event di workspace, sedangkan Staff lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi ditolak.
+Di `Kelola workspace`, admin (`PO`, `BPH`, `KADIV`, `WAKADIV`) dapat menambah anggota sesuai batas hierarkinya, mengimpor **Pre-Approved Roster (.csv / tempel dari Google Sheets)** hingga 350 baris agar panitia baru otomatis aktif begitu menyelesaikan login OTP pertama, mengganti jabatan atau penugasan, dan mencabut akses. `STAFF` wajib ditugaskan ke satu sub-event organisasi. Jabatan di atas `STAFF` (`PO` sampai `STAFF_AHLI`) melihat semua sub-event di workspace, sedangkan `STAFF` lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi ditolak.
 
 ## Mode Baca Offline PWA (Ketahanan Sinyal Hari-H)
 
@@ -52,15 +55,15 @@ Setiap akun ITS terverifikasi dapat membuat satu workspace personal. Hanya pemil
 
 ## Event Hub
 
-Buka workspace organisasi dan pilih sub-event. Kadiv dan Wakadiv mengatur target tanggal pelaksanaan (countdown `H-X` WIB), membuat atau mengubah rundown, pos lapangan, tamu VIP/pembicara, serta tugas dengan PIC dan pos opsional. Jadwal ditampilkan dalam WIB lengkap dengan **Simulasi Geser Rundown** (`-15` s.d. `+60` menit) untuk pratinjau penyesuaian jadwal lapangan dan salin pesan alert ke Feed. Admin dapat menandai pos siap atau belum siap. Pemeriksaan pos menyimpan pelaku dan waktu. Seluruh anggota dalam cakupan sub-event (termasuk LO) dapat memperbarui status & lokasi tamu VIP secara langsung di tab **VIP & Tamu**.
+Buka workspace organisasi dan pilih sub-event. PO, BPH, Kadiv, Wakadiv, Kasubdiv, dan Wakasubdiv mengatur target tanggal pelaksanaan (countdown `H-X` WIB), membuat atau mengubah rundown, pos lapangan, tamu VIP/pembicara, serta tugas dengan PIC dan pos opsional, serta menandai kesiapan pos dan menyetujui/menolak progres tugas. Jadwal ditampilkan dalam WIB lengkap dengan **Simulasi Geser Rundown** (`-15` s.d. `+60` menit) untuk pratinjau penyesuaian jadwal lapangan dan salin pesan alert ke Feed. Pemeriksaan pos menyimpan pelaku dan waktu. Seluruh anggota dalam cakupan sub-event (termasuk LO) dapat memperbarui status & lokasi tamu VIP secara langsung di tab **VIP & Tamu**.
 
-Staff Ahli dapat mengajukan perubahan progres untuk sub-event di workspace yang sama. Staff dapat mengajukan progres untuk sub-event yang ditugaskan. Pilihan progres tersedia pada 0%, 25%, 50%, 75%, 100%, dan angka bulat kustom. Setiap tugas bisa mempunyai satu pengajuan menunggu. Kadiv atau Wakadiv menyetujui atau menolak pengajuan, termasuk pengajuan progres mereka sendiri. Penolakan memerlukan alasan. Nilai terakhir yang disetujui tetap menjadi progres resmi, dan riwayat menyimpan nilai sebelum dan sesudah, pelaku, serta waktu.
+Staff Ahli dapat mengajukan perubahan progres untuk sub-event di workspace yang sama. Staff dapat mengajukan progres untuk sub-event yang ditugaskan. Pilihan progres tersedia pada 0%, 25%, 50%, 75%, 100%, dan angka bulat kustom. Setiap tugas bisa mempunyai satu pengajuan menunggu. PO, BPH, Kadiv, Wakadiv, Kasubdiv, atau Wakasubdiv menyetujui atau menolak pengajuan, termasuk pengajuan progres mereka sendiri. Penolakan memerlukan alasan. Nilai terakhir yang disetujui tetap menjadi progres resmi, dan riwayat menyimpan nilai sebelum dan sesudah, pelaku, serta waktu.
 
 Event Hub memakai konfigurasi Supabase yang sama dengan modul lain. CI menguji akses lintas sub-event, keputusan progres serentak, rundown, kesiapan pos, target tanggal acara, dan VIP tracker dengan data sintetis.
 
 ## Laporan LPJ & Bukti Nota Keuangan
 
-Setiap pengajuan transaksi mendukung tautan **Bukti Nota Google Drive/Docs** opsional (Google tetap menjadi sumber kebenaran berkas tanpa duplikasi storage). Pada tab **Laporan**, Kadiv, Wakadiv, dan Staff Ahli dapat mengunduh **Rekap LPJ (.csv)** berformat UTF-8 BOM (siap dibuka langsung di Excel/Sheets dengan perlindungan CSV formula injection) atau mencetak/menyimpan tampilan laporan ke PDF. Halaman `/workspace` juga menampilkan **Ringkasan Eksekutif** lintas workspace organisasi yang diikuti.
+Setiap pengajuan transaksi mendukung tautan **Bukti Nota Google Drive/Docs** opsional (Google tetap menjadi sumber kebenaran berkas tanpa duplikasi storage). Pada tab **Laporan**, PO, BPH, Kadiv, Wakadiv, Kasubdiv, dan Wakasubdiv dapat mengunduh **Rekap LPJ (.csv)** berformat UTF-8 BOM (siap dibuka langsung di Excel/Sheets dengan perlindungan CSV formula injection) atau mencetak/menyimpan tampilan laporan ke PDF. Halaman `/workspace` juga menampilkan **Ringkasan Eksekutif** lintas workspace organisasi yang diikuti (saldo kas hanya tampil bagi Wakasubdiv ke atas).
 
 ## Fase 4 — Dokumen & Spreadsheet Explorer
 
@@ -81,7 +84,7 @@ Halaman `/workspace/[workspaceId]/ops` menyatukan tiga tracker operasional kunci
 - **Forda & Regional Readiness:** pantau izin sekolah, target vs peserta terkonfirmasi, status subsidi/bagi hasil, dan tautan Google Drive masing-masing Forum Daerah (*Welcome / TOSN × Forda*).
 - **Tracker Perizinan 39 HMD & Gedung:** alur 5 tahap (`Draf → Paraf PO → Dirmawa ITS → Dekanat/HMD → Izin Terbit`) lintas Kestari–Perkap–Departemen dengan tombol naik-tahap 1 klik dan tautan berkas Google Drive/Docs.
 - **Deliverables Sponsorship:** daftar kewajiban MoU sponsor (logo backdrop, unggahan Medfo, ad-libs MC, booth) dengan PIC, tenggat, status (`Belum → Sedang jalan → Selesai`), dan tautan bukti Google Drive/Canva.
-- **Paket Estafet ILITS 2029 (`GET /api/workspaces/[workspaceId]/handoff`):** tersedia untuk Kadiv, Wakadiv, dan Staff Ahli untuk mengunduh **Handbook Estafet (.md)** dan **Arsip Data (.json)** yang merangkum ringkasan audit kas, sub-event, tautan vault Drive/Sheets/Canva, Forda, perizinan, sponsor, dan catatan tindak lanjut tanpa menduplikasi file penyimpanan Google Drive.
+- **Paket Estafet ILITS 2029 (`GET /api/workspaces/[workspaceId]/handoff`):** tersedia untuk PO, BPH, Kadiv, Wakadiv, Kasubdiv, dan Wakasubdiv untuk mengunduh **Handbook Estafet (.md)** dan **Arsip Data (.json)** yang merangkum ringkasan audit kas, sub-event, tautan vault Drive/Sheets/Canva, Forda, perizinan, sponsor, dan catatan tindak lanjut tanpa menduplikasi file penyimpanan Google Drive.
 
 ## Fase 6 — AI Copilot (Read-Only)
 

@@ -421,7 +421,7 @@ export function OpsClient({
         status: sponsorStatus,
         proof_url: proofUrl.trim() || null,
         note: sponsorNote.trim() || null,
-        transaction_id: sponsorTxId || null,
+        transaction_id: canExport ? sponsorTxId || null : null,
       },
       "sponsor-submit",
       sponsorId ? "Deliverables sponsor diperbarui." : "Deliverables sponsor ditambahkan.",
@@ -536,7 +536,9 @@ export function OpsClient({
             <span className="overview-stat-label">Paket Estafet 2029</span>
           </div>
           <strong className="overview-stat-value">{metrics.readinessPercent}% tuntas</strong>
-          <span className="overview-stat-hint">Unduh arsip .md &amp; .json →</span>
+          <span className="overview-stat-hint">
+            {canExport ? "Unduh arsip .md & .json →" : "Khusus Kasubdiv/Wakasubdiv ke atas"}
+          </span>
         </button>
       </div>
 
@@ -1047,7 +1049,7 @@ export function OpsClient({
                     ))}
                   </select>
                 </div>
-                {(overview.sponsor_incomes?.length ?? 0) > 0 ? (
+                {canWrite && canExport && (overview.sponsor_incomes?.length ?? 0) > 0 && (
                   <div className="field">
                     <label htmlFor="sp-tx">Tautan pemasukan kas (opsional)</label>
                     <select id="sp-tx" value={sponsorTxId} onChange={(e) => setSponsorTxId(e.target.value)}>
@@ -1058,13 +1060,6 @@ export function OpsClient({
                         </option>
                       ))}
                     </select>
-                  </div>
-                ) : (
-                  <div className="field">
-                    <span className="ops-field-label">Tautan pemasukan kas (opsional)</span>
-                    <p className="field-hint ops-empty-hint">
-                      Transaksi pemasukan (INCOME) berstatus disetujui atau menunggu di Keuangan akan muncul otomatis di sini untuk ditautkan.
-                    </p>
                   </div>
                 )}
               </div>
@@ -1126,7 +1121,7 @@ export function OpsClient({
 
                     {item.has_linked_transaction && (
                       <p className="ops-tx-chip">
-                        {item.transaction_note
+                        {canExport && item.transaction_note
                           ? `Kas terhubung: ${item.transaction_note}${item.transaction_amount ? ` (${formatRupiah(item.transaction_amount)})` : ""}${item.transaction_status ? ` · ${item.transaction_status}` : ""}`
                           : "Terhubung ke catatan pemasukan kas"}
                       </p>
@@ -1162,7 +1157,7 @@ export function OpsClient({
                                   status: nextStatus,
                                   proof_url: item.proof_url,
                                   note: item.note,
-                                  transaction_id: item.transaction_id ?? null,
+                                  transaction_id: canExport ? item.transaction_id ?? null : null,
                                 },
                                 `sp-next-${item.id}`,
                                 `Status ${item.sponsor_name} diubah ke ${deliverableStatusLabels[nextStatus]}.`,
@@ -1223,9 +1218,9 @@ export function OpsClient({
 
           {!canExport ? (
             <div className="ops-empty">
-              <strong>Akses ekspor terbatas untuk Kadiv, Wakadiv, dan Staff Ahli</strong>
+              <strong>Ekspor Paket Estafet 2029 tersedia untuk Kasubdiv/Wakasubdiv ke atas.</strong>
               <p className="field-hint">
-                Paket Estafet mencakup rekap kas terverifikasi dan seluruh sub-event, sehingga hanya dapat diunduh oleh pimpinan divisi atau Staff Ahli.
+                Paket Estafet mencakup rekap kas terverifikasi dan seluruh sub-event, sehingga hanya dapat diakses oleh PO, BPH, Kadiv, Wakadiv, Kasubdiv, atau Wakasubdiv.
               </p>
             </div>
           ) : handoffLoading && !handoff ? (

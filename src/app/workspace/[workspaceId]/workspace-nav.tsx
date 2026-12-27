@@ -36,7 +36,12 @@ function NavIcon({ name }: { name: string }) {
   }
 }
 
-export function WorkspaceNav({ workspace, personal, admin }: { workspace: string; personal: boolean; admin: boolean }) {
+export function WorkspaceNav({ workspace, personal, admin, finance }: {
+  workspace: string;
+  personal: boolean;
+  admin: boolean;
+  finance: boolean;
+}) {
   const pathname = usePathname();
   const base = `/workspace/${workspace}`;
   const active = pathname?.startsWith(`${base}/events/`) ? "events"
@@ -57,9 +62,11 @@ export function WorkspaceNav({ workspace, personal, admin }: { workspace: string
           <NavIcon name="events" /><span className="rail-label">Sub-event</span>
         </RouteLink>
       </>}
-      <RouteLink href={`${base}/finance`} aria-current={active === "finance" ? "page" : undefined}>
-        <NavIcon name="finance" /><span className="rail-label">Keuangan</span>
-      </RouteLink>
+      {finance && (
+        <RouteLink href={`${base}/finance`} aria-current={active === "finance" ? "page" : undefined}>
+          <NavIcon name="finance" /><span className="rail-label">Keuangan</span>
+        </RouteLink>
+      )}
       {!personal && <>
         <RouteLink href={`${base}/docs`} aria-current={active === "docs" ? "page" : undefined}>
           <NavIcon name="docs" /><span className="rail-label">Dokumen</span>

@@ -3,6 +3,16 @@ import { can, isItsEmail, type OrganizationPosition } from "@/modules/access/pol
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const VALID_POSITIONS: readonly OrganizationPosition[] = [
+  "PO",
+  "BPH",
+  "KADIV",
+  "WAKADIV",
+  "KASUBDIV",
+  "WAKASUBDIV",
+  "STAFF_AHLI",
+  "STAFF",
+];
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function isValidOptionalUuid(value: unknown): boolean {
@@ -39,7 +49,7 @@ async function authorizeAdmin(workspaceId: string) {
   ) {
     return {
       error: NextResponse.json(
-        { error: "Hanya Kadiv atau Wakadiv yang dapat mengelola pre-approved roster." },
+        { error: "Hanya PO, BPH, Kadiv, atau Wakadiv yang dapat mengelola daftar pra-persetujuan panitia." },
         { status: 403, headers: NO_STORE_HEADERS },
       ),
     };
@@ -84,6 +94,12 @@ export async function POST(
   for (const row of body.rows) {
     if (!row || typeof row !== "object" || Array.isArray(row)) {
       return NextResponse.json({ error: "Format baris roster tidak valid." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    if (
+      typeof row.position !== "string" ||
+      !VALID_POSITIONS.includes(row.position as OrganizationPosition)
+    ) {
+      return NextResponse.json({ error: "Jabatan pada roster tidak valid." }, { status: 400, headers: NO_STORE_HEADERS });
     }
     if (!isValidOptionalUuid(row.sub_event_id)) {
       return NextResponse.json({ error: "ID sub-event pada roster tidak valid." }, { status: 400, headers: NO_STORE_HEADERS });

@@ -17,7 +17,7 @@ export function buildHeuristicAnswer(question: string, context: CopilotContext):
   const q = question.toLowerCase();
   const lines: string[] = [];
 
-  const asksFinance = /kas|uang|saldo|keuangan|masuk|keluar|anggaran|budget|iuran|biaya/.test(q);
+  const asksFinance = /\b(kas|uang|saldo|keuangan|masuk|keluar|pemasukan|pengeluaran|anggaran|budget|iuran|biaya|cash\s*flow|dana|lpj)\b/.test(q);
   const asksStations = /pos|lapangan|siap|stage|venue|cek/.test(q);
   const asksRundown = /rundown|jadwal|agenda|jam|mulai|acara/.test(q);
   const asksPending = /pending|menunggu|approval|tinjau|setuju|progres|tugas|task/.test(q);
@@ -26,7 +26,7 @@ export function buildHeuristicAnswer(question: string, context: CopilotContext):
 
   const matchedAny = asksFinance || asksStations || asksRundown || asksPending || asksDocs || asksFeed;
 
-  if (asksFinance || !matchedAny) {
+  if (asksFinance || (!matchedAny && context.financeSummary)) {
     lines.push("Ringkasan keuangan:");
     if (context.financeSummary) {
       lines.push(
@@ -35,7 +35,7 @@ export function buildHeuristicAnswer(question: string, context: CopilotContext):
         `- Saldo berjalan: ${formatRupiah(context.financeSummary.balance)}`,
       );
     } else {
-      lines.push("- Data ringkasan keuangan belum tersedia.");
+      lines.push("- Akses ringkasan kas dan arus cash flow dibatasi untuk Kasubdiv/Wakasubdiv ke atas.");
     }
   }
 

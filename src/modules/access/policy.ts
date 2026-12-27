@@ -1,4 +1,12 @@
-export type OrganizationPosition = "KADIV" | "WAKADIV" | "STAFF_AHLI" | "STAFF";
+export type OrganizationPosition =
+  | "PO"
+  | "BPH"
+  | "KADIV"
+  | "WAKADIV"
+  | "KASUBDIV"
+  | "WAKASUBDIV"
+  | "STAFF_AHLI"
+  | "STAFF";
 export type Position = OrganizationPosition | "OWNER";
 export type WorkspaceKind = "ORGANISASI" | "PERSONAL";
 
@@ -9,7 +17,7 @@ export interface Membership {
   position: Position;
 }
 
-type Permission =
+export type Permission =
   | "workspace.read"
   | "workspace.manage"
   | "finance.summary"
@@ -26,11 +34,27 @@ type Permission =
   | "ops.write"
   | "ops.delete"
   | "handoff.export"
+  | "event.manage"
   | "copilot.ask";
 
+const ORGANIZATION_POSITION_HIERARCHY: readonly OrganizationPosition[] = [
+  "PO",
+  "BPH",
+  "KADIV",
+  "WAKADIV",
+  "KASUBDIV",
+  "WAKASUBDIV",
+  "STAFF_AHLI",
+  "STAFF",
+];
+
 export const positionLabels: Record<Position, string> = {
+  PO: "Project Officer",
+  BPH: "BPH",
   KADIV: "Kadiv",
   WAKADIV: "Wakadiv",
+  KASUBDIV: "Kasubdiv",
+  WAKASUBDIV: "Wakasubdiv",
   STAFF_AHLI: "Staff Ahli",
   STAFF: "Staff",
   OWNER: "Pemilik",
@@ -38,6 +62,36 @@ export const positionLabels: Record<Position, string> = {
 
 export function isItsEmail(email: string): boolean {
   return /^[^@\s]+@student\.its\.ac\.id$/i.test(email);
+}
+
+export function isOrgAdminPosition(position: Position): boolean {
+  return position === "PO" || position === "BPH" || position === "KADIV" || position === "WAKADIV";
+}
+
+export function canManageEventPosition(position: Position): boolean {
+  return isOrgAdminPosition(position) || position === "KASUBDIV" || position === "WAKASUBDIV";
+}
+
+export function canAccessFinancePosition(position: Position): boolean {
+  return position === "OWNER" || canManageEventPosition(position);
+}
+
+export function canManagePosition(actor: Position, target: OrganizationPosition): boolean {
+  switch (actor) {
+    case "PO":
+      return true;
+    case "BPH":
+      return target !== "PO" && target !== "BPH";
+    case "KADIV":
+    case "WAKADIV":
+      return !isOrgAdminPosition(target);
+    default:
+      return false;
+  }
+}
+
+export function manageablePositions(actor: Position): OrganizationPosition[] {
+  return ORGANIZATION_POSITION_HIERARCHY.filter((position) => canManagePosition(actor, position));
 }
 
 export function can(
@@ -58,24 +112,26 @@ export function can(
   }
   if (membership.position === "OWNER") return false;
 
-  const admin = membership.position === "KADIV" || membership.position === "WAKADIV";
+  const admin = isOrgAdminPosition(membership.position);
   if (membership.role !== (admin ? "ADMIN" : "MEMBER")) return false;
 
   switch (permission) {
     case "workspace.read":
-    case "finance.summary":
     case "docs.read":
     case "feed.read":
     case "feed.ack":
     case "ops.read":
     case "copilot.ask":
       return true;
-    case "finance.detail":
-    case "finance.submit":
     case "feed.post":
     case "ops.write":
+      return membership.position !== "STAFF";
+    case "finance.summary":
+    case "finance.detail":
+    case "finance.submit":
     case "handoff.export":
-      return admin || membership.position === "STAFF_AHLI";
+    case "event.manage":
+      return canManageEventPosition(membership.position);
     case "workspace.manage":
     case "finance.configure":
     case "finance.approve":

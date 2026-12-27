@@ -15,8 +15,12 @@ export default async function WorkspaceScopeLayout({ children, params }: {
           <strong>{name}</strong>
           <span>{positionLabels[membership.position]}</span>
         </div>
-        <WorkspaceNav workspace={workspaceId} personal={membership.kind === "PERSONAL"}
-          admin={can(membership, workspaceId, "workspace.manage")} />
+        <WorkspaceNav
+          workspace={workspaceId}
+          personal={membership.kind === "PERSONAL"}
+          admin={can(membership, workspaceId, "workspace.manage")}
+          finance={can(membership, workspaceId, "finance.summary")}
+        />
       </aside>
       <div className="workspace-content">{children}</div>
     </div>

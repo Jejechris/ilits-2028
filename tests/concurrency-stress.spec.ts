@@ -85,6 +85,7 @@ test("Stress-test 10x concurrent: approval kas, transfer limit + anti-deadlock b
   const workspace = randomUUID();
   const subEvent = randomUUID();
   const admins = Array.from({ length: 10 }, () => randomUUID());
+  const kasubdiv = randomUUID();
   const expert = randomUUID();
   const staff = randomUUID();
 
@@ -93,21 +94,22 @@ test("Stress-test 10x concurrent: approval kas, transfer limit + anti-deadlock b
     await db.query("insert into public.event_sub_events (id, workspace_id, name) values ($1, $2, 'DEMO Stress Event')", [
       subEvent, workspace,
     ]);
-    for (const id of [...admins, expert, staff]) {
+    for (const id of [...admins, kasubdiv, expert, staff]) {
       await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())", [
         id, `demo_stress_${id}@student.its.ac.id`,
       ]);
     }
+    const adminPositions = ["PO", "BPH", "KADIV", "WAKADIV"] as const;
     for (let i = 0; i < admins.length; i++) {
       await db.query(
         "insert into public.workspace_members (workspace_id, user_id, role, position) values ($1, $2, 'ADMIN', $3)",
-        [workspace, admins[i], i % 2 === 0 ? "KADIV" : "WAKADIV"],
+        [workspace, admins[i], adminPositions[i % adminPositions.length]],
       );
     }
     await db.query(
       `insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
-       values ($1, $2, 'MEMBER', 'STAFF_AHLI', null), ($1, $3, 'MEMBER', 'STAFF', $4)`,
-      [workspace, expert, staff, subEvent],
+       values ($1, $2, 'MEMBER', 'KASUBDIV', null), ($1, $3, 'MEMBER', 'STAFF_AHLI', null), ($1, $4, 'MEMBER', 'STAFF', $5)`,
+      [workspace, kasubdiv, expert, staff, subEvent],
     );
 
     // 1) 10x concurrent APPROVE / REJECT terhadap 1 transaksi PENDING yang sama
@@ -117,7 +119,7 @@ test("Stress-test 10x concurrent: approval kas, transfer limit + anti-deadlock b
       [workspace, JSON.stringify({ name: "DEMO Sponsor", kind: "INCOME" }), randomUUID()],
     );
     const pendingTx = await execAs<string>(
-      expert,
+      kasubdiv,
       "select public.finance_write($1, 'TRANSACTION_SUBMIT', $2, $3) as result",
       [workspace, JSON.stringify({ category: catIncome, amount: "500000", day: "2026-12-26", note: "DEMO Stress Tx" }), randomUUID()],
     );
@@ -168,7 +170,7 @@ test("Stress-test 10x concurrent: approval kas, transfer limit + anti-deadlock b
       [workspace, JSON.stringify({ category: catB, name: "DEMO RAB B", start: "2026-12-01", end: "2026-12-31", amount: "100" }), randomUUID()],
     );
     const spendTx = await execAs<string>(
-      expert,
+      kasubdiv,
       "select public.finance_write($1, 'TRANSACTION_SUBMIT', $2, $3) as result",
       [workspace, JSON.stringify({ category: catA, amount: "30", day: "2026-12-26", note: "DEMO Belanja" }), randomUUID()],
     );
@@ -275,7 +277,7 @@ test("Stress-test 10x concurrent: approval kas, transfer limit + anti-deadlock b
     await db.query("insert into public.workspaces (id, name) values ($1, 'DEMO Admin Race')", [wsAdminRace]);
     await db.query(
       `insert into public.workspace_members (workspace_id, user_id, role, position)
-       values ($1, $2, 'ADMIN', 'KADIV'), ($1, $3, 'ADMIN', 'WAKADIV')`,
+       values ($1, $2, 'ADMIN', 'PO'), ($1, $3, 'ADMIN', 'PO')`,
       [wsAdminRace, leadA, leadB],
     );
 

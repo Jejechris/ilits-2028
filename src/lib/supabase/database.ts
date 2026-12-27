@@ -91,7 +91,8 @@ export interface Database {
         Args: Record<never, never>;
         Returns: Array<{
           workspace_id: string;
-          balance: string;
+          can_access_finance: boolean;
+          balance: string | null;
           pending_finance_count: number;
           pending_progress_count: number;
           stations_total: number;

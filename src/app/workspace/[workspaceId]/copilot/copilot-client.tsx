@@ -9,8 +9,9 @@ interface ChatEntry {
   result: CopilotAnswer;
 }
 
-const quickPrompts = [
-  "Ringkasan kas saat ini",
+const financePrompt = "Ringkasan kas saat ini";
+
+const baseQuickPrompts = [
   "Ada progres yang menunggu tinjauan?",
   "Status kesiapan pos lapangan",
   "Jadwal rundown terdekat",
@@ -20,10 +21,13 @@ const quickPrompts = [
 export function CopilotClient({
   workspaceId,
   geminiConfigured,
+  canReadFinance = false,
 }: {
   workspaceId: string;
   geminiConfigured: boolean;
+  canReadFinance?: boolean;
 }) {
+  const quickPrompts = canReadFinance ? [financePrompt, ...baseQuickPrompts] : baseQuickPrompts;
   const [question, setQuestion] = useState("");
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -65,7 +69,9 @@ export function CopilotClient({
       <section aria-labelledby="copilot-ask-heading" className="copilot-card">
         <h2 id="copilot-ask-heading">Tanya status workspace</h2>
         <p className="field-hint">
-          Akses terbatas read-only terhadap ringkasan kas, sub-event yang boleh kamu akses, pengumuman terbaru, dan daftar tautan dokumen.
+          {canReadFinance
+            ? "Akses terbatas read-only terhadap ringkasan kas, sub-event yang boleh kamu akses, pengumuman terbaru, dan daftar tautan dokumen."
+            : "Akses terbatas read-only terhadap sub-event yang boleh kamu akses, pengumuman terbaru, dan daftar tautan dokumen."}
         </p>
 
         <div className="copilot-chips" role="group" aria-label="Pertanyaan cepat">
@@ -99,7 +105,11 @@ export function CopilotClient({
               rows={3}
               maxLength={500}
               required
-              placeholder="Contoh: Berapa saldo kas dan pos mana yang belum siap?"
+              placeholder={
+                canReadFinance
+                  ? "Contoh: Berapa saldo kas dan pos mana yang belum siap?"
+                  : "Contoh: Pos mana yang belum siap atau jadwal rundown terdekat?"
+              }
             />
           </div>
           <div>

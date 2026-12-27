@@ -30,11 +30,23 @@ export interface RosterParseResult {
 }
 
 const POSITION_ALIASES: Record<string, OrganizationPosition> = {
+  PO: "PO",
+  "PROJECT OFFICER": "PO",
+  KETUA: "PO",
+  BPH: "BPH",
+  "BADAN PENGURUS HARIAN": "BPH",
   KADIV: "KADIV",
   "KEPALA DIVISI": "KADIV",
   WAKADIV: "WAKADIV",
   "WAKIL KADIV": "WAKADIV",
   "WAKIL KEPALA DIVISI": "WAKADIV",
+  KASUBDIV: "KASUBDIV",
+  "KEPALA SUBDIVISI": "KASUBDIV",
+  "KEPALA SUB DIVISI": "KASUBDIV",
+  WAKASUBDIV: "WAKASUBDIV",
+  "WAKIL KASUBDIV": "WAKASUBDIV",
+  "WAKIL KEPALA SUBDIVISI": "WAKASUBDIV",
+  "WAKIL SUBDIVISI": "WAKASUBDIV",
   STAFF_AHLI: "STAFF_AHLI",
   "STAFF AHLI": "STAFF_AHLI",
   "STAF AHLI": "STAFF_AHLI",
@@ -118,7 +130,7 @@ export function parseRosterCsv(
       errors.push({
         row: rowNumber,
         raw: rawLine,
-        reason: `Jabatan "${cells[1] ?? ""}" tidak dikenal (gunakan KADIV, WAKADIV, STAFF_AHLI, atau STAFF).`,
+        reason: `Jabatan "${cells[1] ?? ""}" tidak dikenal (gunakan PO, BPH, KADIV, WAKADIV, KASUBDIV, WAKASUBDIV, STAFF_AHLI, atau STAFF).`,
       });
       continue;
     }
@@ -158,7 +170,7 @@ export function buildRosterCsvTemplate(firstSubEventName?: string): string {
   const sampleEvent = firstSubEventName || "Safari Faculty";
   return [
     "email,jabatan,sub_event",
-    "wakadiv.contoh@student.its.ac.id,WAKADIV,",
+    "kasubdiv.contoh@student.its.ac.id,KASUBDIV,",
     "staffahli.contoh@student.its.ac.id,STAFF_AHLI,",
     `staff.contoh@student.its.ac.id,STAFF,${sampleEvent}`,
   ].join("\n");

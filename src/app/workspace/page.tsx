@@ -27,8 +27,17 @@ export default async function WorkspacePage() {
 
   const execRows = (execResult.data ?? []).filter((item) => orgWorkspaceIds.has(item.workspace_id));
   const execByWorkspace = new Map(execRows.map((item) => [item.workspace_id, item]));
-  const totalBalance = sumDecimalStrings(execRows.map((item) => item.balance));
-  const totalPendingFinance = execRows.reduce((sum, item) => sum + item.pending_finance_count, 0);
+  const canSeeOrgFinance = execRows.some((item) => item.can_access_finance);
+  const financeOrgCount = execRows.filter((item) => item.can_access_finance).length;
+  const totalBalance = sumDecimalStrings(
+    execRows
+      .filter((item): item is typeof item & { balance: string } => item.can_access_finance && item.balance !== null)
+      .map((item) => item.balance),
+  );
+  const totalPendingFinance = execRows.reduce(
+    (sum, item) => sum + (item.can_access_finance ? item.pending_finance_count : 0),
+    0,
+  );
   const totalPendingProgress = execRows.reduce((sum, item) => sum + item.pending_progress_count, 0);
   const totalPending = totalPendingFinance + totalPendingProgress;
 
@@ -65,16 +74,18 @@ export default async function WorkspacePage() {
       </header>
       {!error && orgWorkspaces.length > 0 && (
         <section aria-label="Ringkasan eksekutif lintas workspace" className="overview-strip">
-          <div className="overview-stat" data-tone="finance">
-            <div className="stat-head-row">
-              <span className="overview-stat-label">Total saldo organisasi</span>
-              <span className="stat-icon-box" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /><path d="M16 12h.01M3 10h18" /></svg>
-              </span>
+          {canSeeOrgFinance && (
+            <div className="overview-stat" data-tone="finance">
+              <div className="stat-head-row">
+                <span className="overview-stat-label">Total saldo organisasi</span>
+                <span className="stat-icon-box" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /><path d="M16 12h.01M3 10h18" /></svg>
+                </span>
+              </div>
+              <strong className="overview-stat-value">{rupiah(totalBalance)}</strong>
+              <span className="overview-stat-hint">Akumulasi {financeOrgCount} organisasi terverifikasi</span>
             </div>
-            <strong className="overview-stat-value">{rupiah(totalBalance)}</strong>
-            <span className="overview-stat-hint">Akumulasi {orgWorkspaces.length} organisasi terverifikasi</span>
-          </div>
+          )}
           <div className="overview-stat" data-tone="event">
             <div className="stat-head-row">
               <span className="overview-stat-label">Kesiapan rangkaian</span>
@@ -101,7 +112,9 @@ export default async function WorkspacePage() {
             <strong className="overview-stat-value">{totalPending}</strong>
             {totalPending > 0 ? (
               <span className="overview-stat-pill">
-                {totalPendingFinance} kas · {totalPendingProgress} progres
+                {canSeeOrgFinance
+                  ? `${totalPendingFinance} kas · ${totalPendingProgress} progres`
+                  : `${totalPendingProgress} progres`}
               </span>
             ) : (
               <span className="overview-stat-hint">Semua antrean persetujuan bersih</span>
@@ -130,15 +143,16 @@ export default async function WorkspacePage() {
           {workspaces.map((item) => {
             const exec = execByWorkspace.get(item.workspace_id);
             const eventCount = subEventCountByWorkspace.get(item.workspace_id) ?? 0;
-            const pendingCount = (exec?.pending_finance_count ?? 0) + (exec?.pending_progress_count ?? 0);
+            const pendingCount = (exec?.can_access_finance ? exec.pending_finance_count : 0) + (exec?.pending_progress_count ?? 0);
             const stationNote = exec && exec.stations_total > 0 ? ` · ${exec.stations_ready}/${exec.stations_total} pos` : "";
+            const balanceNote = exec?.can_access_finance && exec.balance !== null ? ` · ${rupiah(exec.balance)}` : "";
             return (
               <li key={item.workspace_id} className="workspace-list-item">
                 <div className="workspace-row-title">
                   <span className="workspace-type">
                     {item.workspace_kind === "PERSONAL"
                       ? "Personal"
-                      : `Organisasi${exec?.balance ? ` · ${rupiah(exec.balance)}` : ""} · ${eventCount} sub-event${stationNote}`}
+                      : `Organisasi${balanceNote} · ${eventCount} sub-event${stationNote}`}
                   </span>
                   <RouteLink className="workspace-link" href={item.workspace_kind === "PERSONAL"
                     ? `/workspace/${item.workspace_id}/finance` : `/workspace/${item.workspace_id}`}>{item.workspaces.name}</RouteLink>
@@ -159,7 +173,7 @@ export default async function WorkspacePage() {
       ) : (
         <p className="empty">
           <strong>Belum ada workspace yang ditugaskan</strong>
-          Minta Kadiv atau admin divisimu menambahkan email ITS kamu ke roster organisasi ILITS 2028 — kamu tidak perlu membuat workspace personal untuk bergabung ke kepanitiaan.
+          Minta PO, BPH, Kadiv, atau Wakadiv menambahkan email ITS kamu ke roster organisasi ILITS 2028 — kamu tidak perlu membuat workspace personal untuk bergabung ke kepanitiaan.
         </p>
       )}
       {!error && !hasPersonal && <section className="personal-workspace" aria-labelledby="personal-workspace-heading">

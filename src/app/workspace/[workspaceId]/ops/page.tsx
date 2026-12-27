@@ -41,6 +41,11 @@ export default async function OpsPage({
       : Promise.resolve({ data: null, error: null }),
   ]);
 
+  const rawOverview = (overviewRes.data as OpsOverview | null) ?? EMPTY_OVERVIEW;
+  const initialOverview: OpsOverview = canExport
+    ? rawOverview
+    : { ...rawOverview, sponsor_incomes: [] };
+
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
@@ -56,7 +61,7 @@ export default async function OpsPage({
       ) : (
         <OpsClient
           workspaceId={workspaceId}
-          initialOverview={(overviewRes.data as OpsOverview | null) ?? EMPTY_OVERVIEW}
+          initialOverview={initialOverview}
           initialHandoff={(handoffRes.data as HandoffSnapshot | null) ?? null}
           initialTab={initialTab}
           canWrite={canWrite}

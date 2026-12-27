@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { RouteLink } from "@/components/route-link";
 import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
@@ -72,6 +73,7 @@ export default async function FinancePage({ params, searchParams }: {
 }) {
   const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
   const { supabase, user, membership, name } = await requireWorkspace(workspaceId);
+  if (!can(membership, workspaceId, "finance.summary")) redirect(`/workspace/${workspaceId}`);
   const showDetail = can(membership, workspaceId, "finance.detail");
   const admin = can(membership, workspaceId, "finance.configure");
   const personal = membership.kind === "PERSONAL";

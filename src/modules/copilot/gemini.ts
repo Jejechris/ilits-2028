@@ -42,6 +42,9 @@ export async function askCopilot(question: string, context: CopilotContext): Pro
     `Kamu adalah asisten operasional read-only untuk platform ${context.workspaceName}.`,
     "Jawab singkat, akurat, dan lugas dalam Bahasa Indonesia berdasarkan data JSON di bawah ini.",
     "Jangan mengarang angka, jangan mengaku dapat mengubah data keuangan atau progres, dan sebutkan jika data tidak tersedia.",
+    ...(context.financeSummary
+      ? []
+      : ["Pengguna ini tidak memiliki akses data keuangan (hanya untuk Kasubdiv/Wakasubdiv ke atas); jika ditanya soal kas atau cash flow, jelaskan pembatasan akses tersebut secara singkat."]),
     "",
     "DATA KONTEKS (READ-ONLY):",
     serializeContextForPrompt(context),

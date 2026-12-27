@@ -5,7 +5,7 @@ import { Client } from "pg";
 const MAILPIT = "http://127.0.0.1:24324";
 const DATABASE = process.env.TEST_DATABASE_URL;
 
-type RoleKey = "KADIV" | "WAKADIV" | "STAFF_AHLI" | "STAFF";
+type RoleKey = "PO" | "BPH" | "KADIV" | "KASUBDIV" | "STAFF_AHLI" | "STAFF";
 
 interface RouteAudit {
   role: RoleKey;
@@ -201,18 +201,20 @@ async function movePointerOffRailAndAssertCollapsed(page: Page, label: string): 
     .toBeLessThan(100);
 }
 
-test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render, dan sidebar hover shift 0px", async ({ browser }) => {
-  test.setTimeout(90_000);
+test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render, isolasi Keuangan, dan sidebar hover shift 0px", async ({ browser }) => {
+  test.setTimeout(120_000);
   const db = new Client({ connectionString: DATABASE, statement_timeout: 10_000 });
   await db.connect();
 
   const workspace = randomUUID();
   const subEvent = randomUUID();
-  const roles: Array<{ key: RoleKey; role: "ADMIN" | "MEMBER"; email: string }> = [
-    { key: "KADIV", role: "ADMIN", email: `demo_audit_kadiv_${randomUUID()}@student.its.ac.id` },
-    { key: "WAKADIV", role: "ADMIN", email: `demo_audit_wakadiv_${randomUUID()}@student.its.ac.id` },
-    { key: "STAFF_AHLI", role: "MEMBER", email: `demo_audit_expert_${randomUUID()}@student.its.ac.id` },
-    { key: "STAFF", role: "MEMBER", email: `demo_audit_staff_${randomUUID()}@student.its.ac.id` },
+  const roles: Array<{ key: RoleKey; role: "ADMIN" | "MEMBER"; canFinance: boolean; email: string }> = [
+    { key: "PO", role: "ADMIN", canFinance: true, email: `demo_audit_po_${randomUUID()}@student.its.ac.id` },
+    { key: "BPH", role: "ADMIN", canFinance: true, email: `demo_audit_bph_${randomUUID()}@student.its.ac.id` },
+    { key: "KADIV", role: "ADMIN", canFinance: true, email: `demo_audit_kadiv_${randomUUID()}@student.its.ac.id` },
+    { key: "KASUBDIV", role: "MEMBER", canFinance: true, email: `demo_audit_kasubdiv_${randomUUID()}@student.its.ac.id` },
+    { key: "STAFF_AHLI", role: "MEMBER", canFinance: false, email: `demo_audit_expert_${randomUUID()}@student.its.ac.id` },
+    { key: "STAFF", role: "MEMBER", canFinance: false, email: `demo_audit_staff_${randomUUID()}@student.its.ac.id` },
   ];
 
   const allResults: RouteAudit[] = [];
@@ -237,18 +239,18 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           actor.role,
           actor.key,
           actor.key === "STAFF" ? subEvent : null,
-          actor.key === "KADIV",
+          actor.key === "PO",
         );
 
-        // Seed data uji realistis berlabel DEMO memakai akun KADIV terverifikasi agar setiap modul & pratinjau UI terisi nyata
-        if (actor.key === "KADIV") {
+        // Seed data uji realistis berlabel DEMO memakai akun PO terverifikasi (+ BPH checker) agar setiap modul & pratinjau UI terisi nyata
+        if (actor.key === "PO") {
           const checkerId = randomUUID();
           await db.query(
             "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
             [checkerId, `demo_audit_checker_${checkerId}@student.its.ac.id`],
           );
           await db.query(
-            "insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id) values ($1, $2, 'ADMIN', 'WAKADIV', null)",
+            "insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id) values ($1, $2, 'ADMIN', 'BPH', null)",
             [workspace, checkerId],
           );
 
@@ -464,12 +466,12 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.getByRole("link", { name: "DEMO Audit Matrix" }).click();
         });
         allResults.push(overview);
-        if (actor.key === "KADIV") {
+        if (actor.key === "PO") {
           await page.screenshot({ path: "test-results/layout/preview-03-org-overview.png", fullPage: true, timeout: 8000 });
         }
 
-        // Bukti mekanis Point 1: ukur posisi Y tiap tautan sidebar sebelum vs sesudah hover pada KADIV
-        if (actor.key === "KADIV") {
+        // Bukti mekanis Point 1: ukur posisi Y tiap tautan sidebar sebelum vs sesudah hover pada PO
+        if (actor.key === "PO") {
           const navLinks = page.locator("nav.rail-nav a");
           const count = await navLinks.count();
           const beforeY: number[] = [];
@@ -493,29 +495,41 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
 
         const rail = page.getByRole("navigation", { name: "Workspace organisasi" });
 
-        // 2. Keuangan
-        const finance = await auditStep(page, actor.key, "keuangan", /Keuangan/, async () => {
-          await rail.getByRole("link", { name: "Keuangan" }).click();
-        });
-        allResults.push(finance);
-        if (actor.key === "STAFF") {
-          await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toHaveCount(0);
-        } else {
+        // 2. Keuangan (PO, BPH, KADIV, KASUBDIV dapat akses penuh; STAFF_AHLI & STAFF diblokir total)
+        if (actor.canFinance) {
+          await expect(rail.getByRole("link", { name: "Keuangan" })).toBeVisible();
+          const finance = await auditStep(page, actor.key, "keuangan", /Keuangan/, async () => {
+            await rail.getByRole("link", { name: "Keuangan" }).click();
+          });
+          allResults.push(finance);
           await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toBeVisible();
-        }
-        if (actor.key === "KADIV") {
-          await movePointerOffRailAndAssertCollapsed(page, "preview-04-finance");
-          await page.screenshot({ path: "test-results/layout/preview-04-finance.png", fullPage: true, timeout: 8000 });
+          if (actor.key === "PO") {
+            await movePointerOffRailAndAssertCollapsed(page, "preview-04-finance");
+            await page.screenshot({ path: "test-results/layout/preview-04-finance.png", fullPage: true, timeout: 8000 });
+          }
+        } else {
+          await expect(rail.getByRole("link", { name: "Keuangan" })).toHaveCount(0);
+          await expect(page.getByText("Saldo berjalan")).toHaveCount(0);
+          const financeBlocked = await auditStep(page, actor.key, "keuangan-blocked", /DEMO Audit Matrix/, async () => {
+            await page.goto(`/workspace/${workspace}/finance`);
+          });
+          allResults.push(financeBlocked);
+          expect(new URL(page.url()).pathname).toBe(`/workspace/${workspace}`);
+          await expect(rail.getByRole("link", { name: "Keuangan" })).toHaveCount(0);
+          await expect(page.getByText("Saldo berjalan")).toHaveCount(0);
+          await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toHaveCount(0);
         }
 
         // 3. Event Hub
         const eventHub = await auditStep(page, actor.key, "event-hub", /DEMO Audit Event/, async () => {
-          await rail.getByRole("link", { name: "Ringkasan" }).click();
-          await expect(page.getByRole("heading", { name: "DEMO Audit Matrix" })).toBeVisible();
+          if (actor.canFinance) {
+            await rail.getByRole("link", { name: "Ringkasan" }).click();
+            await expect(page.getByRole("heading", { name: "DEMO Audit Matrix" })).toBeVisible();
+          }
           await page.getByRole("list").getByRole("link", { name: /DEMO Audit Event/ }).click();
         });
         allResults.push(eventHub);
-        if (actor.key === "KADIV") {
+        if (actor.key === "PO") {
           await page.screenshot({ path: "test-results/layout/preview-05-event-hub.png", fullPage: true, timeout: 8000 });
         }
 
@@ -524,7 +538,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await rail.getByRole("link", { name: "Dokumen" }).click();
         });
         allResults.push(docs);
-        if (actor.key === "KADIV") {
+        if (actor.key === "PO") {
           await movePointerOffRailAndAssertCollapsed(page, "preview-06-docs");
           await page.screenshot({ path: "test-results/layout/preview-06-docs.png", fullPage: true, timeout: 8000 });
         }
@@ -534,7 +548,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await rail.getByRole("link", { name: "Pengumuman" }).click();
         });
         allResults.push(feed);
-        if (actor.key === "KADIV") {
+        if (actor.key === "PO") {
           await movePointerOffRailAndAssertCollapsed(page, "preview-07-feed");
           await page.screenshot({ path: "test-results/layout/preview-07-feed.png", fullPage: true, timeout: 8000 });
         }
@@ -544,7 +558,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await rail.getByRole("link", { name: "Koordinasi" }).click();
         });
         allResults.push(ops);
-        if (actor.key === "KADIV") {
+        if (actor.key === "PO") {
           await movePointerOffRailAndAssertCollapsed(page, "preview-08-ops");
           await page.screenshot({ path: "test-results/layout/preview-08-ops.png", fullPage: true, timeout: 8000 });
           await page.getByRole("tab", { name: /Sponsor/i }).click();
@@ -557,14 +571,14 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await rail.getByRole("link", { name: "AI Copilot" }).click();
         });
         allResults.push(copilot);
-        if (actor.key === "KADIV") {
+        if (actor.key === "PO") {
           await movePointerOffRailAndAssertCollapsed(page, "preview-10-copilot");
           await page.screenshot({ path: "test-results/layout/preview-10-copilot.png", fullPage: true, timeout: 8000 });
         }
 
         // Bukti mekanis Isu #1: pastikan indikator loading tipis useLinkStatus benar-benar muncul saat
         // respons RSC tertahan singkat, tidak membuat halaman nge-blank, lalu hilang setelah selesai.
-        if (actor.key === "KADIV") {
+        if (actor.key === "PO") {
           let delayed = false;
           const delayHandler = async (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
             if (!delayed && route.request().url().includes("_rsc=")) {

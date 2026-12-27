@@ -35,14 +35,18 @@ export async function POST(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (
-    !member ||
-    !can(
-      { workspaceId, role: member.role, position: member.position, kind: member.workspace_kind },
-      workspaceId,
-      "copilot.ask",
-    )
-  ) {
+  if (!member) {
+    return jsonResponse({ error: "AI Copilot tidak tersedia." }, 403);
+  }
+
+  const membership = {
+    workspaceId,
+    role: member.role,
+    position: member.position,
+    kind: member.workspace_kind,
+  };
+
+  if (!can(membership, workspaceId, "copilot.ask")) {
     return jsonResponse({ error: "AI Copilot tidak tersedia." }, 403);
   }
 
@@ -52,8 +56,12 @@ export async function POST(
     return jsonResponse({ error: "Pertanyaan wajib diisi (maksimal 500 karakter)." }, 400);
   }
 
+  const canReadFinance = can(membership, workspaceId, "finance.summary");
+
   const [financeRes, subEventsRes, feedRes, docsRes] = await Promise.all([
-    supabase.rpc("finance_summary", { p_workspace: workspaceId }),
+    canReadFinance
+      ? supabase.rpc("finance_summary", { p_workspace: workspaceId })
+      : Promise.resolve({ data: null }),
     supabase.from("event_sub_events").select("id, name").eq("workspace_id", workspaceId).order("name"),
     supabase.rpc("feed_list", { p_workspace: workspaceId, p_limit: 5 }),
     supabase.rpc("docs_list", { p_workspace: workspaceId }),

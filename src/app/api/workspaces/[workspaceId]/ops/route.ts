@@ -101,8 +101,8 @@ export async function POST(
     return NextResponse.json(
       {
         error: isDelete
-          ? "Hanya Kadiv atau Wakadiv yang dapat menghapus catatan koordinasi."
-          : "Hanya Kadiv, Wakadiv, atau Staff Ahli yang dapat mengubah data koordinasi.",
+          ? "Hanya PO, BPH, Kadiv, atau Wakadiv yang dapat menghapus catatan koordinasi."
+          : "Hanya jabatan Staff Ahli ke atas yang dapat mengubah data koordinasi.",
       },
       { status: 403, headers: NO_STORE_HEADERS },
     );

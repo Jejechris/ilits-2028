@@ -41,7 +41,7 @@ export async function GET(
     )
   ) {
     return NextResponse.json(
-      { error: "Paket Estafet hanya tersedia untuk Kadiv, Wakadiv, atau Staff Ahli." },
+      { error: "Paket Estafet 2029 hanya tersedia untuk Kasubdiv/Wakasubdiv ke atas." },
       { status: 403, headers: NO_STORE_HEADERS },
     );
   }

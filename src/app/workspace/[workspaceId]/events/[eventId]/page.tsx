@@ -47,7 +47,7 @@ export default async function EventPage({ params, searchParams }: {
   const tab = tabs.find(({ id }) => id === view)?.id ?? "progres";
   const detail = result.data;
   const vips = vipResult.data ?? [];
-  const admin = can(membership, workspaceId, "workspace.manage");
+  const admin = can(membership, workspaceId, "event.manage");
   const complete = detail?.tasks.filter(({ progress }) => progress === 100).length ?? 0;
   const ready = detail?.stations.filter((station) => station.ready).length ?? 0;
   const pending = detail?.tasks.filter((task) => task.history.some(({ status }) => status === "PENDING")).length ?? 0;

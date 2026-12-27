@@ -88,7 +88,7 @@ export function VipSection({
           <p className="team-muted">
             {admin
               ? "Tambahkan daftar Rektorat, Keynote Speaker, atau tamu VVIP agar LO bisa memperbarui posisi secara real-time saat Hari-H."
-              : "Kadiv atau Wakadiv dapat menambahkan daftar tamu VIP untuk sub-event ini."}
+              : "Kasubdiv/Wakasubdiv ke atas dapat menambahkan daftar tamu VIP untuk sub-event ini."}
           </p>
         </div>
       )}

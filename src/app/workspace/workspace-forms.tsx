@@ -50,7 +50,12 @@ export function NameForm({ workspace }: { workspace?: string }) {
   );
 }
 
-function MemberInputs({ events, existing, values }: { events: SubEvent[]; existing: boolean; values: MemberFields }) {
+function MemberInputs({ events, existing, values, allowedPositions }: {
+  events: SubEvent[];
+  existing: boolean;
+  values: MemberFields;
+  allowedPositions: OrganizationPosition[];
+}) {
   const [position, setPosition] = useState(values.position);
   const id = useId();
 
@@ -66,7 +71,7 @@ function MemberInputs({ events, existing, values }: { events: SubEvent[]; existi
           <select id={id + "position"} name="position" required value={position}
             onChange={(event) => setPosition(event.target.value as OrganizationPosition | "")}>
             <option value="">Pilih jabatan</option>
-            {organizationPositions.map((value) => <option key={value} value={value}>{positionLabels[value]}</option>)}
+            {allowedPositions.map((value) => <option key={value} value={value}>{positionLabels[value]}</option>)}
           </select>
         </div>
         {position === "STAFF" && <div className="team-field">
@@ -81,10 +86,11 @@ function MemberInputs({ events, existing, values }: { events: SubEvent[]; existi
   );
 }
 
-export function MemberForm({ workspace, events, member }: {
+export function MemberForm({ workspace, events, member, allowedPositions = organizationPositions }: {
   workspace: string;
   events: SubEvent[];
   member?: { id: string; position: OrganizationPosition; sub_event_id: string | null };
+  allowedPositions?: OrganizationPosition[];
 }) {
   const [state, action, pending] = useActionState(changeMember.bind(null, workspace, member?.id ?? null, false), {});
   const values = state.values ?? { email: "", position: member?.position ?? "", subEvent: member?.sub_event_id ?? "" };
@@ -92,7 +98,13 @@ export function MemberForm({ workspace, events, member }: {
 
   return (
     <form action={action} className="team-form">
-      <MemberInputs key={state.revision ?? 0} events={events} existing={Boolean(member)} values={values} />
+      <MemberInputs
+        key={state.revision ?? 0}
+        events={events}
+        existing={Boolean(member)}
+        values={values}
+        allowedPositions={allowedPositions}
+      />
       <Feedback state={state} />
       <button className="primary" disabled={pending || refreshing}>{pending ? "Menyimpan…" : member ? "Simpan keanggotaan" : "Tambah anggota"}</button>
     </form>
