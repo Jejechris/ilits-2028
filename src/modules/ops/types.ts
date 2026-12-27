@@ -188,20 +188,38 @@ export function getNextDeliverableStatus(status: DeliverableStatus): Deliverable
   return deliverableStatusOrder[index + 1];
 }
 
-/** Memvalidasi tautan berkas Google Drive/Docs opsional agar tidak menduplikasi penyimpanan file. */
-export function isValidGoogleDriveUrl(raw: string): boolean {
+const GOOGLE_DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
+const PROOF_URL_HOSTS = new Set(["drive.google.com", "docs.google.com", "www.canva.com", "canva.com"]);
+const UNSAFE_URL_CHAR_RE = /[\s|<>"']/;
+
+function isAllowedExternalUrl(raw: string, allowedHosts: ReadonlySet<string>): boolean {
+  if (/[\r\n]/.test(raw)) return false;
   const value = raw.trim();
   if (!value) return true;
-  if (value.length > 500) return false;
-  return /^https:\/\/(drive\.google\.com|docs\.google\.com)\//.test(value);
+  if (value.length > 500 || UNSAFE_URL_CHAR_RE.test(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      allowedHosts.has(parsed.hostname) &&
+      value.toLowerCase().startsWith(`https://${parsed.hostname}/`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Memvalidasi tautan berkas Google Drive/Docs opsional agar tidak menduplikasi penyimpanan file. */
+export function isValidGoogleDriveUrl(raw: string): boolean {
+  return isAllowedExternalUrl(raw, GOOGLE_DRIVE_HOSTS);
 }
 
 /** Memvalidasi tautan bukti deliverables (Google Drive, Docs, atau Canva). */
 export function isValidProofUrl(raw: string): boolean {
-  const value = raw.trim();
-  if (!value) return true;
-  if (value.length > 500) return false;
-  return /^https:\/\/(drive\.google\.com|docs\.google\.com|www\.canva\.com|canva\.com)\//.test(value);
+  return isAllowedExternalUrl(raw, PROOF_URL_HOSTS);
 }
 
 export interface OpsMetrics {

@@ -13,7 +13,10 @@ export interface LoginState {
 
 export async function login(state: LoginState, form: FormData): Promise<LoginState> {
   const attempt = (state.attempt ?? 0) + 1;
-  if (form.get("intent") === "reset") return { attempt };
+  if (form.get("intent") === "reset") {
+    const preservedEmail = String(form.get("email") ?? state.email ?? "").trim().toLowerCase();
+    return { attempt, draftEmail: preservedEmail || undefined };
+  }
 
   const email = (state.email ?? String(form.get("email") ?? "")).trim().toLowerCase();
   if (!isItsEmail(email)) return { attempt, draftEmail: email, error: "Gunakan email @student.its.ac.id." };
@@ -34,6 +37,12 @@ export async function login(state: LoginState, form: FormData): Promise<LoginSta
   const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
   if (error || !data.user?.email_confirmed_at || !isItsEmail(data.user.email ?? "")) {
     return { attempt, email, error: "Kode salah atau kedaluwarsa. Periksa kode atau minta kode baru." };
+  }
+
+  try {
+    await supabase.rpc("workspace_claim_invites");
+  } catch {
+    // Non-fatal: undangan pre-approved tetap dapat diklaim pada sesi berikutnya.
   }
 
   redirect("/workspace");

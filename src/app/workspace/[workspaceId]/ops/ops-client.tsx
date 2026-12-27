@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buildHandoffFilename, buildHandoffMarkdown } from "@/modules/ops/handoff-export";
 import {
   computeOpsMetrics,
@@ -72,6 +72,8 @@ export function OpsClient({
   const [tab, setTab] = useState<OpsTab>(initialTab);
   const [overview, setOverview] = useState<OpsOverview>(initialOverview);
   const [handoff, setHandoff] = useState<HandoffSnapshot | null>(initialHandoff);
+  const [handoffLoading, setHandoffLoading] = useState(false);
+  const [handoffError, setHandoffError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -118,6 +120,32 @@ export function OpsClient({
 
   const metrics = useMemo(() => computeOpsMetrics(overview), [overview]);
 
+  const permitCountsByStage = useMemo(() => {
+    const counts: Record<PermitStage, number> = {
+      DRAFT: 0,
+      PARAF_PO: 0,
+      DIRMAWA: 0,
+      DEKANAT: 0,
+      TERBIT: 0,
+    };
+    for (const item of overview.permits) {
+      counts[item.stage] = (counts[item.stage] ?? 0) + 1;
+    }
+    return counts;
+  }, [overview.permits]);
+
+  const sponsorCountsByStatus = useMemo(() => {
+    const counts: Record<DeliverableStatus, number> = {
+      BELUM: 0,
+      PROSES: 0,
+      SELESAI: 0,
+    };
+    for (const item of overview.sponsors) {
+      counts[item.status] = (counts[item.status] ?? 0) + 1;
+    }
+    return counts;
+  }, [overview.sponsors]);
+
   const filteredPermits = useMemo(
     () => (permitFilter === "ALL" ? overview.permits : overview.permits.filter((item) => item.stage === permitFilter)),
     [overview.permits, permitFilter],
@@ -130,41 +158,110 @@ export function OpsClient({
 
   const handoffMarkdown = useMemo(() => (handoff ? buildHandoffMarkdown(handoff) : ""), [handoff]);
 
-  async function reloadData(includeHandoff = false) {
-    const res = await fetch(`/api/workspaces/${workspaceId}/ops`, { cache: "no-store" });
-    if (res.ok) {
-      const payload = (await res.json()) as { data?: OpsOverview };
-      if (payload.data) setOverview(payload.data);
-    }
+  useEffect(() => {
+    if (tab !== "estafet" || !canExport || handoff || handoffError) return;
+    const controller = new AbortController();
+    setHandoffLoading(true);
+    fetch(`/api/workspaces/${workspaceId}/handoff`, { cache: "no-store", signal: controller.signal })
+      .then(async (res) => {
+        const payload = (await res.json().catch(() => ({}))) as { snapshot?: HandoffSnapshot; error?: string };
+        if (controller.signal.aborted) return;
+        if (!res.ok || !payload.snapshot) {
+          setHandoffError(payload.error || "Snapshot Paket Estafet belum dapat dimuat.");
+          return;
+        }
+        setHandoff(payload.snapshot);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
+        setHandoffError("Koneksi gagal saat memuat snapshot estafet.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHandoffLoading(false);
+      });
+    return () => {
+      controller.abort();
+      setHandoffLoading(false);
+    };
+  }, [tab, canExport, handoff, handoffError, workspaceId]);
+
+  async function reloadData(includeHandoff = false): Promise<{ opsOk: boolean; handoffOk: boolean }> {
     if (includeHandoff && canExport) {
-      const hRes = await fetch(`/api/workspaces/${workspaceId}/handoff`, { cache: "no-store" });
-      if (hRes.ok) {
-        const hPayload = (await hRes.json()) as { snapshot?: HandoffSnapshot };
-        if (hPayload.snapshot) setHandoff(hPayload.snapshot);
+      const [opsRes, handoffRes] = await Promise.all([
+        fetch(`/api/workspaces/${workspaceId}/ops`, { cache: "no-store" }),
+        fetch(`/api/workspaces/${workspaceId}/handoff`, { cache: "no-store" }),
+      ]);
+      let opsOk = false;
+      if (opsRes.ok) {
+        const payload = (await opsRes.json().catch(() => ({}))) as { data?: OpsOverview };
+        if (payload.data) {
+          setOverview(payload.data);
+          opsOk = true;
+        }
+      }
+      let handoffOk = false;
+      if (handoffRes.ok) {
+        const hPayload = (await handoffRes.json().catch(() => ({}))) as { snapshot?: HandoffSnapshot };
+        if (hPayload.snapshot) {
+          setHandoff(hPayload.snapshot);
+          setHandoffError(null);
+          handoffOk = true;
+        }
+      }
+      return { opsOk, handoffOk };
+    }
+
+    const res = await fetch(`/api/workspaces/${workspaceId}/ops`, { cache: "no-store" });
+    let opsOk = false;
+    if (res.ok) {
+      const payload = (await res.json().catch(() => ({}))) as { data?: OpsOverview };
+      if (payload.data) {
+        setOverview(payload.data);
+        opsOk = true;
       }
     }
+    return { opsOk, handoffOk: true };
   }
 
   async function saveEntity(entity: OpsEntity, input: Record<string, string | number | null>, key: string, okText: string) {
     setNotice(null);
     setBusyKey(key);
     try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/ops`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entity, input }),
-      });
-      const payload = (await res.json()) as { error?: string };
+      let res: Response;
+      let payload: { error?: string };
+      try {
+        res = await fetch(`/api/workspaces/${workspaceId}/ops`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entity, input }),
+        });
+        payload = (await res.json().catch(() => ({}))) as { error?: string };
+      } catch {
+        setNotice({ kind: "error", text: "Koneksi gagal saat menyimpan data." });
+        return false;
+      }
+
       if (!res.ok) {
         setNotice({ kind: "error", text: payload.error || "Perubahan gagal disimpan." });
         return false;
       }
-      await reloadData(canExport);
-      setNotice({ kind: "success", text: okText });
+
+      setHandoff(null);
+      setHandoffError(null);
+
+      try {
+        const refreshed = await reloadData(false);
+        setNotice({
+          kind: "success",
+          text: refreshed.opsOk ? okText : `${okText} Muat ulang halaman bila daftar belum terbaru.`,
+        });
+      } catch {
+        setNotice({
+          kind: "success",
+          text: `${okText} Muat ulang halaman bila daftar belum terbaru.`,
+        });
+      }
       return true;
-    } catch {
-      setNotice({ kind: "error", text: "Koneksi gagal saat menyimpan data." });
-      return false;
     } finally {
       setBusyKey(null);
     }
@@ -339,9 +436,15 @@ export function OpsClient({
     setNotice(null);
     setBusyKey("handoff-refresh");
     try {
-      await reloadData(true);
-      setNotice({ kind: "success", text: "Snapshot Paket Estafet 2029 berhasil diperbarui." });
+      const refreshed = await reloadData(true);
+      if (refreshed.handoffOk) {
+        setNotice({ kind: "success", text: "Snapshot Paket Estafet 2029 berhasil diperbarui." });
+      } else {
+        setHandoffError("Snapshot Paket Estafet belum dapat dimuat.");
+        setNotice({ kind: "error", text: "Gagal menyegarkan snapshot estafet." });
+      }
     } catch {
+      setHandoffError("Koneksi gagal saat menyegarkan snapshot estafet.");
       setNotice({ kind: "error", text: "Gagal menyegarkan snapshot estafet." });
     } finally {
       setBusyKey(null);
@@ -360,10 +463,20 @@ export function OpsClient({
 
   return (
     <div className="ops-shell">
-      <section aria-label="Ringkasan kesiapan koordinasi" className="overview-strip">
-        <button type="button" className="overview-stat ops-kpi-btn" onClick={() => setTab("forda")}>
+      <div role="tablist" aria-label="Modul koordinasi" className="overview-strip ops-kpi-tabs">
+        <button
+          id="ops-tab-forda"
+          type="button"
+          role="tab"
+          aria-selected={tab === "forda"}
+          aria-controls="ops-panel-forda"
+          data-tone="event"
+          className="overview-stat ops-kpi-btn"
+          onClick={() => setTab("forda")}
+        >
           <div className="stat-head-row">
             <span className="overview-stat-label">Forda &amp; Regional</span>
+            <span className="ops-tab-count">{overview.forda.length}</span>
           </div>
           <strong className="overview-stat-value">{metrics.fordaReady}/{metrics.fordaTotal} siap</strong>
           <span className="overview-stat-hint">
@@ -371,9 +484,19 @@ export function OpsClient({
           </span>
         </button>
 
-        <button type="button" className="overview-stat ops-kpi-btn" onClick={() => setTab("perizinan")}>
+        <button
+          id="ops-tab-perizinan"
+          type="button"
+          role="tab"
+          aria-selected={tab === "perizinan"}
+          aria-controls="ops-panel-perizinan"
+          data-tone="docs"
+          className="overview-stat ops-kpi-btn"
+          onClick={() => setTab("perizinan")}
+        >
           <div className="stat-head-row">
             <span className="overview-stat-label">Perizinan 39 HMD</span>
+            <span className="ops-tab-count">{overview.permits.length}</span>
           </div>
           <strong className="overview-stat-value">{metrics.permitsIssued}/{metrics.permitsTotal} terbit</strong>
           <span className="overview-stat-hint">
@@ -381,59 +504,39 @@ export function OpsClient({
           </span>
         </button>
 
-        <button type="button" className="overview-stat ops-kpi-btn" onClick={() => setTab("sponsor")}>
+        <button
+          id="ops-tab-sponsor"
+          type="button"
+          role="tab"
+          aria-selected={tab === "sponsor"}
+          aria-controls="ops-panel-sponsor"
+          data-tone="finance"
+          className="overview-stat ops-kpi-btn"
+          onClick={() => setTab("sponsor")}
+        >
           <div className="stat-head-row">
             <span className="overview-stat-label">Deliverables Sponsor</span>
+            <span className="ops-tab-count">{overview.sponsors.length}</span>
           </div>
           <strong className="overview-stat-value">{metrics.sponsorsDone}/{metrics.sponsorsTotal} selesai</strong>
           <span className="overview-stat-hint">Kewajiban lintas divisi</span>
         </button>
 
-        <button type="button" className="overview-stat ops-kpi-btn" onClick={() => setTab("estafet")}>
-          <div className="stat-head-row">
-            <span className="overview-stat-label">Estafet ILITS 2029</span>
-          </div>
-          <strong className="overview-stat-value">{metrics.readinessPercent}% tuntas</strong>
-          <span className="overview-stat-hint">Unduh arsip .md &amp; .json →</span>
-        </button>
-      </section>
-
-      <div className="ops-tabs" role="tablist" aria-label="Modul koordinasi">
         <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "forda"}
-          className={tab === "forda" ? "ops-tab ops-tab-active" : "ops-tab"}
-          onClick={() => setTab("forda")}
-        >
-          Forda &amp; Regional <span className="ops-tab-count">{overview.forda.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "perizinan"}
-          className={tab === "perizinan" ? "ops-tab ops-tab-active" : "ops-tab"}
-          onClick={() => setTab("perizinan")}
-        >
-          Perizinan 39 HMD <span className="ops-tab-count">{overview.permits.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "sponsor"}
-          className={tab === "sponsor" ? "ops-tab ops-tab-active" : "ops-tab"}
-          onClick={() => setTab("sponsor")}
-        >
-          Deliverables Sponsor <span className="ops-tab-count">{overview.sponsors.length}</span>
-        </button>
-        <button
+          id="ops-tab-estafet"
           type="button"
           role="tab"
           aria-selected={tab === "estafet"}
-          className={tab === "estafet" ? "ops-tab ops-tab-active" : "ops-tab"}
+          aria-controls="ops-panel-estafet"
+          data-tone="ops"
+          className="overview-stat ops-kpi-btn"
           onClick={() => setTab("estafet")}
         >
-          Paket Estafet 2029
+          <div className="stat-head-row">
+            <span className="overview-stat-label">Paket Estafet 2029</span>
+          </div>
+          <strong className="overview-stat-value">{metrics.readinessPercent}% tuntas</strong>
+          <span className="overview-stat-hint">Unduh arsip .md &amp; .json →</span>
         </button>
       </div>
 
@@ -448,7 +551,7 @@ export function OpsClient({
 
       {/* TAB 1: FORDA & REGIONAL */}
       {tab === "forda" && (
-        <section className="ops-panel" aria-label="Forda dan Regional Readiness Tracker">
+        <section id="ops-panel-forda" role="tabpanel" aria-labelledby="ops-tab-forda" className="ops-panel">
           <div className="ops-panel-head">
             <div>
               <h2>Forda &amp; Regional Readiness</h2>
@@ -516,10 +619,10 @@ export function OpsClient({
                 <input id="forda-note" maxLength={500} value={fordaNote} onChange={(e) => setFordaNote(e.target.value)} placeholder="Mis. Menunggu surat balasan SMAN 1" />
               </div>
               <div className="ops-form-actions">
-                <button type="submit" className="primary" disabled={busyKey === "forda-submit"}>
+                <button type="submit" className="primary" disabled={busyKey !== null}>
                   {busyKey === "forda-submit" ? "Menyimpan..." : fordaId ? "Simpan perubahan" : "Simpan Forda"}
                 </button>
-                <button type="button" className="secondary" onClick={() => { resetFordaForm(); setFordaFormOpen(false); }}>
+                <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetFordaForm(); setFordaFormOpen(false); }}>
                   Batal
                 </button>
               </div>
@@ -586,7 +689,7 @@ export function OpsClient({
                           <button
                             type="button"
                             className="secondary ops-btn-sm"
-                            disabled={busyKey === `forda-approve-${item.id}`}
+                            disabled={busyKey !== null}
                             onClick={() =>
                               saveEntity(
                                 "FORDA",
@@ -611,7 +714,7 @@ export function OpsClient({
                           </button>
                         )}
                         {canWrite && (
-                          <button type="button" className="secondary ops-btn-sm" onClick={() => startEditForda(item)}>
+                          <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditForda(item)}>
                             Ubah
                           </button>
                         )}
@@ -619,7 +722,7 @@ export function OpsClient({
                           <button
                             type="button"
                             className="plain-button team-danger ops-btn-sm"
-                            disabled={busyKey === `forda-del-${item.id}`}
+                            disabled={busyKey !== null}
                             onClick={() =>
                               saveEntity("FORDA", { action: "DELETE", id: item.id }, `forda-del-${item.id}`, `${item.region_name} dihapus.`)
                             }
@@ -639,7 +742,7 @@ export function OpsClient({
 
       {/* TAB 2: PERIZINAN 39 HMD & GEDUNG */}
       {tab === "perizinan" && (
-        <section className="ops-panel" aria-label="Tracker Perizinan 39 HMD dan Gedung">
+        <section id="ops-panel-perizinan" role="tabpanel" aria-labelledby="ops-tab-perizinan" className="ops-panel">
           <div className="ops-panel-head">
             <div>
               <h2>Tracker Perizinan 39 HMD &amp; Gedung</h2>
@@ -669,19 +772,16 @@ export function OpsClient({
             >
               Semua ({overview.permits.length})
             </button>
-            {permitStageOrder.map((st) => {
-              const count = overview.permits.filter((item) => item.stage === st).length;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  className={permitFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
-                  onClick={() => setPermitFilter(st)}
-                >
-                  {permitStageLabels[st]} ({count})
-                </button>
-              );
-            })}
+            {permitStageOrder.map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={permitFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
+                onClick={() => setPermitFilter(st)}
+              >
+                {permitStageLabels[st]} ({permitCountsByStage[st]})
+              </button>
+            ))}
           </div>
 
           {canWrite && permitFormOpen && (
@@ -731,10 +831,10 @@ export function OpsClient({
                 <input id="permit-note" maxLength={500} value={permitNote} onChange={(e) => setPermitNote(e.target.value)} placeholder="Mis. Menunggu tanda tangan Wakil Dekan" />
               </div>
               <div className="ops-form-actions">
-                <button type="submit" className="primary" disabled={busyKey === "permit-submit"}>
+                <button type="submit" className="primary" disabled={busyKey !== null}>
                   {busyKey === "permit-submit" ? "Menyimpan..." : permitId ? "Simpan perubahan" : "Simpan perizinan"}
                 </button>
-                <button type="button" className="secondary" onClick={() => { resetPermitForm(); setPermitFormOpen(false); }}>
+                <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetPermitForm(); setPermitFormOpen(false); }}>
                   Batal
                 </button>
               </div>
@@ -773,22 +873,41 @@ export function OpsClient({
                       </span>
                     </div>
 
-                    <ol className="ops-stepper" aria-label="Alur disposisi surat">
-                      {permitStageOrder.map((st, idx) => (
-                        <li
-                          key={st}
-                          className={
-                            idx < currentIdx
-                              ? "ops-step ops-step-done"
-                              : idx === currentIdx
-                                ? "ops-step ops-step-current"
-                                : "ops-step"
-                          }
-                        >
-                          {permitStageLabels[st]}
-                        </li>
-                      ))}
-                    </ol>
+                    <div className="ops-stepper-wrap">
+                      <ol
+                        className="ops-stepper"
+                        aria-label={`Alur disposisi surat: tahap ${currentIdx + 1} dari ${permitStageOrder.length}, ${permitStageLabels[item.stage]}`}
+                      >
+                        {permitStageOrder.map((st, idx) => (
+                          <li
+                            key={st}
+                            title={permitStageLabels[st]}
+                            className={
+                              idx < currentIdx
+                                ? "ops-step ops-step-done"
+                                : idx === currentIdx
+                                  ? "ops-step ops-step-current"
+                                  : "ops-step"
+                            }
+                          >
+                            <span className="ops-sr-only">
+                              {permitStageLabels[st]}
+                              {idx < currentIdx ? " (selesai)" : idx === currentIdx ? " (tahap saat ini)" : ""}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                      <div className="ops-stepper-caption">
+                        <span>
+                          Tahap {currentIdx + 1}/{permitStageOrder.length}: <strong>{permitStageLabels[item.stage]}</strong>
+                        </span>
+                        {nextStage ? (
+                          <span>Berikutnya: {permitStageLabels[nextStage]}</span>
+                        ) : (
+                          <span className="ops-stepper-done">Disposisi tuntas</span>
+                        )}
+                      </div>
+                    </div>
 
                     {item.note && <p className="ops-note">{item.note}</p>}
 
@@ -804,8 +923,8 @@ export function OpsClient({
                         {canWrite && nextStage && (
                           <button
                             type="button"
-                            className="primary ops-btn-sm"
-                            disabled={busyKey === `permit-next-${item.id}`}
+                            className="secondary ops-btn-sm"
+                            disabled={busyKey !== null}
                             onClick={() =>
                               saveEntity(
                                 "PERMIT",
@@ -830,7 +949,7 @@ export function OpsClient({
                           </button>
                         )}
                         {canWrite && (
-                          <button type="button" className="secondary ops-btn-sm" onClick={() => startEditPermit(item)}>
+                          <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditPermit(item)}>
                             Ubah
                           </button>
                         )}
@@ -838,7 +957,7 @@ export function OpsClient({
                           <button
                             type="button"
                             className="plain-button team-danger ops-btn-sm"
-                            disabled={busyKey === `permit-del-${item.id}`}
+                            disabled={busyKey !== null}
                             onClick={() =>
                               saveEntity("PERMIT", { action: "DELETE", id: item.id }, `permit-del-${item.id}`, `Surat ${item.unit_name} dihapus.`)
                             }
@@ -858,7 +977,7 @@ export function OpsClient({
 
       {/* TAB 3: DELIVERABLES SPONSOR */}
       {tab === "sponsor" && (
-        <section className="ops-panel" aria-label="Deliverables Sponsorship">
+        <section id="ops-panel-sponsor" role="tabpanel" aria-labelledby="ops-tab-sponsor" className="ops-panel">
           <div className="ops-panel-head">
             <div>
               <h2>Deliverables Sponsorship</h2>
@@ -888,19 +1007,16 @@ export function OpsClient({
             >
               Semua ({overview.sponsors.length})
             </button>
-            {deliverableStatusOrder.map((st) => {
-              const count = overview.sponsors.filter((item) => item.status === st).length;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  className={sponsorFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
-                  onClick={() => setSponsorFilter(st)}
-                >
-                  {deliverableStatusLabels[st]} ({count})
-                </button>
-              );
-            })}
+            {deliverableStatusOrder.map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={sponsorFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
+                onClick={() => setSponsorFilter(st)}
+              >
+                {deliverableStatusLabels[st]} ({sponsorCountsByStatus[st]})
+              </button>
+            ))}
           </div>
 
           {canWrite && sponsorFormOpen && (
@@ -931,7 +1047,7 @@ export function OpsClient({
                     ))}
                   </select>
                 </div>
-                {(overview.sponsor_incomes?.length ?? 0) > 0 && (
+                {(overview.sponsor_incomes?.length ?? 0) > 0 ? (
                   <div className="field">
                     <label htmlFor="sp-tx">Tautan pemasukan kas (opsional)</label>
                     <select id="sp-tx" value={sponsorTxId} onChange={(e) => setSponsorTxId(e.target.value)}>
@@ -942,6 +1058,13 @@ export function OpsClient({
                         </option>
                       ))}
                     </select>
+                  </div>
+                ) : (
+                  <div className="field">
+                    <span className="ops-field-label">Tautan pemasukan kas (opsional)</span>
+                    <p className="field-hint ops-empty-hint">
+                      Transaksi pemasukan (INCOME) berstatus disetujui atau menunggu di Keuangan akan muncul otomatis di sini untuk ditautkan.
+                    </p>
                   </div>
                 )}
               </div>
@@ -958,10 +1081,10 @@ export function OpsClient({
                 <input id="sp-note" maxLength={500} value={sponsorNote} onChange={(e) => setSponsorNote(e.target.value)} placeholder="Mis. Logo harus versi warna putih di latar gelap" />
               </div>
               <div className="ops-form-actions">
-                <button type="submit" className="primary" disabled={busyKey === "sponsor-submit"}>
+                <button type="submit" className="primary" disabled={busyKey !== null}>
                   {busyKey === "sponsor-submit" ? "Menyimpan..." : sponsorId ? "Simpan perubahan" : "Simpan kewajiban"}
                 </button>
-                <button type="button" className="secondary" onClick={() => { resetSponsorForm(); setSponsorFormOpen(false); }}>
+                <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetSponsorForm(); setSponsorFormOpen(false); }}>
                   Batal
                 </button>
               </div>
@@ -1023,8 +1146,8 @@ export function OpsClient({
                         {canWrite && nextStatus && (
                           <button
                             type="button"
-                            className="primary ops-btn-sm"
-                            disabled={busyKey === `sp-next-${item.id}`}
+                            className="secondary ops-btn-sm"
+                            disabled={busyKey !== null}
                             onClick={() =>
                               saveEntity(
                                 "SPONSOR",
@@ -1050,7 +1173,7 @@ export function OpsClient({
                           </button>
                         )}
                         {canWrite && (
-                          <button type="button" className="secondary ops-btn-sm" onClick={() => startEditSponsor(item)}>
+                          <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditSponsor(item)}>
                             Ubah
                           </button>
                         )}
@@ -1058,7 +1181,7 @@ export function OpsClient({
                           <button
                             type="button"
                             className="plain-button team-danger ops-btn-sm"
-                            disabled={busyKey === `sp-del-${item.id}`}
+                            disabled={busyKey !== null}
                             onClick={() =>
                               saveEntity("SPONSOR", { action: "DELETE", id: item.id }, `sp-del-${item.id}`, `Item ${item.sponsor_name} dihapus.`)
                             }
@@ -1078,7 +1201,7 @@ export function OpsClient({
 
       {/* TAB 4: PAKET ESTAFET ILITS 2029 */}
       {tab === "estafet" && (
-        <section className="ops-panel" aria-label="Paket Estafet ILITS 2029">
+        <section id="ops-panel-estafet" role="tabpanel" aria-labelledby="ops-tab-estafet" className="ops-panel">
           <div className="ops-panel-head">
             <div>
               <h2>Paket Estafet ILITS 2029</h2>
@@ -1090,10 +1213,10 @@ export function OpsClient({
               <button
                 type="button"
                 className="secondary"
-                disabled={busyKey === "handoff-refresh"}
+                disabled={busyKey !== null || handoffLoading}
                 onClick={handleRefreshHandoff}
               >
-                {busyKey === "handoff-refresh" ? "Menyegarkan..." : "Segarkan snapshot"}
+                {busyKey === "handoff-refresh" || handoffLoading ? "Menyegarkan..." : "Segarkan snapshot"}
               </button>
             )}
           </div>
@@ -1105,10 +1228,31 @@ export function OpsClient({
                 Paket Estafet mencakup rekap kas terverifikasi dan seluruh sub-event, sehingga hanya dapat diunduh oleh pimpinan divisi atau Staff Ahli.
               </p>
             </div>
+          ) : handoffLoading && !handoff ? (
+            <div className="ops-handoff" role="status" aria-busy="true" aria-label="Menyusun snapshot Paket Estafet 2029">
+              <div className="ops-handoff-grid">
+                <div className="ops-handoff-tile">
+                  <span className="skeleton-bar skeleton-bar-sm" />
+                  <span className="skeleton-bar skeleton-bar-lg" />
+                  <span className="skeleton-bar skeleton-bar-sm" />
+                </div>
+                <div className="ops-handoff-tile">
+                  <span className="skeleton-bar skeleton-bar-sm" />
+                  <span className="skeleton-bar skeleton-bar-md" />
+                  <span className="skeleton-bar skeleton-bar-sm" />
+                </div>
+                <div className="ops-handoff-tile">
+                  <span className="skeleton-bar skeleton-bar-sm" />
+                  <span className="skeleton-bar skeleton-bar-lg" />
+                  <span className="skeleton-bar skeleton-bar-sm" />
+                </div>
+              </div>
+              <p className="field-hint">Menyusun snapshot Paket Estafet 2029…</p>
+            </div>
           ) : !handoff ? (
             <div className="ops-empty">
-              <strong>Snapshot belum dimuat</strong>
-              <button type="button" className="primary" onClick={handleRefreshHandoff}>
+              <strong>{handoffError ?? "Snapshot belum dimuat"}</strong>
+              <button type="button" className="primary" disabled={busyKey !== null || handoffLoading} onClick={handleRefreshHandoff}>
                 Muat snapshot sekarang
               </button>
             </div>
@@ -1166,7 +1310,7 @@ export function OpsClient({
                 </button>
               </div>
 
-              <details className="ops-preview" open>
+              <details className="ops-preview">
                 <summary>Pratinjau Handbook Estafet (Markdown)</summary>
                 <pre className="ops-preview-code">{handoffMarkdown}</pre>
               </details>

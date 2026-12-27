@@ -32,12 +32,14 @@ export default async function OpsPage({
   const canDelete = can(membership, workspaceId, "ops.delete");
   const canExport = can(membership, workspaceId, "handoff.export");
 
+  const initialTab: OpsTab = VALID_TABS.includes(query.tab as OpsTab) ? (query.tab as OpsTab) : "forda";
+
   const [overviewRes, handoffRes] = await Promise.all([
     supabase.rpc("ops_overview", { p_workspace: workspaceId }),
-    canExport ? supabase.rpc("handoff_snapshot", { p_workspace: workspaceId }) : Promise.resolve({ data: null, error: null }),
+    canExport && initialTab === "estafet"
+      ? supabase.rpc("handoff_snapshot", { p_workspace: workspaceId })
+      : Promise.resolve({ data: null, error: null }),
   ]);
-
-  const initialTab: OpsTab = VALID_TABS.includes(query.tab as OpsTab) ? (query.tab as OpsTab) : "forda";
 
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>

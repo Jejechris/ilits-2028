@@ -40,7 +40,7 @@ export function CopilotClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: trimmed }),
       });
-      const payload = (await response.json()) as CopilotAnswer & { error?: string };
+      const payload = (await response.json().catch(() => ({}))) as CopilotAnswer & { error?: string };
       if (!response.ok) {
         setError(payload.error || "Pertanyaan belum dapat diproses.");
       } else {
@@ -57,8 +57,8 @@ export function CopilotClient({
   return (
     <div className="copilot-layout">
       {!geminiConfigured && (
-        <p className="notice notice-info" role="status">
-          <code>GEMINI_API_KEY</code> belum dikonfigurasi. Copilot berjalan dalam mode <strong>ringkasan heuristik</strong> read-only agar tetap stabil.
+        <p className="copilot-status-note" role="status">
+          Mode ringkasan lokal aktif (read-only).
         </p>
       )}
 
@@ -112,9 +112,16 @@ export function CopilotClient({
 
       <section aria-labelledby="copilot-history-heading" className="copilot-card">
         <h2 id="copilot-history-heading">Jawaban terbaru</h2>
-        {entries.length === 0 ? (
+        {loading && (
+          <div className="copilot-skeleton" role="status" aria-busy="true" aria-label="Menyiapkan jawaban Copilot">
+            <span className="skeleton-bar skeleton-bar-lg" aria-hidden="true" />
+            <span className="skeleton-bar skeleton-bar-md" aria-hidden="true" />
+            <span className="skeleton-bar skeleton-bar-sm" aria-hidden="true" />
+          </div>
+        )}
+        {!loading && entries.length === 0 ? (
           <p className="team-muted">Belum ada pertanyaan. Pilih pertanyaan cepat atau tulis pertanyaanmu di atas.</p>
-        ) : (
+        ) : entries.length > 0 ? (
           <ol className="copilot-history">
             {entries.map((entry) => (
               <li key={entry.id} className="copilot-entry">
@@ -123,7 +130,7 @@ export function CopilotClient({
                   <span className="copilot-badge">
                     {entry.result.source === "gemini"
                       ? `Gemini (${entry.result.model ?? "auto"})`
-                      : "Ringkasan heuristik"}
+                      : "Ringkasan lokal"}
                   </span>
                   {entry.result.note && <span className="field-hint">{entry.result.note}</span>}
                 </div>
@@ -131,7 +138,7 @@ export function CopilotClient({
               </li>
             ))}
           </ol>
-        )}
+        ) : null}
       </section>
     </div>
   );

@@ -31,6 +31,7 @@ interface Props {
 export function FinanceForm({ workspace, action, request, fields = [], hidden, transaction, compact, submitLabel }: Props) {
   const [state, submit, pending] = useActionState(writeFinance.bind(null, workspace, action), { request });
   const revision = `${state.request}:${state.attempt ?? 0}`;
+  const fieldsSignature = fields.map((f) => `${f.name}=${f.defaultValue ?? ""}`).join("|");
   const [selected, setSelected] = useState<{ revision: string; id: string }>();
   const category = transaction?.categories.find(({ id }) =>
     id === (selected?.revision === revision ? selected.id : state.values?.category));
@@ -45,14 +46,15 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
     startTransition(() => {
       if (action === "TRANSACTION_SUBMIT") {
         router.replace("?view=transaksi");
+      } else {
+        router.refresh();
       }
-      router.refresh();
     });
   }, [state.message, revision, action, router]);
 
   return (
     <form action={submit} className={compact ? "finance-form compact" : "finance-form"}>
-      <div key={revision} className="finance-fields">
+      <div key={`${revision}:${fieldsSignature}`} className="finance-fields">
         {hidden && Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
         {transaction && (
           <>
@@ -116,11 +118,11 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
                 <input id={fieldId} name={field.name} required={field.required ?? true}
                   type={field.type === "amount" ? "text" : field.type ?? "text"}
                   inputMode={field.type === "amount" ? "decimal" : undefined}
-                  pattern={field.type === "amount" ? "[0-9]+([.,][0-9]{1,2})?" : undefined}
-                  title={field.type === "amount" ? "Gunakan titik atau koma untuk desimal. Masukkan maksimal dua angka desimal." : undefined}
+                  pattern={field.type === "amount" ? "([0-9]{1,3}(\\.[0-9]{3})+(,[0-9]{1,2})?|[0-9]+([.,][0-9]{1,2})?)" : undefined}
+                  title={field.type === "amount" ? "Contoh: 1500000, 1.500.000, atau 250000,50 (maksimal dua angka desimal)." : undefined}
                   placeholder={field.placeholder}
                   defaultValue={value}
-                  maxLength={field.maxLength ?? (field.type === "amount" ? 16 : 120)} />
+                  maxLength={field.maxLength ?? (field.type === "amount" ? 20 : 120)} />
               )}
             </div>
           );

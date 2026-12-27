@@ -23,6 +23,9 @@ export async function saveEvent(
   scope: EventScope, command: EventCommand, state: EventFormState, form: FormData,
 ): Promise<EventFormState> {
   const { supabase } = await requireItsSession();
+  if (!Object.hasOwn(eventFields, command)) {
+    return { request: state.request, attempt: (state.attempt ?? 0) + 1, error: "Perintah Event Hub tidak dikenali." };
+  }
   const values = Object.fromEntries(
     eventFields[command].map((key) => [key, String(form.get(key) ?? "").trim()]),
   );

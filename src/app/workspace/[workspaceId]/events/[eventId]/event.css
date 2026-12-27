@@ -15,7 +15,7 @@
 }
 .event-countdown[data-today="true"] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
   border-color: #eab39f;
 }
 .event-countdown-unset {
@@ -27,10 +27,23 @@
 .event-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: var(--elevation-sm); }
 .event-overview > div { min-width: 0; padding: .875rem clamp(.5rem, 2.5vw, 1.25rem); }
 .event-overview > div + div { border-inline-start: 1px solid var(--line); }
+.event-overview > div[data-alert="true"] { background: var(--warning-surface); border-color: rgba(180, 83, 9, .28); }
+.event-overview > div[data-alert="true"] dd { color: var(--warning); }
 .event-overview dt { color: var(--muted); font-size: .875rem; line-height: 1.3; overflow-wrap: anywhere; }
 .event-overview dd { font-family: var(--heading); font-weight: 760; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .event-section { margin-top: 1.125rem; }
-.event-list { list-style: none; }
+.event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--elevation-sm);
+}
+.team-list.event-list > li,
+.event-list > li { padding: .875rem clamp(.75rem, 2.5vw, 1rem); }
 .event-list h3 { font-size: 1.15rem; font-weight: 740; }
 .event-list p, .event-list h3 { overflow-wrap: anywhere; }
 .event-task { display: grid; min-width: 0; gap: .5rem; }
@@ -91,7 +104,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: .35rem .7rem;
   border-radius: 9999px;
   border: 1px solid var(--line);
@@ -124,7 +137,7 @@
   font-size: .875rem;
 }
 .delay-alert-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.delay-action-btn { min-height: 2.5rem; font-size: .84rem; padding: .4rem .75rem; }
+.delay-action-btn { min-height: 2.75rem; font-size: .84rem; padding: .4rem .75rem; }
 
 /* VIP Tracker */
 .vip-section-head {
@@ -172,7 +185,7 @@
 }
 .vip-status-pill[data-status="OTW"] { background: var(--info-surface); color: var(--brand); }
 .vip-status-pill[data-status="HOLDING_ROOM"] { background: var(--tone-event-bg); color: var(--tone-event); }
-.vip-status-pill[data-status="BACKSTAGE"] { background: var(--accent-soft); color: var(--accent); }
+.vip-status-pill[data-status="BACKSTAGE"] { background: var(--accent-soft); color: var(--accent-ink, var(--accent)); }
 .vip-status-pill[data-status="ON_STAGE"] { background: var(--success-surface); color: var(--success); }
 .vip-status-pill[data-status="DONE"] { background: var(--surface-subtle); color: var(--ink); }
 .vip-meta { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .875rem; }

@@ -48,9 +48,9 @@ export default async function EventPage({ params, searchParams }: {
   const detail = result.data;
   const vips = vipResult.data ?? [];
   const admin = can(membership, workspaceId, "workspace.manage");
-  const complete = detail?.tasks.filter(({ progress }) => progress === 100).length;
-  const ready = detail?.stations.filter((station) => station.ready).length;
-  const pending = detail?.tasks.filter((task) => task.history.some(({ status }) => status === "PENDING")).length;
+  const complete = detail?.tasks.filter(({ progress }) => progress === 100).length ?? 0;
+  const ready = detail?.stations.filter((station) => station.ready).length ?? 0;
+  const pending = detail?.tasks.filter((task) => task.history.some(({ status }) => status === "PENDING")).length ?? 0;
   const countdown = event.data.event_date ? getJakartaCountdown(event.data.event_date) : null;
 
   return (
@@ -112,7 +112,7 @@ export default async function EventPage({ params, searchParams }: {
       {detail && <dl className="event-overview" aria-label="Ringkasan sub-event">
         <div><dt>Tugas selesai</dt><dd>{complete}/{detail.tasks.length}</dd></div>
         <div><dt>Pos siap</dt><dd>{ready}/{detail.stations.length}</dd></div>
-        <div><dt>Menunggu tinjauan</dt><dd>{pending}</dd></div>
+        <div data-alert={pending > 0 ? "true" : undefined}><dt>Menunggu tinjauan</dt><dd>{pending}</dd></div>
         <div><dt>Tamu VIP</dt><dd>{vips.length}</dd></div>
       </dl>}
       <ViewNav label="Event Hub" current={tab} views={tabs} />

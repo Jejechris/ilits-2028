@@ -40,6 +40,16 @@ export function Categories({ workspace, data, admin }: { workspace: string; data
   );
 }
 
+function ratioStats(current: string, target: string) {
+  const cur = Number(current);
+  const max = Number(target);
+  if (!Number.isFinite(cur) || !Number.isFinite(max) || max <= 0) {
+    return { pct: 0, rounded: 0, over: false };
+  }
+  const pct = Math.max(0, (cur / max) * 100);
+  return { pct, rounded: Math.round(pct), over: cur > max };
+}
+
 export function Budgets({ workspace, data, admin }: { workspace: string; data: FinanceDetail; admin: boolean }) {
   const eligible = data.categories.filter((item) => item.kind !== "INCOME" && !item.archived);
   const active = data.budgets.filter((item) => !item.archived).map((item) => ({
@@ -62,17 +72,39 @@ export function Budgets({ workspace, data, admin }: { workspace: string; data: F
         ]} />
       </Expand>}
       {data.budgets.length ? <ul className="finance-list">
-        {data.budgets.map((budget) => <li className="ledger-entry" key={budget.id}>
-          <div className="finance-row budget-row">
-            <div><strong>{budget.name}</strong><p>{budget.category} · {calendarDay(budget.start_day)}–{calendarDay(budget.end_day)}</p></div>
-            <div className="finance-row-values"><strong>{rupiah(budget.realized)} / {rupiah(budget.amount)}</strong><p>Realisasi / limit{budget.archived ? " · Diarsipkan" : ""}</p></div>
-          </div>
-          {admin && !budget.archived && <Expand label="Kelola anggaran">
-            <ChangeForm workspace={workspace} action="BUDGET_UPDATE" hidden={{ id: budget.id }}
-              fields={[{ ...name, defaultValue: budget.name }, { ...amount, defaultValue: budget.amount }]} compact />
-            <ChangeForm workspace={workspace} action="BUDGET_ARCHIVE" hidden={{ id: budget.id }} compact />
-          </Expand>}
-        </li>)}
+        {data.budgets.map((budget) => {
+          const { pct, rounded, over } = ratioStats(budget.realized, budget.amount);
+          const warn = !over && pct >= 80;
+          return (
+            <li className="ledger-entry" key={budget.id}>
+              <div className="finance-row budget-row">
+                <div><strong>{budget.name}</strong><p>{budget.category} · {calendarDay(budget.start_day)}–{calendarDay(budget.end_day)}</p></div>
+                <div className="finance-row-values"><strong>{rupiah(budget.realized)} / {rupiah(budget.amount)}</strong><p>Realisasi / limit{budget.archived ? " · Diarsipkan" : ""}</p></div>
+              </div>
+              <div className="finance-meter">
+                <div className="mini-progress" aria-hidden="true">
+                  <div
+                    className="mini-progress-fill"
+                    data-over={over ? "true" : undefined}
+                    data-warn={warn ? "true" : undefined}
+                    style={{ width: `${Math.min(100, pct)}%` }}
+                  />
+                </div>
+                <div className="finance-meter-meta">
+                  <span className="finance-meter-badge" data-state={over ? "over" : warn ? "warn" : "safe"}>
+                    {over ? "Over" : warn ? "Waspada" : "Aman"}
+                  </span>
+                  <span>{rounded}% terpakai</span>
+                </div>
+              </div>
+              {admin && !budget.archived && <Expand label="Kelola anggaran">
+                <ChangeForm workspace={workspace} action="BUDGET_UPDATE" hidden={{ id: budget.id }}
+                  fields={[{ ...name, defaultValue: budget.name }, { ...amount, defaultValue: budget.amount }]} compact />
+                <ChangeForm workspace={workspace} action="BUDGET_ARCHIVE" hidden={{ id: budget.id }} compact />
+              </Expand>}
+            </li>
+          );
+        })}
       </ul> : <p className="finance-empty">Belum ada anggaran.</p>}
     </section>
   );
@@ -88,10 +120,33 @@ export function Goals({ workspace, data, admin }: { workspace: string; data: Fin
         ]} />
       </Expand>}
       {data.goals.length ? <ul className="finance-list">
-        {data.goals.map((goal) => <li className="finance-row" key={goal.id}>
-          <div><strong>{goal.name}</strong>{goal.target_day && <p>{calendarDay(goal.target_day)}</p>}</div>
-          <div className="finance-row-values"><strong>{rupiah(goal.collected)} / {rupiah(goal.amount)}</strong><p>{goal.completed ? "Target tercapai" : "Terkumpul / target"}</p></div>
-        </li>)}
+        {data.goals.map((goal) => {
+          const { pct, rounded } = ratioStats(goal.collected, goal.amount);
+          const complete = goal.completed || pct >= 100;
+          return (
+            <li className="ledger-entry" key={goal.id}>
+              <div className="finance-row">
+                <div><strong>{goal.name}</strong>{goal.target_day && <p>{calendarDay(goal.target_day)}</p>}</div>
+                <div className="finance-row-values"><strong>{rupiah(goal.collected)} / {rupiah(goal.amount)}</strong><p>{goal.completed ? "Target tercapai" : "Terkumpul / target"}</p></div>
+              </div>
+              <div className="finance-meter">
+                <div className="mini-progress" aria-hidden="true">
+                  <div
+                    className="mini-progress-fill"
+                    data-complete={complete ? "true" : undefined}
+                    style={{ width: `${Math.min(100, pct)}%` }}
+                  />
+                </div>
+                <div className="finance-meter-meta">
+                  <span className="finance-meter-badge" data-state={complete ? "safe" : "progress"}>
+                    {complete ? "Tercapai" : "Berjalan"}
+                  </span>
+                  <span>{rounded}% terkumpul</span>
+                </div>
+              </div>
+            </li>
+          );
+        })}
       </ul> : <p className="finance-empty">Belum ada target simpanan.</p>}
     </section>
   );

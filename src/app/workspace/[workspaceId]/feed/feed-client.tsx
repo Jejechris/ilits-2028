@@ -1,8 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { feedKindLabels, feedKinds, type FeedChannel, type FeedItem, type FeedKind } from "@/modules/feed/types";
+
+const POS_LABEL_STORAGE_KEY = "ilits_feed_pos_label";
+
+function isEmergencyKind(kind: FeedKind): boolean {
+  return kind === "DELAY_ALERT" || kind === "WEATHER_PLAN_B";
+}
 
 function formatTimestamp(iso: string): string {
   try {
@@ -53,8 +58,9 @@ export function FeedClient({
   whatsappConfigured: boolean;
   telegramConfigured: boolean;
 }) {
-  const router = useRouter();
   const [items, setItems] = useState<FeedItem[]>(initialItems);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [filterMode, setFilterMode] = useState<"ALL" | "URGENT">("ALL");
   const [kind, setKind] = useState<FeedKind>("ANNOUNCEMENT");
   const [subEventId, setSubEventId] = useState("");
   const [title, setTitle] = useState("");
@@ -64,47 +70,119 @@ export function FeedClient({
   const [whatsappTarget, setWhatsappTarget] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const requestIdRef = useRef<string | null>(null);
 
   // Label pos lapangan agar panitia cukup isi sekali lalu klik konfirmasi 1 ketukan pada setiap alert.
   const [posLabel, setPosLabel] = useState("");
-  const [ackingId, setAckingId] = useState<string | null>(null);
+  const [ackingIds, setAckingIds] = useState<Set<string>>(() => new Set());
   const [ackFeedback, setAckFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  async function refreshItems() {
-    const res = await fetch(`/api/workspaces/${workspaceId}/feed`, { cache: "no-store" });
-    if (res.ok) {
-      const payload = (await res.json()) as { items?: FeedItem[] };
-      if (payload.items) setItems(payload.items);
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(POS_LABEL_STORAGE_KEY);
+      if (saved) setPosLabel(saved);
+    } catch {
+      // Abaikan jika sessionStorage tidak tersedia.
     }
-    router.refresh();
+  }, []);
+
+  function handlePosLabelChange(value: string) {
+    setPosLabel(value);
+    try {
+      if (value) {
+        window.sessionStorage.setItem(POS_LABEL_STORAGE_KEY, value);
+      } else {
+        window.sessionStorage.removeItem(POS_LABEL_STORAGE_KEY);
+      }
+    } catch {
+      // Abaikan jika sessionStorage tidak tersedia.
+    }
+  }
+
+  function openPreset(presetKind: FeedKind, presetTitle: string, presetBody: string) {
+    setKind(presetKind);
+    setTitle(presetTitle);
+    setBody(presetBody);
+    setNotice(null);
+    setComposerOpen(true);
+  }
+
+  async function refreshItems(options?: { silent?: boolean }): Promise<boolean> {
+    setReloading(true);
+    if (!options?.silent) setReloadError(null);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/feed`, { cache: "no-store" });
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!options?.silent) {
+          setReloadError(payload.error || "Linimasa belum dapat dimuat ulang.");
+        }
+        return false;
+      }
+      const payload = (await res.json().catch(() => ({}))) as { items?: FeedItem[] };
+      if (payload.items) setItems(payload.items);
+      setReloadError(null);
+      return true;
+    } catch {
+      if (!options?.silent) {
+        setReloadError("Koneksi gagal saat memuat ulang linimasa.");
+      }
+      return false;
+    } finally {
+      setReloading(false);
+    }
   }
 
   async function handleAcknowledge(itemId: string) {
+    if (ackingIds.has(itemId)) return;
     setAckFeedback(null);
-    setAckingId(itemId);
+    setAckingIds((prev) => {
+      const next = new Set(prev);
+      next.add(itemId);
+      return next;
+    });
+
+    let ackSucceeded = false;
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/feed/${itemId}/ack`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ posLabel: posLabel.trim() || null }),
       });
-      const payload = (await res.json()) as { error?: string };
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setAckFeedback({ kind: "error", text: payload.error || "Konfirmasi gagal dicatat." });
       } else {
+        ackSucceeded = true;
         setAckFeedback({
           kind: "success",
           text: posLabel.trim()
             ? `Konfirmasi tercatat atas nama pos "${posLabel.trim()}".`
             : "Konfirmasi penerimaan pengumuman tercatat.",
         });
-        await refreshItems();
       }
     } catch {
       setAckFeedback({ kind: "error", text: "Koneksi gagal saat mencatat konfirmasi pos." });
     } finally {
-      setAckingId(null);
+      setAckingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(itemId);
+        return next;
+      });
+    }
+
+    if (ackSucceeded) {
+      try {
+        const refreshed = await refreshItems({ silent: true });
+        if (!refreshed) {
+          setReloadError("Konfirmasi sudah tercatat, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
+        }
+      } catch {
+        setReloadError("Konfirmasi sudah tercatat, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
+      }
     }
   }
 
@@ -116,6 +194,9 @@ export function FeedClient({
     const channels: FeedChannel[] = [];
     if (sendWhatsapp) channels.push("WHATSAPP");
     if (sendTelegram) channels.push("TELEGRAM");
+
+    requestIdRef.current ??= crypto.randomUUID();
+    let publishSucceeded = false;
 
     try {
       const response = await fetch(`/api/workspaces/${workspaceId}/feed`, {
@@ -129,11 +210,11 @@ export function FeedClient({
           channels,
           whatsappTarget: whatsappTarget.trim() || undefined,
           telegramChatId: telegramChatId.trim() || undefined,
-          requestId: crypto.randomUUID(),
+          requestId: requestIdRef.current,
         }),
       });
 
-      const payload = (await response.json()) as {
+      const payload = (await response.json().catch(() => ({}))) as {
         error?: string;
         deliveries?: Array<{ channel: string; status: string; detail: string }>;
       };
@@ -141,180 +222,256 @@ export function FeedClient({
       if (!response.ok) {
         setNotice({ kind: "error", text: payload.error || "Pengumuman gagal diterbitkan." });
       } else {
+        publishSucceeded = true;
+        requestIdRef.current = null;
         const deliverySummary = (payload.deliveries ?? [])
           .map((item) => `${item.channel}: ${deliveryStatusLabel[item.status] ?? item.status}`)
           .join(", ");
+        setKind("ANNOUNCEMENT");
+        setSubEventId("");
         setTitle("");
         setBody("");
         setSendWhatsapp(false);
         setSendTelegram(false);
+        setWhatsappTarget("");
+        setTelegramChatId("");
+        setComposerOpen(false);
         setNotice({
           kind: "success",
           text: deliverySummary
             ? `Pengumuman diterbitkan. Status notifikasi: ${deliverySummary}.`
             : "Pengumuman berhasil diterbitkan di papan feed.",
         });
-        await refreshItems();
       }
     } catch {
       setNotice({ kind: "error", text: "Koneksi gagal saat menerbitkan pengumuman." });
     } finally {
       setSubmitting(false);
     }
+
+    if (publishSucceeded) {
+      try {
+        const refreshed = await refreshItems({ silent: true });
+        if (!refreshed) {
+          setReloadError("Pengumuman sudah diterbitkan, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
+        }
+      } catch {
+        setReloadError("Pengumuman sudah diterbitkan, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
+      }
+    }
   }
+
+  const urgentCount = items.filter((item) => isEmergencyKind(item.kind)).length;
+  const visibleItems = filterMode === "URGENT"
+    ? items.filter((item) => isEmergencyKind(item.kind))
+    : items;
+
+  const presetButtons = (
+    <div className="feed-presets" role="group" aria-label="Preset pesan cepat">
+      <button
+        type="button"
+        className="secondary feed-preset-btn"
+        onClick={() =>
+          openPreset(
+            "DELAY_ALERT",
+            "Alert keterlambatan sesi",
+            "Perhatian tim lapangan: terdapat pergeseran rundown selama [X] menit. Mohon sesuaikan kesiapan pos dan klik konfirmasi terima.",
+          )
+        }
+      >
+        Preset: Alert keterlambatan
+      </button>
+      <button
+        type="button"
+        className="secondary feed-preset-btn"
+        onClick={() =>
+          openPreset(
+            "WEATHER_PLAN_B",
+            "Aktivasi Plan B cuaca",
+            "Potensi hujan terdeteksi di area outdoor. Seluruh pos lapangan menyiapkan transisi ke lokasi cadangan sesuai SOP dan klik konfirmasi terima.",
+          )
+        }
+      >
+        Preset: Plan B cuaca
+      </button>
+      <button
+        type="button"
+        className="secondary feed-preset-btn"
+        onClick={() =>
+          openPreset(
+            "POS_CHECKIN",
+            "Laporan check-in pos siap",
+            "Pos [Nama Pos] telah siap beroperasi. Perlengkapan, banner, dan PIC lapangan sudah standby.",
+          )
+        }
+      >
+        Preset: Check-in pos
+      </button>
+    </div>
+  );
 
   return (
     <div className="feed-layout">
       {canPost && (
-        <section aria-labelledby="feed-compose-heading" className="feed-card">
-          <h2 id="feed-compose-heading">Terbitkan pengumuman</h2>
-          <p className="field-hint">
-            Satu sumber kebenaran pengumuman. Fan-out ke WhatsApp/Telegram bersifat searah (notifikasi saja).
-          </p>
-
-          <div className="feed-presets" role="group" aria-label="Preset pesan cepat">
-            <button
-              type="button"
-              className="secondary feed-preset-btn"
-              onClick={() => {
-                setKind("DELAY_ALERT");
-                setTitle("Alert keterlambatan sesi");
-                setBody("Perhatian tim lapangan: terdapat pergeseran rundown selama [X] menit. Mohon sesuaikan kesiapan pos dan klik konfirmasi terima.");
-              }}
-            >
-              Preset: Alert keterlambatan
-            </button>
-            <button
-              type="button"
-              className="secondary feed-preset-btn"
-              onClick={() => {
-                setKind("WEATHER_PLAN_B");
-                setTitle("Aktivasi Plan B cuaca");
-                setBody("Potensi hujan terdeteksi di area outdoor. Seluruh pos lapangan menyiapkan transisi ke lokasi cadangan sesuai SOP dan klik konfirmasi terima.");
-              }}
-            >
-              Preset: Plan B cuaca
-            </button>
-            <button
-              type="button"
-              className="secondary feed-preset-btn"
-              onClick={() => {
-                setKind("POS_CHECKIN");
-                setTitle("Laporan check-in pos siap");
-                setBody("Pos [Nama Pos] telah siap beroperasi. Perlengkapan, banner, dan PIC lapangan sudah standby.");
-              }}
-            >
-              Preset: Check-in pos
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="feed-form">
-            {notice && (
-              <p className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`} role={notice.kind === "error" ? "alert" : "status"}>
-                {notice.text}
-              </p>
-            )}
-
-            <div className="feed-row-2">
-              <div className="field">
-                <label htmlFor="feed-kind">Jenis</label>
-                <select id="feed-kind" value={kind} onChange={(e) => setKind(e.target.value as FeedKind)}>
-                  {feedKinds.map((option) => (
-                    <option key={option} value={option}>{feedKindLabels[option]}</option>
-                  ))}
-                </select>
+        <section
+          aria-labelledby="feed-compose-heading"
+          className={composerOpen ? "feed-card" : "feed-compose-strip"}
+        >
+          {!composerOpen ? (
+            <>
+              <h2 id="feed-compose-heading" className="sr-only">Terbitkan pengumuman</h2>
+              <div className="feed-compose-triggers">
+                <button
+                  type="button"
+                  className="primary"
+                  aria-expanded={false}
+                  onClick={() => setComposerOpen(true)}
+                >
+                  + Terbitkan pengumuman
+                </button>
+                {presetButtons}
               </div>
-              <div className="field">
-                <label htmlFor="feed-sub-event">Sub-event (opsional)</label>
-                <select id="feed-sub-event" value={subEventId} onChange={(e) => setSubEventId(e.target.value)}>
-                  <option value="">Seluruh workspace</option>
-                  {subEvents.map((event) => (
-                    <option key={event.id} value={event.id}>{event.name}</option>
-                  ))}
-                </select>
+              {notice && (
+                <p
+                  className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`}
+                  role={notice.kind === "error" ? "alert" : "status"}
+                >
+                  {notice.text}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="feed-list-head">
+                <div>
+                  <h2 id="feed-compose-heading">Terbitkan pengumuman</h2>
+                  <p className="field-hint">
+                    Satu sumber kebenaran pengumuman. Fan-out ke WhatsApp/Telegram bersifat searah (notifikasi saja).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-expanded={true}
+                  onClick={() => setComposerOpen(false)}
+                >
+                  Tutup
+                </button>
               </div>
-            </div>
 
-            <div className="field">
-              <label htmlFor="feed-title">Judul</label>
-              <input
-                id="feed-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-                maxLength={120}
-                placeholder="Mis. Plan B cuaca untuk gerbang barat"
-              />
-            </div>
+              {presetButtons}
 
-            <div className="field">
-              <label htmlFor="feed-body">Isi pengumuman</label>
-              <textarea
-                id="feed-body"
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                required
-                rows={4}
-                maxLength={2000}
-                placeholder="Tulis informasi singkat dan jelas untuk panitia..."
-              />
-            </div>
+              <form onSubmit={handleSubmit} className="feed-form">
+                {notice && (
+                  <p className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`} role={notice.kind === "error" ? "alert" : "status"}>
+                    {notice.text}
+                  </p>
+                )}
 
-            <fieldset className="feed-fanout">
-              <legend>Kirim notifikasi searah (opsional)</legend>
-              <label className="feed-check">
-                <input
-                  type="checkbox"
-                  checked={sendWhatsapp}
-                  onChange={(e) => setSendWhatsapp(e.target.checked)}
-                />
-                <span>
-                  WhatsApp (Fonnte)
-                  {!whatsappConfigured && <small className="field-hint"> — belum dikonfigurasi, akan tercatat Dilewati</small>}
-                </span>
-              </label>
-              {sendWhatsapp && (
+                <div className="feed-row-2">
+                  <div className="field">
+                    <label htmlFor="feed-kind">Jenis</label>
+                    <select id="feed-kind" value={kind} onChange={(e) => setKind(e.target.value as FeedKind)}>
+                      {feedKinds.map((option) => (
+                        <option key={option} value={option}>{feedKindLabels[option]}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="feed-sub-event">Sub-event (opsional)</label>
+                    <select id="feed-sub-event" value={subEventId} onChange={(e) => setSubEventId(e.target.value)}>
+                      <option value="">Seluruh workspace</option>
+                      {subEvents.map((event) => (
+                        <option key={event.id} value={event.id}>{event.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
                 <div className="field">
-                  <label htmlFor="wa-target">Nomor / ID grup WhatsApp (kosongkan untuk default env)</label>
+                  <label htmlFor="feed-title">Judul</label>
                   <input
-                    id="wa-target"
-                    value={whatsappTarget}
-                    onChange={(e) => setWhatsappTarget(e.target.value)}
-                    placeholder="0812... atau 120363...@g.us"
+                    id="feed-title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    required
+                    maxLength={120}
+                    placeholder="Mis. Plan B cuaca untuk gerbang barat"
                   />
                 </div>
-              )}
 
-              <label className="feed-check">
-                <input
-                  type="checkbox"
-                  checked={sendTelegram}
-                  onChange={(e) => setSendTelegram(e.target.checked)}
-                />
-                <span>
-                  Telegram Bot API
-                  {!telegramConfigured && <small className="field-hint"> — belum dikonfigurasi, akan tercatat Dilewati</small>}
-                </span>
-              </label>
-              {sendTelegram && (
                 <div className="field">
-                  <label htmlFor="tg-target">Chat ID Telegram (kosongkan untuk default env)</label>
-                  <input
-                    id="tg-target"
-                    value={telegramChatId}
-                    onChange={(e) => setTelegramChatId(e.target.value)}
-                    placeholder="-100..."
+                  <label htmlFor="feed-body">Isi pengumuman</label>
+                  <textarea
+                    id="feed-body"
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    required
+                    rows={4}
+                    maxLength={2000}
+                    placeholder="Tulis informasi singkat dan jelas untuk panitia..."
                   />
                 </div>
-              )}
-            </fieldset>
 
-            <div>
-              <button type="submit" className="primary" disabled={submitting}>
-                {submitting ? "Menerbitkan..." : "Terbitkan pengumuman"}
-              </button>
-            </div>
-          </form>
+                <fieldset className="feed-fanout">
+                  <legend>Kirim notifikasi searah (opsional)</legend>
+                  <label className="feed-check">
+                    <input
+                      type="checkbox"
+                      checked={sendWhatsapp}
+                      onChange={(e) => setSendWhatsapp(e.target.checked)}
+                    />
+                    <span>
+                      WhatsApp (Fonnte)
+                      {!whatsappConfigured && <small className="field-hint"> — belum dikonfigurasi, akan tercatat Dilewati</small>}
+                    </span>
+                  </label>
+                  {sendWhatsapp && (
+                    <div className="field">
+                      <label htmlFor="wa-target">Nomor / ID grup WhatsApp (kosongkan untuk default; override khusus Kadiv/Wakadiv)</label>
+                      <input
+                        id="wa-target"
+                        value={whatsappTarget}
+                        onChange={(e) => setWhatsappTarget(e.target.value)}
+                        maxLength={64}
+                        placeholder="0812... atau 120363...@g.us"
+                      />
+                    </div>
+                  )}
+
+                  <label className="feed-check">
+                    <input
+                      type="checkbox"
+                      checked={sendTelegram}
+                      onChange={(e) => setSendTelegram(e.target.checked)}
+                    />
+                    <span>
+                      Telegram Bot API
+                      {!telegramConfigured && <small className="field-hint"> — belum dikonfigurasi, akan tercatat Dilewati</small>}
+                    </span>
+                  </label>
+                  {sendTelegram && (
+                    <div className="field">
+                      <label htmlFor="tg-target">Chat ID Telegram (kosongkan untuk default; override khusus Kadiv/Wakadiv)</label>
+                      <input
+                        id="tg-target"
+                        value={telegramChatId}
+                        onChange={(e) => setTelegramChatId(e.target.value)}
+                        maxLength={24}
+                        placeholder="-100..."
+                      />
+                    </div>
+                  )}
+                </fieldset>
+
+                <div>
+                  <button type="submit" className="primary" disabled={submitting}>
+                    {submitting ? "Menerbitkan..." : "Terbitkan pengumuman"}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
         </section>
       )}
 
@@ -324,22 +481,53 @@ export function FeedClient({
             <h2 id="feed-list-heading">Linimasa pengumuman</h2>
             <p className="field-hint">Gunakan tombol konfirmasi agar koordinator tahu pos lapangan sudah menerima instruksi.</p>
           </div>
-          <button type="button" className="secondary" onClick={refreshItems}>
-            Muat ulang
-          </button>
+          <div className="feed-list-controls">
+            <div className="feed-filter-group" role="group" aria-label="Filter linimasa">
+              <button
+                type="button"
+                className={filterMode === "ALL" ? "primary" : "secondary"}
+                aria-pressed={filterMode === "ALL"}
+                onClick={() => setFilterMode("ALL")}
+              >
+                Semua ({items.length})
+              </button>
+              <button
+                type="button"
+                className={filterMode === "URGENT" ? "primary" : "secondary"}
+                aria-pressed={filterMode === "URGENT"}
+                onClick={() => setFilterMode("URGENT")}
+              >
+                Darurat ({urgentCount})
+              </button>
+            </div>
+            <button
+              type="button"
+              className="secondary"
+              disabled={reloading}
+              onClick={() => refreshItems()}
+            >
+              {reloading ? "Memuat..." : "Muat ulang"}
+            </button>
+          </div>
         </div>
 
-        {canAck && (
+        {canAck && items.length > 0 && (
           <div className="feed-pos-bar">
             <label htmlFor="feed-pos-label">Pos / divisi kamu untuk konfirmasi cepat (opsional)</label>
             <input
               id="feed-pos-label"
               value={posLabel}
-              onChange={(e) => setPosLabel(e.target.value)}
+              onChange={(e) => handlePosLabelChange(e.target.value)}
               maxLength={80}
               placeholder="Mis. Pos Gerbang Barat, LO Panggung, atau Perkap"
             />
           </div>
+        )}
+
+        {reloadError && (
+          <p className="notice notice-error" role="alert">
+            {reloadError}
+          </p>
         )}
 
         {ackFeedback && (
@@ -351,14 +539,19 @@ export function FeedClient({
           </p>
         )}
 
-        {items.length === 0 ? (
-          <p className="team-muted">Belum ada pengumuman atau pembaruan operasional.</p>
+        {visibleItems.length === 0 ? (
+          <p className="team-muted">
+            {items.length === 0
+              ? "Belum ada pengumuman atau pembaruan operasional."
+              : "Tidak ada alert darurat saat ini."}
+          </p>
         ) : (
           <ol className="feed-list">
-            {items.map((item) => {
+            {visibleItems.map((item) => {
               const acks = item.acknowledgements ?? [];
               const myAck = acks.find((ack) => ack.user_id === currentUserId);
-              const isEmergency = item.kind === "DELAY_ALERT" || item.kind === "WEATHER_PLAN_B";
+              const isEmergency = isEmergencyKind(item.kind);
+              const isAcking = ackingIds.has(item.id);
 
               return (
                 <li
@@ -395,10 +588,10 @@ export function FeedClient({
                               ? "primary feed-ack-btn"
                               : "secondary feed-ack-btn"
                         }
-                        disabled={ackingId === item.id}
+                        disabled={isAcking}
                         onClick={() => handleAcknowledge(item.id)}
                       >
-                        {ackingId === item.id
+                        {isAcking
                           ? "Mencatat..."
                           : myAck
                             ? "✓ Sudah dikonfirmasi"
@@ -422,14 +615,17 @@ export function FeedClient({
                   )}
 
                   {item.deliveries.length > 0 && (
-                    <ul className="feed-deliveries" aria-label="Riwayat notifikasi">
-                      {item.deliveries.map((delivery) => (
-                        <li key={delivery.id}>
-                          <strong>{delivery.channel}</strong>: {deliveryStatusLabel[delivery.status] ?? delivery.status}
-                          {delivery.detail ? ` — ${delivery.detail}` : ""}
-                        </li>
-                      ))}
-                    </ul>
+                    <details className="feed-deliveries-details">
+                      <summary>Log kirim ({item.deliveries.length})</summary>
+                      <ul className="feed-deliveries" aria-label="Riwayat notifikasi">
+                        {item.deliveries.map((delivery) => (
+                          <li key={delivery.id}>
+                            <strong>{delivery.channel}</strong>: {deliveryStatusLabel[delivery.status] ?? delivery.status}
+                            {delivery.detail ? ` — ${delivery.detail}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
                 </li>
               );

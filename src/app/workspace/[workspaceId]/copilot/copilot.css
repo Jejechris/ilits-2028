@@ -1,6 +1,30 @@
 .copilot-layout {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.25rem;
+}
+
+.copilot-status-note {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  justify-self: start;
+  margin: 0;
+  padding: .35rem .75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--tone-copilot-bg);
+  color: var(--tone-copilot);
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+.copilot-status-note::before {
+  content: "";
+  width: .42rem;
+  height: .42rem;
+  border-radius: 9999px;
+  background: currentColor;
+  flex-shrink: 0;
 }
 
 .copilot-card {
@@ -37,14 +61,24 @@
   margin: 0;
 }
 
+.copilot-skeleton {
+  display: grid;
+  gap: .65rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone-copilot);
+  border-radius: .375rem;
+  background: var(--tone-copilot-bg);
+}
+
 .copilot-entry {
   display: grid;
   gap: .6rem;
   padding: 1.1rem 1.2rem;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--brand);
+  border-left: 3px solid var(--tone-copilot);
   border-radius: .375rem;
-  background: var(--paper);
+  background: linear-gradient(155deg, var(--tone-copilot-bg) 0%, var(--surface) 44%);
 }
 
 .copilot-question {
@@ -66,8 +100,8 @@
   font-weight: 680;
   padding: .18rem .58rem;
   border-radius: 9999px;
-  background: var(--info-surface);
-  color: var(--brand);
+  background: var(--tone-copilot-bg);
+  color: var(--tone-copilot);
 }
 
 .copilot-answer {

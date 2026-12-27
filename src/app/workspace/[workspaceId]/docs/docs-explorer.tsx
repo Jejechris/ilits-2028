@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { DocViewerModal, type ViewerTarget } from "@/components/doc-viewer-modal";
 import { RouteLink } from "@/components/route-link";
 import {
@@ -33,6 +34,7 @@ export function DocsExplorer({
   canManage: boolean;
   apiConfigured: boolean;
 }) {
+  const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(resources[0]?.id ?? null);
   const [preview, setPreview] = useState<DocPreviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -46,6 +48,14 @@ export function DocsExplorer({
   const [draftCopied, setDraftCopied] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const lastRefreshedRevisionRef = useRef(0);
+
+  const handleCloseModal = useCallback(() => {
+    setModalTarget(null);
+  }, []);
+
   function openPopupModal(item: DocResource) {
     setModalTarget({
       title: item.title,
@@ -58,6 +68,29 @@ export function DocsExplorer({
 
   const boundSave = saveDocResourceAction.bind(null, workspaceId);
   const [saveState, saveAction, saving] = useActionState(boundSave, initialState);
+
+  useEffect(() => {
+    if (
+      saveState.status === "success"
+      && typeof saveState.revision === "number"
+      && saveState.revision > lastRefreshedRevisionRef.current
+    ) {
+      lastRefreshedRevisionRef.current = saveState.revision;
+      setSelectedKind("DRIVE_FOLDER");
+      startTransition(() => {
+        router.refresh();
+      });
+    }
+  }, [saveState.status, saveState.revision, router]);
+
+  useEffect(() => {
+    return () => {
+      previewAbortRef.current?.abort();
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const filtered = filterKind === "ALL" ? resources : resources.filter((item) => item.kind === filterKind);
   const activeResource = resources.find((item) => item.id === selectedId) ?? null;
@@ -80,13 +113,23 @@ export function DocsExplorer({
     try {
       await navigator.clipboard.writeText(text);
       setDraftCopied(true);
-      window.setTimeout(() => setDraftCopied(false), 2000);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setDraftCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       setDraftCopied(false);
     }
   }
 
   async function openPreview(resource: DocResource) {
+    previewAbortRef.current?.abort();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+
     setSelectedId(resource.id);
     setPreview(null);
     setPreviewError(null);
@@ -97,27 +140,47 @@ export function DocsExplorer({
     try {
       const response = await fetch(`/api/workspaces/${workspaceId}/docs/${resource.id}`, {
         cache: "no-store",
+        signal: controller.signal,
       });
-      const payload = (await response.json()) as DocPreviewResponse & { error?: string };
+      if (controller.signal.aborted) return;
+      const payload = (await response.json().catch(() => ({}))) as DocPreviewResponse & { error?: string };
+      if (controller.signal.aborted) return;
       if (!response.ok) {
         setPreviewError(payload.error || "Pratinjau belum dapat dimuat.");
       } else {
         setPreview(payload);
       }
-    } catch {
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+        return;
+      }
       setPreviewError("Koneksi ke pratinjau dokumen terputus.");
     } finally {
-      setLoading(false);
+      if (previewAbortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }
 
   function handleArchive(resourceId: string) {
     startTransition(async () => {
-      const result = await archiveDocResourceAction(workspaceId, resourceId);
-      setArchiveNotice(result);
-      if (result.status === "success" && selectedId === resourceId) {
-        setSelectedId(null);
-        setPreview(null);
+      try {
+        const result = await archiveDocResourceAction(workspaceId, resourceId);
+        setArchiveNotice(result);
+        if (result.status === "success") {
+          if (selectedId === resourceId) {
+            setSelectedId(null);
+            setPreview(null);
+          }
+          startTransition(() => {
+            router.refresh();
+          });
+        }
+      } catch {
+        setArchiveNotice({
+          status: "error",
+          message: "Koneksi gagal saat mengarsipkan tautan dokumen.",
+        });
       }
     });
   }
@@ -125,8 +188,9 @@ export function DocsExplorer({
   return (
     <div className="docs-layout">
       {!apiConfigured && (
-        <p className="notice notice-info" role="status">
-          Mode tautan &amp; embed langsung aktif. Tambahkan <code>GOOGLE_API_KEY</code> pada environment server untuk memuat daftar file dan baris spreadsheet lewat API.
+        <p className="docs-mode-note" role="status">
+          Mode tautan &amp; embed langsung aktif.
+          {canManage ? " Daftar berkas otomatis via Google API dapat diaktifkan pada konfigurasi server." : ""}
         </p>
       )}
 
@@ -168,7 +232,7 @@ export function DocsExplorer({
                   <div className="docs-item-actions">
                     <button
                       type="button"
-                      className="primary"
+                      className="secondary"
                       onClick={() => openPopupModal(item)}
                     >
                       Buka Popup Viewer
@@ -186,7 +250,7 @@ export function DocsExplorer({
                     {canManage && (
                       <button
                         type="button"
-                        className="plain-button"
+                        className="plain-button team-danger"
                         disabled={isPending}
                         onClick={() => handleArchive(item.id)}
                       >
@@ -210,7 +274,14 @@ export function DocsExplorer({
                 )}
                 <div className="field">
                   <label htmlFor="doc-title">Judul</label>
-                  <input id="doc-title" name="title" required maxLength={120} placeholder="Mis. Master Rundown SF-01" />
+                  <input
+                    id="doc-title"
+                    name="title"
+                    required
+                    maxLength={120}
+                    defaultValue={saveState.values?.title ?? ""}
+                    placeholder="Mis. Master Rundown SF-01"
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="doc-kind">Jenis sumber</label>
@@ -226,22 +297,30 @@ export function DocsExplorer({
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="doc-url">Tautan Google resmi</label>
+                  <label htmlFor="doc-url">Tautan sumber resmi</label>
                   <input
                     id="doc-url"
                     name="url"
                     type="url"
                     required
+                    defaultValue={saveState.values?.url ?? ""}
                     placeholder={
                       selectedKind === "DRIVE_FOLDER"
                         ? "https://drive.google.com/drive/folders/..."
-                        : "https://docs.google.com/spreadsheets/d/..."
+                        : selectedKind === "CANVA"
+                          ? "https://www.canva.com/design/..."
+                          : "https://docs.google.com/spreadsheets/d/..."
                     }
                   />
                 </div>
                 <div className="field">
                   <label htmlFor="doc-sub-event">Sub-event (opsional)</label>
-                  <select id="doc-sub-event" name="sub_event_id" defaultValue="">
+                  <select
+                    key={saveState.values?.sub_event_id ?? ""}
+                    id="doc-sub-event"
+                    name="sub_event_id"
+                    defaultValue={saveState.values?.sub_event_id ?? ""}
+                  >
                     <option value="">Seluruh workspace</option>
                     {subEvents.map((event) => (
                       <option key={event.id} value={event.id}>{event.name}</option>
@@ -251,12 +330,24 @@ export function DocsExplorer({
                 {selectedKind === "SPREADSHEET" && (
                   <div className="field">
                     <label htmlFor="doc-range">Rentang baca default (opsional)</label>
-                    <input id="doc-range" name="sheet_range" maxLength={120} placeholder="A1:Z50" />
+                    <input
+                      id="doc-range"
+                      name="sheet_range"
+                      maxLength={120}
+                      defaultValue={saveState.values?.sheet_range ?? ""}
+                      placeholder="A1:Z50"
+                    />
                   </div>
                 )}
                 <div className="field">
                   <label htmlFor="doc-note">Catatan (opsional)</label>
-                  <textarea id="doc-note" name="note" rows={2} maxLength={500} />
+                  <textarea
+                    id="doc-note"
+                    name="note"
+                    rows={2}
+                    maxLength={500}
+                    defaultValue={saveState.values?.note ?? ""}
+                  />
                 </div>
                 <button type="submit" className="primary" disabled={saving}>
                   {saving ? "Menyimpan..." : "Simpan tautan"}
@@ -277,7 +368,13 @@ export function DocsExplorer({
               </button>
             </div>
           )}
-          {loading && <p className="team-muted" role="status">Memuat pratinjau dari Google...</p>}
+          {loading && (
+            <div className="docs-preview-skeleton" role="status" aria-busy="true" aria-label="Memuat pratinjau dokumen">
+              <span className="skeleton-bar skeleton-bar-lg" aria-hidden="true" />
+              <span className="skeleton-bar skeleton-bar-md" aria-hidden="true" />
+              <span className="skeleton-bar skeleton-bar-sm" aria-hidden="true" />
+            </div>
+          )}
           {previewError && <p className="notice notice-error" role="alert">{previewError}</p>}
 
           {preview && (
@@ -421,7 +518,7 @@ export function DocsExplorer({
         </section>
       </div>
 
-      <DocViewerModal target={modalTarget} onClose={() => setModalTarget(null)} />
+      <DocViewerModal target={modalTarget} onClose={handleCloseModal} />
     </div>
   );
 }

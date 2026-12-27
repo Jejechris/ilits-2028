@@ -27,11 +27,14 @@ function Report({ workspaceName, summary, data }: { workspaceName: string; summa
         {summary && <LpjExportActions workspaceName={workspaceName} summary={summary} detail={data} />}
       </div>
       <h3>Status transaksi</h3>
-      <ul className="finance-list">
+      <dl className="finance-report-stats">
         {(Object.entries(statusLabels) as Array<[EntryStatus, string]>).map(([status, label]) => (
-          <li className="finance-row" key={status}><span>{label}</span><strong>{data.status_counts[status] ?? 0}</strong></li>
+          <div key={status} data-status={status}>
+            <dt>{label}</dt>
+            <dd>{data.status_counts[status] ?? 0}</dd>
+          </div>
         ))}
-      </ul>
+      </dl>
       <h3>Arus kas bulanan</h3>
       {data.monthly.length ? <ul className="finance-list">
         {data.monthly.map(({ month, income, outgoing, balance }) => (

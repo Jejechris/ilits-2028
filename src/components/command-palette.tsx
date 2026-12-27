@@ -11,11 +11,32 @@ export type CommandItem = {
   action?: () => void;
 };
 
-function defaultWorkspaceItems(pathname: string | null): CommandItem[] {
+type WorkspaceNavScope = {
+  personal: boolean;
+  hasMembers: boolean;
+};
+
+function readWorkspaceNavScope(): WorkspaceNavScope {
+  if (typeof document === "undefined") return { personal: false, hasMembers: false };
+  const nav = document.querySelector("nav.rail-nav");
+  if (!nav) return { personal: false, hasMembers: false };
+  return {
+    personal: nav.getAttribute("aria-label") === "Workspace personal",
+    hasMembers: Boolean(nav.querySelector('a[href$="#anggota"]')),
+  };
+}
+
+function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope): CommandItem[] {
   const match = pathname?.match(/^\/workspace\/([^/]+)/);
   const base = match ? `/workspace/${match[1]}` : null;
   if (!base) {
     return [{ id: "all", label: "Semua workspace", hint: "Daftar organisasi & personal", href: "/workspace" }];
+  }
+  if (scope.personal) {
+    return [
+      { id: "finance", label: "Keuangan", hint: "Saldo, ledger & catatan kas pribadi", href: `${base}/finance` },
+      { id: "all", label: "Semua workspace", hint: "Pindah workspace lain", href: "/workspace" },
+    ];
   }
   return [
     { id: "home", label: "Ringkasan", hint: "Overview saldo, sub-event & anggota", href: base },
@@ -25,7 +46,9 @@ function defaultWorkspaceItems(pathname: string | null): CommandItem[] {
     { id: "feed", label: "Pengumuman & Feed", hint: "Kanal satu pintu, konfirmasi pos & fan-out", href: `${base}/feed` },
     { id: "ops", label: "Koordinasi & Estafet", hint: "Forda, Perizinan 39 HMD, Sponsor & Estafet 2029", href: `${base}/ops` },
     { id: "copilot", label: "AI Copilot", hint: "Asisten read-only sesuai jabatan", href: `${base}/copilot` },
-    { id: "members", label: "Anggota", hint: "Roster & role akses workspace", href: `${base}#anggota` },
+    ...(scope.hasMembers
+      ? [{ id: "members", label: "Anggota", hint: "Roster & role akses workspace", href: `${base}#anggota` }]
+      : []),
     { id: "all", label: "Semua workspace", hint: "Pindah workspace lain", href: "/workspace" },
   ];
 }
@@ -34,14 +57,15 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [scope, setScope] = useState<WorkspaceNavScope>({ personal: false, hasMembers: false });
   const [navigating, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
   const router = useRouter();
 
   const resolvedItems = useMemo(
-    () => items ?? defaultWorkspaceItems(pathname),
-    [items, pathname],
+    () => items ?? defaultWorkspaceItems(pathname, scope),
+    [items, pathname, scope],
   );
 
   const filtered = useMemo(() => {
@@ -56,22 +80,28 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((prev) => !prev);
+        if (!open) {
+          setScope(readWorkspaceNavScope());
+          setQuery("");
+          setActiveIndex(0);
+        }
+        setOpen(!open);
       } else if (event.key === "Escape") {
         setOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     if (open) {
+      setScope(readWorkspaceNavScope());
       setQuery("");
       setActiveIndex(0);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
-  }, [open]);
+  }, [open, pathname]);
 
   function runItem(item: CommandItem) {
     setOpen(false);
@@ -91,7 +121,12 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
       <button
         type="button"
         className="cmd-trigger"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setScope(readWorkspaceNavScope());
+          setQuery("");
+          setActiveIndex(0);
+          setOpen(true);
+        }}
         aria-label="Buka pencarian cepat (Ctrl+K)"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

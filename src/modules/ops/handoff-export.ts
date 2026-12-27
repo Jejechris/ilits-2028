@@ -132,7 +132,7 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
     lines.push("| --- | --- | --- | --- | --- |");
     for (const doc of snapshot.docs) {
       lines.push(
-        `| ${sanitizeCell(doc.title)} | ${sanitizeCell(doc.kind)} | ${sanitizeCell(doc.sub_event ?? "Seluruh workspace")} | ${doc.url} | ${sanitizeCell(doc.note)} |`,
+        `| ${sanitizeCell(doc.title)} | ${sanitizeCell(doc.kind)} | ${sanitizeCell(doc.sub_event ?? "Seluruh workspace")} | ${sanitizeCell(doc.url)} | ${sanitizeCell(doc.note)} |`,
       );
     }
   }
@@ -148,7 +148,7 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
     lines.push("| --- | --- | --- | ---: | --- | --- |");
     for (const f of snapshot.ops.forda) {
       lines.push(
-        `| ${sanitizeCell(f.region_name)} | ${sanitizeCell(f.coordinator)} | ${fordaPermitLabels[f.school_permit_status]} | ${f.confirmed_participants}/${f.target_participants} | ${subsidyLabels[f.subsidy_status]} | ${f.drive_url ?? "—"} |`,
+        `| ${sanitizeCell(f.region_name)} | ${sanitizeCell(f.coordinator)} | ${fordaPermitLabels[f.school_permit_status]} | ${f.confirmed_participants}/${f.target_participants} | ${subsidyLabels[f.subsidy_status]} | ${sanitizeCell(f.drive_url)} |`,
       );
     }
   }
@@ -164,7 +164,7 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
     lines.push("| --- | --- | --- | --- | --- | --- | --- |");
     for (const p of snapshot.ops.permits) {
       lines.push(
-        `| ${sanitizeCell(p.unit_name)} | ${sanitizeCell(p.title)} | ${sanitizeCell(p.sub_event ?? "Umum")} | ${sanitizeCell(p.pic_name)} | ${permitStageLabels[p.stage]} | ${p.target_date ?? "—"} | ${p.doc_url ?? "—"} |`,
+        `| ${sanitizeCell(p.unit_name)} | ${sanitizeCell(p.title)} | ${sanitizeCell(p.sub_event ?? "Umum")} | ${sanitizeCell(p.pic_name)} | ${permitStageLabels[p.stage]} | ${p.target_date ?? "—"} | ${sanitizeCell(p.doc_url)} |`,
       );
     }
   }
@@ -183,7 +183,7 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
         ? `${sanitizeCell(s.transaction_note)}${s.transaction_amount ? ` (${formatRupiah(s.transaction_amount)})` : ""}${s.transaction_status ? ` · ${s.transaction_status}` : ""}`
         : "—";
       lines.push(
-        `| ${sanitizeCell(s.sponsor_name)} | ${sanitizeCell(s.tier_label)} | ${sanitizeCell(s.obligation)} | ${sanitizeCell(s.pic_name)} | ${s.due_date ?? "—"} | ${deliverableStatusLabels[s.status]} | ${txSummary} | ${s.proof_url ?? "—"} |`,
+        `| ${sanitizeCell(s.sponsor_name)} | ${sanitizeCell(s.tier_label)} | ${sanitizeCell(s.obligation)} | ${sanitizeCell(s.pic_name)} | ${s.due_date ?? "—"} | ${deliverableStatusLabels[s.status]} | ${txSummary} | ${sanitizeCell(s.proof_url)} |`,
       );
     }
   }

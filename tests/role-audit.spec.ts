@@ -190,6 +190,17 @@ async function auditStep(
   }
 }
 
+async function movePointerOffRailAndAssertCollapsed(page: Page, label: string): Promise<void> {
+  await page.mouse.move(700, 100);
+  await page.waitForTimeout(300);
+  await expect
+    .poll(
+      async () => (await page.locator("aside.workspace-rail").boundingBox())?.width ?? Infinity,
+      { message: `${label}: aside.workspace-rail harus menutup kembali (~72px, < 100px)`, timeout: 2_000 },
+    )
+    .toBeLessThan(100);
+}
+
 test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render, dan sidebar hover shift 0px", async ({ browser }) => {
   test.setTimeout(90_000);
   const db = new Client({ connectionString: DATABASE, statement_timeout: 10_000 });
@@ -493,6 +504,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toBeVisible();
         }
         if (actor.key === "KADIV") {
+          await movePointerOffRailAndAssertCollapsed(page, "preview-04-finance");
           await page.screenshot({ path: "test-results/layout/preview-04-finance.png", fullPage: true, timeout: 8000 });
         }
 
@@ -513,6 +525,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
         });
         allResults.push(docs);
         if (actor.key === "KADIV") {
+          await movePointerOffRailAndAssertCollapsed(page, "preview-06-docs");
           await page.screenshot({ path: "test-results/layout/preview-06-docs.png", fullPage: true, timeout: 8000 });
         }
 
@@ -522,6 +535,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
         });
         allResults.push(feed);
         if (actor.key === "KADIV") {
+          await movePointerOffRailAndAssertCollapsed(page, "preview-07-feed");
           await page.screenshot({ path: "test-results/layout/preview-07-feed.png", fullPage: true, timeout: 8000 });
         }
 
@@ -531,6 +545,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
         });
         allResults.push(ops);
         if (actor.key === "KADIV") {
+          await movePointerOffRailAndAssertCollapsed(page, "preview-08-ops");
           await page.screenshot({ path: "test-results/layout/preview-08-ops.png", fullPage: true, timeout: 8000 });
           await page.getByRole("tab", { name: /Sponsor/i }).click();
           await page.waitForTimeout(150);
@@ -543,6 +558,7 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
         });
         allResults.push(copilot);
         if (actor.key === "KADIV") {
+          await movePointerOffRailAndAssertCollapsed(page, "preview-10-copilot");
           await page.screenshot({ path: "test-results/layout/preview-10-copilot.png", fullPage: true, timeout: 8000 });
         }
 

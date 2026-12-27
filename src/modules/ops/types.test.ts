@@ -35,6 +35,23 @@ describe("ops domain helpers", () => {
     expect(isValidProofUrl("https://evil.example.com/file")).toBe(false);
   });
 
+  it("menolak tautan dengan spasi, baris baru, pipe, atau karakter berbahaya", () => {
+    expect(isValidGoogleDriveUrl("https://drive.google.com/file/d/abc 123/view")).toBe(false);
+    expect(isValidGoogleDriveUrl("https://drive.google.com/file/d/abc\n123/view")).toBe(false);
+    expect(isValidGoogleDriveUrl("https://drive.google.com/file/d/abc123/view\n")).toBe(false);
+    expect(isValidGoogleDriveUrl("https://drive.google.com/file/d/abc|123/view")).toBe(false);
+    expect(isValidGoogleDriveUrl("https://drive.google.com/file/d/<script>/view")).toBe(false);
+    expect(isValidGoogleDriveUrl('https://drive.google.com/file/d/abc"123/view')).toBe(false);
+    expect(isValidGoogleDriveUrl("https://drive.google.com/file/d/abc'123/view")).toBe(false);
+    expect(isValidGoogleDriveUrl("https://drive.google.com.evil.com/file/d/abc123/view")).toBe(false);
+    expect(isValidGoogleDriveUrl("https://evil.com@drive.google.com/file/d/abc123/view")).toBe(false);
+
+    expect(isValidProofUrl("https://www.canva.com/design/DAG 123/view")).toBe(false);
+    expect(isValidProofUrl("https://www.canva.com/design/DAG123\r\n/view")).toBe(false);
+    expect(isValidProofUrl("https://www.canva.com/design/DAG123|evil/view")).toBe(false);
+    expect(isValidProofUrl("https://docs.google.com/document/d/abc>def/edit")).toBe(false);
+  });
+
   it("menghitung metrik kesiapan lintas Forda, Perizinan, dan Sponsor", () => {
     const overview: OpsOverview = {
       forda: [

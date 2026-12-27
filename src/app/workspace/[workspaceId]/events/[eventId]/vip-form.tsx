@@ -15,8 +15,11 @@ function useVipSoftRefresh(attempt?: number, message?: string) {
     if (!message || attempt === undefined || lastRefreshed.current === attempt) return;
     lastRefreshed.current = attempt;
     startTransition(() => {
-      router.replace("?view=vip#event-vip");
-      router.refresh();
+      if (new URLSearchParams(window.location.search).has("open")) {
+        router.replace("?view=vip#event-vip");
+      } else {
+        router.refresh();
+      }
     });
   }, [attempt, message, router]);
 

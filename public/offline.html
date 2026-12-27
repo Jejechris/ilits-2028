@@ -54,6 +54,11 @@
       border: 1px solid var(--line);
       border-radius: .6rem;
     }
+    .toolbar-actions {
+      display: flex;
+      gap: .5rem;
+      flex-wrap: wrap;
+    }
     button, a.btn {
       display: inline-flex;
       align-items: center;
@@ -83,6 +88,7 @@
     }
     .card h2 { margin: 0; font-size: 1.2rem; }
     .meta { font-size: .84rem; color: var(--muted); }
+    .time-label { font-variant-numeric: tabular-nums; }
     .grid-2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
     li { padding: .6rem .75rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
@@ -107,8 +113,8 @@
   <main>
     <div class="toolbar">
       <span id="conn-state" class="meta">Memeriksa koneksi…</span>
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
-        <button type="button" onclick="window.location.reload()">Coba sambung ulang</button>
+      <div class="toolbar-actions">
+        <button id="btn-reload" type="button">Coba sambung ulang</button>
         <a class="btn btn-sec" href="/workspace">Ke Workspace</a>
       </div>
     </div>
@@ -117,8 +123,17 @@
   <script>
     (function () {
       var KEY = "ilits_event_field_snapshots_v1";
+      var MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
       var conn = document.getElementById("conn-state");
+      var reloadBtn = document.getElementById("btn-reload");
+      if (reloadBtn) {
+        reloadBtn.addEventListener("click", function () {
+          window.location.reload();
+        });
+      }
+
       function updateConn() {
+        if (!conn) return;
         conn.textContent = navigator.onLine
           ? "Koneksi kembali tersambung. Kamu bisa membuka workspace live sekarang."
           : "Sedang offline — menampilkan salinan terakhir dari perangkat ini.";
@@ -127,13 +142,86 @@
       window.addEventListener("online", updateConn);
       window.addEventListener("offline", updateConn);
 
-      var root = document.getElementById("snapshots");
-      function esc(s) {
-        return String(s == null ? "" : s)
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = String(text);
+        return node;
       }
+
+      function parseIsoParts(raw) {
+        if (typeof raw !== "string") return null;
+        var value = raw.trim();
+        if (!value) return null;
+
+        var localMatch = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2})?$/.exec(value);
+        if (localMatch) {
+          var monthIdx = parseInt(localMatch[2], 10) - 1;
+          var dayNum = parseInt(localMatch[3], 10);
+          if (monthIdx >= 0 && monthIdx < 12 && dayNum >= 1 && dayNum <= 31) {
+            return {
+              dateKey: localMatch[1] + "-" + localMatch[2] + "-" + localMatch[3],
+              dateLabel: dayNum + " " + MONTHS[monthIdx],
+              timeLabel: localMatch[4] + ":" + localMatch[5]
+            };
+          }
+        }
+
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
+          var date = new Date(value);
+          if (!isNaN(date.getTime())) {
+            try {
+              var parts = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Asia/Jakarta",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false
+              }).formatToParts(date);
+              var map = {};
+              for (var i = 0; i < parts.length; i++) {
+                map[parts[i].type] = parts[i].value;
+              }
+              var mIdx = parseInt(map.month, 10) - 1;
+              var dNum = parseInt(map.day, 10);
+              if (mIdx >= 0 && mIdx < 12 && dNum >= 1 && dNum <= 31) {
+                return {
+                  dateKey: map.year + "-" + map.month + "-" + map.day,
+                  dateLabel: dNum + " " + MONTHS[mIdx],
+                  timeLabel: map.hour + ":" + map.minute
+                };
+              }
+            } catch (e) {
+              return null;
+            }
+          }
+        }
+        return null;
+      }
+
+      function formatRundownRange(start, end) {
+        var sp = parseIsoParts(start);
+        var ep = end ? parseIsoParts(end) : null;
+        if (sp && ep) {
+          if (sp.dateKey === ep.dateKey) {
+            return sp.dateLabel + " \u00B7 " + sp.timeLabel + "\u2013" + ep.timeLabel + " WIB";
+          }
+          return sp.dateLabel + " " + sp.timeLabel + " \u2013 " + ep.dateLabel + " " + ep.timeLabel + " WIB";
+        }
+        if (sp && !end) {
+          return sp.dateLabel + " \u00B7 " + sp.timeLabel + " WIB";
+        }
+        var startStr = start == null ? "" : String(start);
+        var endStr = end == null ? "" : String(end);
+        return endStr ? startStr + " \u2013 " + endStr : startStr;
+      }
+
+      var root = document.getElementById("snapshots");
+      if (!root) return;
+      root.textContent = "";
+
       var list = [];
       try {
         var raw = localStorage.getItem(KEY);
@@ -142,7 +230,16 @@
       } catch (e) { list = []; }
 
       if (!list.length) {
-        root.innerHTML = '<div class="empty"><strong>Belum ada snapshot sub-event tersimpan di perangkat ini.</strong><p>Buka halaman Event Hub sub-event saat online agar rundown, daftar pos, dan tamu VIP otomatis tersimpan untuk dibaca offline saat Hari-H.</p></div>';
+        var emptyBox = el("div", "empty");
+        emptyBox.appendChild(el("strong", "", "Belum ada snapshot sub-event tersimpan di perangkat ini."));
+        emptyBox.appendChild(
+          el(
+            "p",
+            "",
+            "Buka halaman Event Hub sub-event saat online agar rundown, daftar pos, dan tamu VIP otomatis tersimpan untuk dibaca offline saat Hari-H."
+          )
+        );
+        root.appendChild(emptyBox);
         return;
       }
 
@@ -155,39 +252,103 @@
         DONE: "Selesai"
       };
 
-      root.innerHTML = list.map(function (snap) {
-        var savedText = snap.savedAt ? new Date(snap.savedAt).toLocaleString("id-ID") : "-";
-        var rundownHtml = (snap.rundown && snap.rundown.length)
-          ? snap.rundown.map(function (r) {
-              return "<li><strong>" + esc(r.start) + (r.end ? " – " + esc(r.end) : "") + "</strong> · " + esc(r.title) +
-                (r.station ? "<div class='meta'>Pos: " + esc(r.station) + "</div>" : "") +
-                (r.note ? "<div class='meta'>" + esc(r.note) + "</div>" : "") + "</li>";
-            }).join("")
-          : "<li class='meta'>Belum ada slot rundown.</li>";
+      var fragment = document.createDocumentFragment();
 
-        var stationsHtml = (snap.stations && snap.stations.length)
-          ? snap.stations.map(function (st) {
-              return "<li><strong>" + esc(st.name) + "</strong> <span class='pill " + (st.ready ? "pill-ready" : "pill-pending") + "'>" + (st.ready ? "Siap" : "Belum siap") + "</span>" +
-                (st.location ? "<div class='meta'>" + esc(st.location) + "</div>" : "") + "</li>";
-            }).join("")
-          : "<li class='meta'>Belum ada pos lapangan.</li>";
+      for (var sIdx = 0; sIdx < list.length; sIdx++) {
+        var snap = list[sIdx] || {};
+        var savedText = "-";
+        if (snap.savedAt) {
+          var savedDate = new Date(snap.savedAt);
+          if (!isNaN(savedDate.getTime())) {
+            savedText = savedDate.toLocaleString("id-ID");
+          }
+        }
 
-        var vipsHtml = (snap.vips && snap.vips.length)
-          ? snap.vips.map(function (v) {
-              return "<li><strong>" + esc(v.name) + "</strong> (" + esc(v.role) + ") · <span class='pill pill-pending'>" + esc(vipLabels[v.status] || v.status) + "</span>" +
-                "<div class='meta'>" + (v.lo_name ? "LO: " + esc(v.lo_name) + " · " : "") + (v.location ? "Lokasi: " + esc(v.location) : "Lokasi belum diisi") + "</div></li>";
-            }).join("")
-          : "<li class='meta'>Belum ada tamu VIP tercatat.</li>";
+        var card = el("section", "card");
 
-        return "<section class='card'>" +
-          "<div><div class='meta'>" + esc(snap.workspaceName) + (snap.eventDate ? " · Tanggal " + esc(snap.eventDate) : "") + "</div>" +
-          "<h2>" + esc(snap.eventName) + "</h2>" +
-          "<div class='meta'>Disimpan offline: " + esc(savedText) + "</div></div>" +
-          "<div><h3>Rundown WIB</h3><ul>" + rundownHtml + "</ul></div>" +
-          "<div class='grid-2'><div><h3>Pos Lapangan</h3><ul>" + stationsHtml + "</ul></div>" +
-          "<div><h3>Tamu VIP &amp; Pembicara</h3><ul>" + vipsHtml + "</ul></div></div>" +
-          "</section>";
-      }).join("");
+        var head = el("div");
+        var wsLine = (snap.workspaceName ? String(snap.workspaceName) : "") +
+          (snap.eventDate ? " \u00B7 Tanggal " + String(snap.eventDate) : "");
+        head.appendChild(el("div", "meta", wsLine));
+        head.appendChild(el("h2", "", snap.eventName || "Sub-event"));
+        head.appendChild(el("div", "meta", "Disimpan offline: " + savedText));
+        card.appendChild(head);
+
+        var rundownWrap = el("div");
+        rundownWrap.appendChild(el("h3", "", "Rundown WIB"));
+        var rundownList = el("ul");
+        var rundownItems = Array.isArray(snap.rundown) ? snap.rundown : [];
+        if (rundownItems.length) {
+          for (var rIdx = 0; rIdx < rundownItems.length; rIdx++) {
+            var r = rundownItems[rIdx] || {};
+            var rLi = el("li");
+            rLi.appendChild(el("strong", "time-label", formatRundownRange(r.start, r.end)));
+            rLi.appendChild(document.createTextNode(" \u00B7 " + String(r.title == null ? "" : r.title)));
+            if (r.station) {
+              rLi.appendChild(el("div", "meta", "Pos: " + String(r.station)));
+            }
+            if (r.note) {
+              rLi.appendChild(el("div", "meta", String(r.note)));
+            }
+            rundownList.appendChild(rLi);
+          }
+        } else {
+          rundownList.appendChild(el("li", "meta", "Belum ada slot rundown."));
+        }
+        rundownWrap.appendChild(rundownList);
+        card.appendChild(rundownWrap);
+
+        var grid = el("div", "grid-2");
+
+        var stationWrap = el("div");
+        stationWrap.appendChild(el("h3", "", "Pos Lapangan"));
+        var stationList = el("ul");
+        var stationItems = Array.isArray(snap.stations) ? snap.stations : [];
+        if (stationItems.length) {
+          for (var stIdx = 0; stIdx < stationItems.length; stIdx++) {
+            var st = stationItems[stIdx] || {};
+            var stLi = el("li");
+            stLi.appendChild(el("strong", "", st.name == null ? "" : String(st.name)));
+            stLi.appendChild(document.createTextNode(" "));
+            stLi.appendChild(el("span", "pill " + (st.ready ? "pill-ready" : "pill-pending"), st.ready ? "Siap" : "Belum siap"));
+            if (st.location) {
+              stLi.appendChild(el("div", "meta", String(st.location)));
+            }
+            stationList.appendChild(stLi);
+          }
+        } else {
+          stationList.appendChild(el("li", "meta", "Belum ada pos lapangan."));
+        }
+        stationWrap.appendChild(stationList);
+        grid.appendChild(stationWrap);
+
+        var vipWrap = el("div");
+        vipWrap.appendChild(el("h3", "", "Tamu VIP & Pembicara"));
+        var vipList = el("ul");
+        var vipItems = Array.isArray(snap.vips) ? snap.vips : [];
+        if (vipItems.length) {
+          for (var vIdx = 0; vIdx < vipItems.length; vIdx++) {
+            var v = vipItems[vIdx] || {};
+            var vLi = el("li");
+            vLi.appendChild(el("strong", "", v.name == null ? "" : String(v.name)));
+            vLi.appendChild(document.createTextNode(" (" + String(v.role == null ? "" : v.role) + ") \u00B7 "));
+            vLi.appendChild(el("span", "pill pill-pending", vipLabels[v.status] || (v.status == null ? "" : String(v.status))));
+            var vipMeta = (v.lo_name ? "LO: " + String(v.lo_name) + " \u00B7 " : "") +
+              (v.location ? "Lokasi: " + String(v.location) : "Lokasi belum diisi");
+            vLi.appendChild(el("div", "meta", vipMeta));
+            vipList.appendChild(vLi);
+          }
+        } else {
+          vipList.appendChild(el("li", "meta", "Belum ada tamu VIP tercatat."));
+        }
+        vipWrap.appendChild(vipList);
+        grid.appendChild(vipWrap);
+
+        card.appendChild(grid);
+        fragment.appendChild(card);
+      }
+
+      root.appendChild(fragment);
     })();
   </script>
 </body>

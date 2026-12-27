@@ -116,10 +116,26 @@ export function calendarDay(value: string): string {
 }
 
 // Validasi tautan bukti nota agar penyimpanan file tetap berada di Google Drive/Docs.
-const GOOGLE_RECEIPT_RE = /^https:\/\/(drive\.google\.com|docs\.google\.com)\//;
+const GOOGLE_RECEIPT_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
+const UNSAFE_URL_CHAR_RE = /[\s|<>"']/;
+
 export function isGoogleReceiptUrl(raw: string): boolean {
+  if (/[\r\n]/.test(raw)) return false;
   const trimmed = raw.trim();
-  return trimmed.length <= 500 && GOOGLE_RECEIPT_RE.test(trimmed);
+  if (!trimmed || trimmed.length > 500 || UNSAFE_URL_CHAR_RE.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      GOOGLE_RECEIPT_HOSTS.has(parsed.hostname) &&
+      trimmed.toLowerCase().startsWith(`https://${parsed.hostname}/`)
+    );
+  } catch {
+    return false;
+  }
 }
 
 // Penjumlahan nominal desimal hingga 2 angka di belakang koma secara presisi menggunakan BigInt (sen).

@@ -5,6 +5,11 @@ import type { CopilotContext, CopilotSubEventSummary } from "@/modules/copilot/t
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
+
+function jsonResponse(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+}
 
 export async function POST(
   request: Request,
@@ -12,15 +17,15 @@ export async function POST(
 ) {
   const { workspaceId } = await context.params;
   if (!UUID_PATTERN.test(workspaceId)) {
-    return NextResponse.json({ error: "Workspace tidak valid." }, { status: 400 });
+    return jsonResponse({ error: "Workspace tidak valid." }, 400);
   }
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return NextResponse.json({ error: "Supabase belum dikonfigurasi." }, { status: 503 });
+  if (!supabase) return jsonResponse({ error: "Supabase belum dikonfigurasi." }, 503);
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return NextResponse.json({ error: "Sesi ITS terverifikasi diperlukan." }, { status: 401 });
+    return jsonResponse({ error: "Sesi ITS terverifikasi diperlukan." }, 401);
   }
 
   const { data: member } = await supabase
@@ -38,13 +43,13 @@ export async function POST(
       "copilot.ask",
     )
   ) {
-    return NextResponse.json({ error: "AI Copilot tidak tersedia." }, { status: 403 });
+    return jsonResponse({ error: "AI Copilot tidak tersedia." }, 403);
   }
 
   const body = (await request.json().catch(() => null)) as { question?: string } | null;
   const question = (body?.question ?? "").trim();
   if (!question || question.length > 500) {
-    return NextResponse.json({ error: "Pertanyaan wajib diisi (maksimal 500 karakter)." }, { status: 400 });
+    return jsonResponse({ error: "Pertanyaan wajib diisi (maksimal 500 karakter)." }, 400);
   }
 
   const [financeRes, subEventsRes, feedRes, docsRes] = await Promise.all([
@@ -107,5 +112,5 @@ export async function POST(
   };
 
   const result = await askCopilot(question, copilotContext);
-  return NextResponse.json(result);
+  return jsonResponse(result);
 }

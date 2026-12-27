@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buildLpjCsv, lpjFilename } from "@/modules/finance/lpj-export";
 import type { FinanceDetail, Summary } from "@/modules/finance/types";
 
@@ -14,6 +14,16 @@ export function LpjExportActions({
   detail: FinanceDetail;
 }) {
   const [downloaded, setDownloaded] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
 
   function handleDownloadCsv() {
     const csv = buildLpjCsv(workspaceName, summary, detail);
@@ -27,7 +37,13 @@ export function LpjExportActions({
     anchor.remove();
     URL.revokeObjectURL(url);
     setDownloaded(true);
-    window.setTimeout(() => setDownloaded(false), 2400);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      setDownloaded(false);
+      timerRef.current = null;
+    }, 2400);
   }
 
   return (

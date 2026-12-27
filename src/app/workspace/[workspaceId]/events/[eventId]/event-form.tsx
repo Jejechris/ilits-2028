@@ -42,8 +42,9 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
             : command.startsWith("STATION_") ? "pos#event-stations" : "progres#event-progress";
           router.replace(`?view=${destination}`);
         }
+      } else {
+        router.refresh();
       }
-      router.refresh();
     });
   }, [state.message, revision, command, router]);
 

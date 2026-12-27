@@ -127,7 +127,7 @@ export async function fetchDocPreview(resource: DocResource): Promise<DocPreview
       configured: false,
       cached: false,
       source: "link_only",
-      message: "GOOGLE_API_KEY belum dipasang. Pratinjau embed langsung tetap tersedia tanpa menyalin file.",
+      message: "Mode tautan & embed langsung aktif. Pratinjau embed langsung tetap tersedia tanpa menyalin file.",
       embedUrl,
     };
   }
@@ -160,14 +160,13 @@ export async function fetchDocPreview(resource: DocResource): Promise<DocPreview
 
     previewCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, value: response });
     return response;
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : "Gagal menghubungi Google API.";
+  } catch {
     return {
       resource: baseResource,
       configured: true,
       cached: false,
       source: "link_only",
-      message: `${detail} Menampilkan tautan embed cadangan.`,
+      message: "Gagal menghubungi layanan Google API. Gunakan pratinjau embed atau buka tautan asli.",
       embedUrl,
     };
   }

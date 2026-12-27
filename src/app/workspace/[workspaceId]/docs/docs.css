@@ -3,6 +3,12 @@
   gap: 1.25rem;
 }
 
+.docs-mode-note {
+  margin: 0;
+  font-size: .875rem;
+  color: var(--muted);
+}
+
 .docs-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -23,7 +29,7 @@
 
   .docs-preview-panel {
     position: sticky;
-    top: 1.25rem;
+    top: 5.25rem;
   }
 }
 
@@ -127,6 +133,12 @@
   justify-items: start;
 }
 
+.docs-preview-skeleton {
+  display: grid;
+  gap: .65rem;
+  padding-block: .35rem;
+}
+
 .docs-file-list {
   display: grid;
   gap: .5rem;
@@ -214,6 +226,9 @@
 }
 
 .docs-draft-paste summary {
+  min-height: 2.75rem;
+  padding-block: .5rem;
+  box-sizing: border-box;
   cursor: pointer;
   font-size: .875rem;
   font-weight: 620;
@@ -312,8 +327,8 @@
 .doc-modal-switch button,
 .doc-modal-actions > a,
 .doc-modal-close {
-  min-height: 2.35rem;
-  padding: .3rem .7rem;
+  min-height: 2.75rem;
+  padding: .35rem .75rem;
   font-size: .825rem;
 }
 

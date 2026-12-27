@@ -1,7 +1,7 @@
 import { buildHeuristicAnswer } from "./heuristic";
 import type { CopilotAnswer, CopilotContext } from "./types";
 
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 5_000;
 const CANDIDATE_MODELS = [
   "gemini-2.5-flash-lite",
   "gemini-2.5-flash",
@@ -51,15 +51,13 @@ export async function askCopilot(question: string, context: CopilotContext): Pro
   ].join("\n");
 
   for (const model of CANDIDATE_MODELS) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
           }),
@@ -79,8 +77,6 @@ export async function askCopilot(question: string, context: CopilotContext): Pro
       }
     } catch {
       // Lanjut mencoba model cadangan atau jatuh ke heuristik.
-    } finally {
-      clearTimeout(timeout);
     }
   }
 

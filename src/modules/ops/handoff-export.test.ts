@@ -130,4 +130,44 @@ describe("handoff-export", () => {
     expect(md).toContain("Lengkapi bukti eksekusi untuk 1 deliverables sponsor");
     expect(md).toContain("Follow up izin sekolah pada 1 Forda/daerah");
   });
+
+  it("menyanitasi karakter pipe dan baris baru pada seluruh kolom URL tabel Markdown", () => {
+    const dirtySnapshot: HandoffSnapshot = {
+      ...sampleSnapshot,
+      docs: [
+        {
+          ...sampleSnapshot.docs[0],
+          url: "https://drive.google.com/drive/folders/abc|def\ninjected",
+        },
+      ],
+      ops: {
+        forda: [
+          {
+            ...sampleSnapshot.ops.forda[0],
+            drive_url: "https://drive.google.com/drive/folders/forda|1\r\nline2",
+          },
+        ],
+        permits: [
+          {
+            ...sampleSnapshot.ops.permits[0],
+            doc_url: "https://docs.google.com/document/d/permit|2\nline2",
+          },
+        ],
+        sponsors: [
+          {
+            ...sampleSnapshot.ops.sponsors[0],
+            proof_url: "https://www.canva.com/design/proof|3\nline2",
+          },
+        ],
+      },
+    };
+
+    const md = buildHandoffMarkdown(dirtySnapshot);
+    expect(md).toContain("https://drive.google.com/drive/folders/abc\\|def injected");
+    expect(md).toContain("https://drive.google.com/drive/folders/forda\\|1 line2");
+    expect(md).toContain("https://docs.google.com/document/d/permit\\|2 line2");
+    expect(md).toContain("https://www.canva.com/design/proof\\|3 line2");
+    expect(md).not.toContain("\ninjected");
+    expect(md).not.toContain("\nline2");
+  });
 });

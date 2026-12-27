@@ -39,17 +39,6 @@ function Entry({ workspace, entry, user, admin, personal }: {
           </span>
         </div>
       </div>
-      <Expand label="Jejak audit">
-        <ol className="finance-audit">
-          {entry.audit.map((event, index) => (
-            <li key={`${event.at}-${index}`}>
-              <strong>{actionLabels[event.action]}</strong>
-              <span>{event.actor} · {auditTime.format(new Date(event.at))} WIB</span>
-              {event.reason && <p>{event.reason}</p>}
-            </li>
-          ))}
-        </ol>
-      </Expand>
       {admin && entry.status === "PENDING" && (
         <div className="finance-review">
           {!own && <ChangeForm action="APPROVE" workspace={workspace} hidden={hidden} compact />}
@@ -60,11 +49,24 @@ function Entry({ workspace, entry, user, admin, personal }: {
           <Expand label="Penolakan"><ChangeForm action="REJECT" workspace={workspace} hidden={hidden} fields={[reason]} compact /></Expand>
         </div>
       )}
-      {admin && entry.status === "APPROVED" && (
-        <Expand label="Pembatalan">
-          <ChangeForm action="VOID" workspace={workspace} hidden={hidden} fields={[reason]} compact />
+      <div className="ledger-secondary">
+        <Expand label="Jejak audit">
+          <ol className="finance-audit">
+            {entry.audit.map((event, index) => (
+              <li key={`${event.at}-${index}`}>
+                <strong>{actionLabels[event.action]}</strong>
+                <span>{event.actor} · {auditTime.format(new Date(event.at))} WIB</span>
+                {event.reason && <p>{event.reason}</p>}
+              </li>
+            ))}
+          </ol>
         </Expand>
-      )}
+        {admin && entry.status === "APPROVED" && (
+          <Expand label="Pembatalan">
+            <ChangeForm action="VOID" workspace={workspace} hidden={hidden} fields={[reason]} compact />
+          </Expand>
+        )}
+      </div>
     </li>
   );
 }

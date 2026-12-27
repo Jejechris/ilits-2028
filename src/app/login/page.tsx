@@ -12,15 +12,16 @@ export default function LoginPage() {
       <section className="login-content">
         <div className="login-card">
           <span className="login-accent" aria-hidden="true" />
+          <h1>Masuk ke workspace</h1>
+          <p className="description">Gunakan email mahasiswa ITS untuk menerima kode masuk.</p>
           <div className="login-badges" aria-label="Modul platform">
             <span>Keuangan</span>
             <span>Event Hub</span>
             <span>Explorer</span>
             <span>AI Copilot</span>
           </div>
-          <h1>Masuk ke workspace</h1>
-          <p className="description">Gunakan email mahasiswa ITS untuk menerima kode masuk.</p>
           <LoginForm configured={Boolean(supabaseConfig())} />
+          <p className="field-hint login-help">Belum menerima kode masuk? Periksa folder Spam atau Junk pada email ITS kamu.</p>
         </div>
       </section>
     </main>

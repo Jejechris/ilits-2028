@@ -38,17 +38,24 @@ export function RosterImportPanel({
   }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setRawCsv(text);
-    setNotice(null);
+    try {
+      const text = await file.text();
+      setRawCsv(text);
+      setNotice(null);
+    } catch {
+      setNotice({ kind: "error", text: "Berkas CSV gagal dibaca. Coba pilih ulang atau tempel isi langsung." });
+    } finally {
+      input.value = "";
+    }
   }
 
   async function refreshInvites() {
     const res = await fetch(`/api/workspaces/${workspaceId}/invites`, { cache: "no-store" });
     if (res.ok) {
-      const payload = (await res.json()) as { invites?: WorkspaceInvite[] };
+      const payload = (await res.json().catch(() => ({}))) as { invites?: WorkspaceInvite[] };
       if (payload.invites) setInvites(payload.invites);
     }
     startTransition(() => router.refresh());
@@ -62,34 +69,43 @@ export function RosterImportPanel({
     setNotice(null);
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/invites`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rows: parsed.valid.map((item) => ({
-            email: item.email,
-            position: item.position,
-            sub_event_id: item.sub_event_id,
-          })),
-        }),
-      });
-      const payload = (await res.json()) as {
+      let res: Response;
+      let payload: {
         error?: string;
         summary?: { activated: number; queued: number; skipped: number; rejected: Array<{ row: number; reason: string }> };
       };
+      try {
+        res = await fetch(`/api/workspaces/${workspaceId}/invites`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            rows: parsed.valid.map((item) => ({
+              email: item.email,
+              position: item.position,
+              sub_event_id: item.sub_event_id,
+            })),
+          }),
+        });
+        payload = (await res.json().catch(() => ({}))) as typeof payload;
+      } catch {
+        setNotice({ kind: "error", text: "Koneksi gagal saat mengimpor roster." });
+        return;
+      }
+
       if (!res.ok || !payload.summary) {
         setNotice({ kind: "error", text: payload.error || "Gagal mengimpor roster." });
-      } else {
-        const s = payload.summary;
-        setRawCsv("");
-        setNotice({
-          kind: "success",
-          text: `Impor selesai: ${s.activated} langsung aktif, ${s.queued} menunggu login OTP pertama, ${s.skipped} sudah terdaftar.`,
-        });
-        await refreshInvites();
+        return;
       }
-    } catch {
-      setNotice({ kind: "error", text: "Koneksi gagal saat mengimpor roster." });
+
+      const s = payload.summary;
+      setRawCsv("");
+      const okMessage = `Impor selesai: ${s.activated} langsung aktif, ${s.queued} menunggu login OTP pertama, ${s.skipped} sudah terdaftar.`;
+      try {
+        await refreshInvites();
+        setNotice({ kind: "success", text: okMessage });
+      } catch {
+        setNotice({ kind: "success", text: `${okMessage} Muat ulang halaman bila daftar belum terbaru.` });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -99,18 +115,28 @@ export function RosterImportPanel({
     setNotice(null);
     setRevokingId(inviteId);
     try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/invites?id=${encodeURIComponent(inviteId)}`, {
-        method: "DELETE",
-      });
+      let res: Response;
+      try {
+        res = await fetch(`/api/workspaces/${workspaceId}/invites?id=${encodeURIComponent(inviteId)}`, {
+          method: "DELETE",
+        });
+      } catch {
+        setNotice({ kind: "error", text: "Koneksi gagal saat mencabut undangan." });
+        return;
+      }
+
       if (!res.ok) {
         const payload = (await res.json().catch(() => ({}))) as { error?: string };
         setNotice({ kind: "error", text: payload.error || "Gagal mencabut undangan." });
-      } else {
-        setNotice({ kind: "success", text: "Undangan pra-persetujuan dicabut." });
-        await refreshInvites();
+        return;
       }
-    } catch {
-      setNotice({ kind: "error", text: "Koneksi gagal saat mencabut undangan." });
+
+      try {
+        await refreshInvites();
+        setNotice({ kind: "success", text: "Undangan pra-persetujuan dicabut." });
+      } catch {
+        setNotice({ kind: "success", text: "Undangan pra-persetujuan dicabut. Muat ulang halaman bila daftar belum terbaru." });
+      }
     } finally {
       setRevokingId(null);
     }
@@ -197,7 +223,7 @@ export function RosterImportPanel({
                   <button
                     type="button"
                     className="plain-button team-danger"
-                    disabled={revokingId === inv.id}
+                    disabled={revokingId !== null}
                     onClick={() => handleRevoke(inv.id)}
                   >
                     {revokingId === inv.id ? "Mencabut…" : "Cabut"}

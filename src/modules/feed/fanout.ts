@@ -2,6 +2,22 @@ import { feedKindLabels, type FeedChannel, type FeedFanoutResult, type FeedKind 
 
 const FONNTE_SEND_URL = "https://api.fonnte.com/send";
 const REQUEST_TIMEOUT_MS = 8_000;
+const WHATSAPP_TARGET_PATTERN = /^(?:\+?[0-9 -]{8,20}|[0-9-]{8,30}@g\.us)$/;
+const TELEGRAM_CHAT_ID_PATTERN = /^-?[0-9]{5,20}$/;
+
+export function isValidWhatsappTarget(raw: string): boolean {
+  if (/[\r\n,]/.test(raw)) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64) return false;
+  if (!WHATSAPP_TARGET_PATTERN.test(trimmed)) return false;
+  return trimmed.replace(/\D/g, "").length >= 8;
+}
+
+export function isValidTelegramChatId(raw: string): boolean {
+  if (/[\r\n]/.test(raw)) return false;
+  const trimmed = raw.trim();
+  return TELEGRAM_CHAT_ID_PATTERN.test(trimmed);
+}
 
 export function sanitizeWhatsappTarget(rawTarget: string): string {
   const trimmed = rawTarget.trim();
@@ -159,12 +175,12 @@ export async function sendTelegramNotification(
       status: "FAILED",
       detail: data.description || `Telegram API mengembalikan status HTTP ${res.status}.`,
     };
-  } catch (error) {
+  } catch {
     return {
       channel: "TELEGRAM",
       target: chatId,
       status: "FAILED",
-      detail: error instanceof Error ? error.message : "Gagal menghubungi Telegram API.",
+      detail: "Gagal menghubungi Telegram API.",
     };
   }
 }

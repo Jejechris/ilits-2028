@@ -7,34 +7,25 @@ import { NameForm } from "./workspace-forms";
 
 export default async function WorkspacePage() {
   const { supabase, user } = await requireItsSession();
-  // Aktifkan otomatis undangan pre-approved roster yang tertunda (idempoten).
-  await supabase.rpc("workspace_claim_invites");
-  const { data, error } = await supabase
-    .from("workspace_members")
-    .select("workspace_id, role, position, workspace_kind, workspaces!inner(name)")
-    .eq("user_id", user.id);
+  const [{ data, error }, execResult, subEventsResult] = await Promise.all([
+    supabase
+      .from("workspace_members")
+      .select("workspace_id, role, position, workspace_kind, workspaces!inner(name)")
+      .eq("user_id", user.id),
+    supabase.rpc("workspace_executive_overview"),
+    supabase
+      .from("event_sub_events")
+      .select("id, workspace_id, name, event_date"),
+  ]);
 
   const workspaces = data?.filter(({ workspace_id: workspaceId, role, position, workspace_kind: kind }) =>
     can({ workspaceId, role, position, kind }, workspaceId, "workspace.read"),
   ).sort((a, b) => a.workspaces.name.localeCompare(b.workspaces.name, "id"));
   const hasPersonal = workspaces?.some((item) => item.workspace_kind === "PERSONAL");
   const orgWorkspaces = workspaces?.filter((item) => item.workspace_kind === "ORGANISASI") ?? [];
+  const orgWorkspaceIds = new Set(orgWorkspaces.map((item) => item.workspace_id));
 
-  // Ringkasan eksekutif lintas workspace organisasi via 1 RPC agregasi (tanpa N+1 & tanpa Suspense).
-  const [execResult, subEventsResult] = orgWorkspaces.length
-    ? await Promise.all([
-        supabase.rpc("workspace_executive_overview"),
-        supabase
-          .from("event_sub_events")
-          .select("id, workspace_id, name, event_date")
-          .in("workspace_id", orgWorkspaces.map((item) => item.workspace_id)),
-      ])
-    : [
-        { data: [] },
-        { data: [] as Array<{ id: string; workspace_id: string; name: string; event_date: string | null }> },
-      ];
-
-  const execRows = execResult.data ?? [];
+  const execRows = (execResult.data ?? []).filter((item) => orgWorkspaceIds.has(item.workspace_id));
   const execByWorkspace = new Map(execRows.map((item) => [item.workspace_id, item]));
   const totalBalance = sumDecimalStrings(execRows.map((item) => item.balance));
   const totalPendingFinance = execRows.reduce((sum, item) => sum + item.pending_finance_count, 0);
@@ -54,7 +45,7 @@ export default async function WorkspacePage() {
         ? stationReadiness
         : avgTaskProgress;
 
-  const subEvents = subEventsResult.data ?? [];
+  const subEvents = (subEventsResult.data ?? []).filter((item) => orgWorkspaceIds.has(item.workspace_id));
   const subEventCountByWorkspace = new Map<string, number>();
   for (const item of subEvents) {
     subEventCountByWorkspace.set(item.workspace_id, (subEventCountByWorkspace.get(item.workspace_id) ?? 0) + 1);
@@ -74,7 +65,7 @@ export default async function WorkspacePage() {
       </header>
       {!error && orgWorkspaces.length > 0 && (
         <section aria-label="Ringkasan eksekutif lintas workspace" className="overview-strip">
-          <div className="overview-stat">
+          <div className="overview-stat" data-tone="finance">
             <div className="stat-head-row">
               <span className="overview-stat-label">Total saldo organisasi</span>
               <span className="stat-icon-box" aria-hidden="true">
@@ -84,7 +75,7 @@ export default async function WorkspacePage() {
             <strong className="overview-stat-value">{rupiah(totalBalance)}</strong>
             <span className="overview-stat-hint">Akumulasi {orgWorkspaces.length} organisasi terverifikasi</span>
           </div>
-          <div className="overview-stat">
+          <div className="overview-stat" data-tone="event">
             <div className="stat-head-row">
               <span className="overview-stat-label">Kesiapan rangkaian</span>
               <span className="stat-icon-box" aria-hidden="true">
@@ -100,7 +91,7 @@ export default async function WorkspacePage() {
                   : `${subEvents.length} sub-event tercatat`}
             </span>
           </div>
-          <div className="overview-stat">
+          <div className="overview-stat" data-tone="feed">
             <div className="stat-head-row">
               <span className="overview-stat-label">Persetujuan tertunda</span>
               <span className="stat-icon-box" aria-hidden="true">
@@ -116,7 +107,7 @@ export default async function WorkspacePage() {
               <span className="overview-stat-hint">Semua antrean persetujuan bersih</span>
             )}
           </div>
-          <div className="overview-stat">
+          <div className="overview-stat" data-tone="docs">
             <div className="stat-head-row">
               <span className="overview-stat-label">Workspace &amp; agenda</span>
               <span className="stat-icon-box" aria-hidden="true">
@@ -168,12 +159,12 @@ export default async function WorkspacePage() {
       ) : (
         <p className="empty">
           <strong>Belum ada workspace yang ditugaskan</strong>
-          Hubungi pengelola panitia untuk mendapatkan akses.
+          Minta Kadiv atau admin divisimu menambahkan email ITS kamu ke roster organisasi ILITS 2028 — kamu tidak perlu membuat workspace personal untuk bergabung ke kepanitiaan.
         </p>
       )}
       {!error && !hasPersonal && <section className="personal-workspace" aria-labelledby="personal-workspace-heading">
         <h2 id="personal-workspace-heading">Workspace personal</h2>
-        <p className="team-muted">Catat kas pribadi di workspace yang hanya bisa kamu akses.</p>
+        <p className="team-muted">Opsional — khusus untuk catatan kas pribadi kamu sendiri, terpisah dari workspace organisasi panitia ILITS 2028.</p>
         <NameForm />
       </section>}
     </main>

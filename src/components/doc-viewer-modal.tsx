@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DocKind } from "@/modules/docs/types";
 
 export interface ViewerTarget {
@@ -20,17 +20,26 @@ export function DocViewerModal({
 }) {
   const [mode, setMode] = useState<"edit" | "preview">("preview");
   const [loading, setLoading] = useState(true);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!target) return;
     setMode(target.kind === "SPREADSHEET" && target.editUrl ? "edit" : "preview");
     setLoading(true);
+  }, [target]);
+
+  useEffect(() => {
+    if (!target) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [target, onClose]);
+  }, [target]);
 
   if (!target) return null;
 
@@ -71,14 +80,24 @@ export function DocViewerModal({
                 <button
                   type="button"
                   className={mode === "edit" ? "primary" : "secondary"}
-                  onClick={() => { setMode("edit"); setLoading(true); }}
+                  onClick={() => {
+                    if (mode !== "edit") {
+                      setMode("edit");
+                      setLoading(true);
+                    }
+                  }}
                 >
                   Full Editor
                 </button>
                 <button
                   type="button"
                   className={mode === "preview" ? "primary" : "secondary"}
-                  onClick={() => { setMode("preview"); setLoading(true); }}
+                  onClick={() => {
+                    if (mode !== "preview") {
+                      setMode("preview");
+                      setLoading(true);
+                    }
+                  }}
                 >
                   Pratinjau Grid
                 </button>

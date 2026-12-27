@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { RouteLink } from "@/components/route-link";
 import { applyDelayToRundown } from "@/modules/event/rundown-utils";
 import { jakartaDateTime, type EventScope, type RundownItem } from "@/modules/events/types";
 
@@ -29,6 +29,16 @@ export function RundownBoard({
 }) {
   const [delayMinutes, setDelayMinutes] = useState<number>(0);
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
 
   const shiftedRows = useMemo(() => {
     const rows = items.map((item) => ({
@@ -57,7 +67,13 @@ export function RundownBoard({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        timerRef.current = null;
+      }, 2200);
     } catch {
       // Abaikan jika izin clipboard dibatasi browser
     }
@@ -81,6 +97,10 @@ export function RundownBoard({
                 onClick={() => {
                   setDelayMinutes(minutes);
                   setCopied(false);
+                  if (timerRef.current !== null) {
+                    window.clearTimeout(timerRef.current);
+                    timerRef.current = null;
+                  }
                 }}
               >
                 {formatDelayLabel(minutes)}
@@ -98,9 +118,9 @@ export function RundownBoard({
               <button type="button" className="secondary delay-action-btn" onClick={copyAlertSnippet}>
                 {copied ? "Teks alert tersalin ✓" : "Salin teks alert"}
               </button>
-              <Link className="secondary delay-action-btn" prefetch={false} href={`/workspace/${scope.workspace}/feed`}>
+              <RouteLink className="secondary delay-action-btn" href={`/workspace/${scope.workspace}/feed`}>
                 Terbitkan ke Feed ↗
-              </Link>
+              </RouteLink>
             </div>
           </div>
         )}

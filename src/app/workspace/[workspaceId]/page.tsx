@@ -53,7 +53,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
       </header>
 
       <section aria-label="Ringkasan operasional" className="overview-strip">
-        <RouteLink className="overview-stat" href={`/workspace/${workspaceId}/finance`}>
+        <RouteLink className="overview-stat" data-tone="finance" href={`/workspace/${workspaceId}/finance`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Saldo berjalan</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -65,7 +65,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
           </strong>
           <span className="overview-stat-hint">Buka keuangan ↗</span>
         </RouteLink>
-        <a className="overview-stat" href="#sub-event">
+        <a className="overview-stat" data-tone="event" href="#sub-event">
           <div className="stat-head-row">
             <span className="overview-stat-label">Sub-event aktif</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -75,7 +75,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
           <strong className="overview-stat-value">{events.length}</strong>
           <span className="overview-stat-hint">Lihat daftar</span>
         </a>
-        <RouteLink className="overview-stat" href={`/workspace/${workspaceId}/docs`}>
+        <RouteLink className="overview-stat" data-tone="docs" href={`/workspace/${workspaceId}/docs`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Dokumen terhubung</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -85,7 +85,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
           <strong className="overview-stat-value">{docsList.error ? "—" : docsCount}</strong>
           <span className="overview-stat-hint">Buka Explorer ↗</span>
         </RouteLink>
-        <RouteLink className="overview-stat" href={`/workspace/${workspaceId}/feed`}>
+        <RouteLink className="overview-stat" data-tone="feed" href={`/workspace/${workspaceId}/feed`}>
           <div className="stat-head-row">
             <span className="overview-stat-label">Pengumuman terbaru</span>
             <span className="stat-icon-box" aria-hidden="true">
@@ -102,10 +102,8 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
       </section>
 
       <div className="quick-links-row" role="group" aria-label="Aksi cepat modul">
-        <RouteLink className="secondary" href={`/workspace/${workspaceId}/docs`}>Dokumen &amp; Sheets</RouteLink>
-        <RouteLink className="primary" href={`/workspace/${workspaceId}/feed`}>Pengumuman</RouteLink>
         <RouteLink className="secondary" href={`/workspace/${workspaceId}/ops`}>Koordinasi &amp; Estafet</RouteLink>
-        <RouteLink className="secondary" href={`/workspace/${workspaceId}/copilot`}>Tanya AI Copilot</RouteLink>
+        <RouteLink className="secondary" href={`/workspace/${workspaceId}/copilot`}>AI Copilot</RouteLink>
       </div>
 
       <div className={admin ? "workspace-columns" : "workspace-columns workspace-columns-single"}>
@@ -148,7 +146,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
                   <div className="team-row">
                     <div>
                       <strong>{member.email ?? "Akun tanpa email"}</strong>
-                      {member.id === user.id && <span className="team-self">Kamu</span>}
+                      {member.id === user.id && <span className="self-tag">Kamu</span>}
                       {!member.verified && <p className="error">Email ITS belum terverifikasi</p>}
                     </div>
                     <div className="team-assignment">
@@ -169,7 +167,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
             </ul>
             <details className="team-panel" open={query.open === "invite"}>
               <summary>Tambah anggota</summary>
-              <p className="team-muted">Anggota perlu masuk dengan email ITS sekali untuk memverifikasi akunnya.</p>
+              <p className="team-muted">Untuk menambahkan satu akun ITS yang sudah pernah login. Jika belum pernah login atau ingin menambah banyak panitia sekaligus, gunakan Import CSV / Pre-Approved Roster di bawah.</p>
               <MemberForm workspace={workspaceId} events={events} />
             </details>
             <RosterImportPanel

@@ -4,6 +4,13 @@ import { supabaseConfig } from "@/lib/supabase/config";
 import { supabaseServerFetch } from "@/lib/supabase/fetch";
 
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (pathname === "/api/workspaces" || pathname.startsWith("/api/workspaces/")) {
+    const response = NextResponse.next();
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+
   const config = supabaseConfig();
   if (!config) return NextResponse.next();
 
@@ -26,4 +33,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/workspace/:path*"] };
+export const config = { matcher: ["/workspace/:path*", "/api/workspaces/:path*"] };

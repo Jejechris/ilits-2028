@@ -4,6 +4,7 @@ import { buildHandoffFilename, buildHandoffMarkdown } from "@/modules/ops/handof
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 export async function GET(
   request: Request,
@@ -11,15 +12,17 @@ export async function GET(
 ) {
   const { workspaceId } = await context.params;
   if (!UUID_PATTERN.test(workspaceId)) {
-    return NextResponse.json({ error: "Workspace tidak valid." }, { status: 400 });
+    return NextResponse.json({ error: "Workspace tidak valid." }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return NextResponse.json({ error: "Supabase belum dikonfigurasi." }, { status: 503 });
+  if (!supabase) {
+    return NextResponse.json({ error: "Supabase belum dikonfigurasi." }, { status: 503, headers: NO_STORE_HEADERS });
+  }
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return NextResponse.json({ error: "Sesi ITS terverifikasi diperlukan." }, { status: 401 });
+    return NextResponse.json({ error: "Sesi ITS terverifikasi diperlukan." }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
   const { data: member } = await supabase
@@ -39,13 +42,16 @@ export async function GET(
   ) {
     return NextResponse.json(
       { error: "Paket Estafet hanya tersedia untuk Kadiv, Wakadiv, atau Staff Ahli." },
-      { status: 403 },
+      { status: 403, headers: NO_STORE_HEADERS },
     );
   }
 
   const { data, error } = await supabase.rpc("handoff_snapshot", { p_workspace: workspaceId });
   if (error || !data) {
-    return NextResponse.json({ error: "Snapshot Paket Estafet belum dapat disusun." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Snapshot Paket Estafet belum dapat disusun." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
   }
 
   const format = new URL(request.url).searchParams.get("format");
@@ -57,10 +63,10 @@ export async function GET(
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": "no-store",
+        "Cache-Control": "private, no-store",
       },
     });
   }
 
-  return NextResponse.json({ snapshot: data }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ snapshot: data }, { headers: NO_STORE_HEADERS });
 }
