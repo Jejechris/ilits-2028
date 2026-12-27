@@ -30,7 +30,27 @@ Pendaftaran email tidak memberi keanggotaan organisasi. Setelah calon Project Of
 select private.bootstrap_organization('ILITS 2028', 'admin@student.its.ac.id');
 ```
 
-Lakukan bootstrap sekali per workspace. Setelah itu PO, BPH, Kadiv, dan Wakadiv mengurus anggota sesuai hierarki jabatan serta sub-event dari aplikasi. Migration menjadi sumber perubahan skema. CI memakai database yang dapat dibuang. Jika rilis aplikasi perlu dipulihkan, kembalikan versi aplikasi dan gunakan migration koreksi untuk perubahan skema yang sudah dipakai.
+Lakukan bootstrap sekali per workspace eksekutif. Setelah itu PO, BPH, Kadiv, dan Wakadiv mengurus struktur unit divisi/sub-divisi, anggota sesuai hierarki jabatan, serta sub-event langsung dari aplikasi. Migration menjadi sumber perubahan skema. CI memakai database yang dapat dibuang. Jika rilis aplikasi perlu dipulihkan, kembalikan versi aplikasi dan gunakan migration koreksi untuk perubahan skema yang sudah dipakai.
+
+## Autentikasi 1× OTP, Profil Nama Lengkap & Login Harian
+
+1. **Aktivasi pertama (1× OTP):** Panitia membuka tab **Aktivasi / Atur Password** pada `/login`, memasukkan email `@student.its.ac.id` (atau NRP), lalu memverifikasi kode OTP 6 digit dari email ITS.
+2. **Atur Nama Lengkap & Password (`/setup-password`):** Setelah OTP terverifikasi, panitia mengisi **Nama lengkap** (tampil di daftar anggota, audit kas, tugas, dan feed) serta **Password** akun.
+3. **Login harian tanpa OTP:** Pada kunjungan berikutnya, panitia cukup masuk melalui tab **Masuk** menggunakan **Username (NRP)** (bagian sebelum `@student.its.ac.id`) atau email ITS penuh beserta password. Reset password dapat dilakukan kapan saja lewat tab **Aktivasi / Atur Password**.
+
+## Hierarki Workspace 3 Tingkat & Cascading Akses
+
+Workspace organisasi mendukung struktur 3 tingkat (`PO Eksekutif → Divisi → Sub-Divisi`) dengan isolasi ketat dan *cascading* akses otomatis:
+
+- **PO Eksekutif (`EXECUTIVE`):** Dikelola oleh `PO` dan `BPH`. Keduanya dapat membuat unit **Divisi**, serta otomatis memiliki akses pengawasan dan pengelolaan (*cascading*) ke seluruh **Divisi** dan **Sub-Divisi** di bawahnya (tetap mematuhi batas wewenang jabatan `BPH`).
+- **Divisi (`DIVISION`):** `KADIV` dan `WAKADIV` dapat membuat unit **Sub-Divisi** di bawah divisinya dan otomatis mengelola seluruh **Sub-Divisi** anaknya, tetapi terisolasi total dari divisi lain maupun ruang Eksekutif PO.
+- **Sub-Divisi (`SUB_DIVISION`):** `KASUBDIV`, `WAKASUBDIV`, `STAFF_AHLI`, dan `STAFF` hanya melihat dan mengakses unit tempat mereka terdaftar (dengan pemblokiran total modul Keuangan bagi `STAFF_AHLI` dan `STAFF`).
+
+## Optimasi Performa & Latensi
+
+- **Region Co-Location:** `vercel.json` menetapkan region fungsi di Singapura (`sin1`) agar co-located dengan database Supabase (`ap-southeast-1`).
+- **Verifikasi Sesi Lokal:** `requireItsSession()` memverifikasi klaim JWT secara lokal (`getClaims()`) sebelum fallback ke GoTrue, sementara seluruh RPC DB tetap memverifikasi `auth.users.email_confirmed_at`.
+- **Single-Round-Trip & Parallel RSC:** Pohon workspace, profil, KPI, dan konteks cascading dimuat lewat 1 RPC (`workspace_list_accessible` / `workspace_context`), halaman modul (`docs`, `feed`, `ops`, `events`) menjalankan `requireWorkspace` dan RPC data secara paralel, serta `next.config.ts` mengaktifkan client Router Cache (`experimental.staleTimes`: `dynamic: 20`, `static: 180`).
 
 ## Kontrak akses
 
@@ -45,7 +65,7 @@ Lakukan bootstrap sekali per workspace. Setelah itu PO, BPH, Kadiv, dan Wakadiv 
 
 RLS membatasi pembacaan workspace ke anggota dengan email ITS terverifikasi. Pilih nama workspace dari halaman awal untuk membuka ringkasan. Akses arus kas dan modul Keuangan dibatasi ketat mulai **Wakasubdiv ke atas** (`PO`, `BPH`, `KADIV`, `WAKADIV`, `KASUBDIV`, `WAKASUBDIV`); `STAFF_AHLI` dan `STAFF` ditolak di level database (`42501`), API, AI Copilot, maupun UI. `PO`, `BPH`, `KADIV`, dan `WAKADIV` menyetujui transaksi (maker-checker) serta mengurus kategori, anggaran, transfer limit, target, dan iuran.
 
-Di `Kelola workspace`, admin (`PO`, `BPH`, `KADIV`, `WAKADIV`) dapat menambah anggota sesuai batas hierarkinya, mengimpor **Pre-Approved Roster (.csv / tempel dari Google Sheets)** hingga 350 baris agar panitia baru otomatis aktif begitu menyelesaikan login OTP pertama, mengganti jabatan atau penugasan, dan mencabut akses. `STAFF` wajib ditugaskan ke satu sub-event organisasi. Jabatan di atas `STAFF` (`PO` sampai `STAFF_AHLI`) melihat semua sub-event di workspace, sedangkan `STAFF` lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi ditolak.
+Di `Kelola workspace`, admin (`PO`, `BPH`, `KADIV`, `WAKADIV`) dapat menambah anggota sesuai batas hierarkinya, mengimpor **Pre-Approved Roster (.csv / tempel dari Google Sheets)** hingga 350 baris (termasuk kolom opsional nama lengkap `full_name`) agar panitia baru otomatis aktif begitu menyelesaikan aktivasi OTP pertama, mengganti jabatan atau penugasan, dan mencabut akses. `STAFF` wajib ditugaskan ke satu sub-event organisasi. Jabatan di atas `STAFF` (`PO` sampai `STAFF_AHLI`) melihat semua sub-event di workspace, sedangkan `STAFF` lama yang belum ditugaskan melihat daftar kosong. Perubahan keanggotaan diaudit dan aksi yang menghapus admin terakhir yang terverifikasi pada workspace Eksekutif ditolak.
 
 ## Mode Baca Offline PWA (Ketahanan Sinyal Hari-H)
 

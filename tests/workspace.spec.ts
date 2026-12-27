@@ -165,3 +165,207 @@ test("workspace personal privat dan pemilik dapat mencatat kas langsung", async 
   })]);
   await expect(queryAs(outsider.id, (db) => db.query("select public.finance_summary($1)", [personal]))).rejects.toThrow();
 });
+
+test("hierarki workspace PO Eksekutif -> Divisi -> Sub-Divisi dengan cascading akses dan isolasi antar divisi", async () => {
+  const { workspace: execWs, po, bph, kadiv, kasubdiv, wakasubdiv, expert, staff } = await fixture();
+
+  const createUnit = (actor: string, parent: string, name: string, unitType: "DIVISION" | "SUB_DIVISION") =>
+    queryAs(actor, async (db) =>
+      (await db.query("select public.workspace_unit_create($1, $2, $3) as id", [parent, name, unitType])).rows[0].id as string,
+    );
+
+  const listAccessible = (actor: string) =>
+    queryAs(actor, async (db) =>
+      (await db.query("select public.workspace_list_accessible() as result")).rows[0].result as {
+        profile: { id: string; email: string; username: string; full_name: string | null; password_configured: boolean };
+        workspaces: Array<{
+          workspace_id: string;
+          name: string;
+          unit_type: string | null;
+          parent_workspace_id: string | null;
+          position: string;
+          inherited: boolean;
+          can_access_finance: boolean;
+          balance: string | null;
+        }>;
+      },
+    );
+
+  const getContext = (actor: string, targetWorkspace: string) =>
+    queryAs(actor, async (db) =>
+      (await db.query("select public.workspace_context($1) as result", [targetWorkspace])).rows[0].result as {
+        workspace_id: string;
+        name: string;
+        unit_type: string | null;
+        parent_workspace_id: string | null;
+        executive_workspace_id: string | null;
+        position: string;
+        inherited: boolean;
+      } | null,
+    );
+
+  const getFinanceSummary = (actor: string, targetWorkspace: string) =>
+    queryAs(actor, async (db) =>
+      (await db.query("select public.finance_summary($1) as result", [targetWorkspace])).rows[0].result as {
+        balance: string;
+        income: string;
+        outgoing: string;
+      },
+    );
+
+  // PO membuat 2 Divisi di bawah workspace Eksekutif
+  const divEvent = await createUnit(po.id, execWs, "DEMO Divisi Event", "DIVISION");
+  const divSponsor = await createUnit(po.id, execWs, "DEMO Divisi Sponsor", "DIVISION");
+
+  // PO menetapkan BPH di Eksekutif & Kadiv di Divisi Event
+  await member(po.id, execWs, { email: bph.email, position: "BPH" });
+  await member(po.id, divEvent, { email: kadiv.email, position: "KADIV" });
+
+  // Kadiv dapat membuat Sub-Divisi di bawah divisinya sendiri, tetapi ditolak di Eksekutif maupun Divisi lain
+  const subdivSafari = await createUnit(kadiv.id, divEvent, "DEMO Subdiv Safari", "SUB_DIVISION");
+  await expect(createUnit(kadiv.id, execWs, "DEMO Divisi Ilegal", "DIVISION")).rejects.toMatchObject({ code: "42501" });
+  await expect(createUnit(kadiv.id, divSponsor, "DEMO Subdiv Ilegal", "SUB_DIVISION")).rejects.toMatchObject({ code: "42501" });
+
+  // Kadiv membuat sub-event & menugaskan Kasubdiv, Staff Ahli, dan Staff ke Sub-Divisi Safari via cascading
+  const safariEvent = await event(kadiv.id, subdivSafari, "DEMO Safari Event");
+  await member(kadiv.id, subdivSafari, { email: kasubdiv.email, position: "KASUBDIV" });
+  await member(kadiv.id, subdivSafari, { email: expert.email, position: "STAFF_AHLI" });
+  await member(kadiv.id, subdivSafari, { email: staff.email, position: "STAFF", event: safariEvent });
+
+  // PO & BPH dapat mengelola anggota dan membaca/menulis keuangan Sub-Divisi Safari via cascading
+  await member(bph.id, subdivSafari, { email: wakasubdiv.email, position: "WAKASUBDIV" });
+  await expect(member(bph.id, subdivSafari, { email: po.email, position: "PO" })).rejects.toMatchObject({ code: "42501" });
+
+  const finWrite = (actor: string, targetWorkspace: string, action: string, input: object) =>
+    queryAs(actor, async (db) =>
+      (await db.query("select public.finance_write($1, $2, $3, $4) as id", [
+        targetWorkspace, action, JSON.stringify(input), randomUUID(),
+      ])).rows[0].id as string,
+    );
+
+  const catIncome = await finWrite(po.id, subdivSafari, "CATEGORY_CREATE", { name: "DEMO Sponsor Safari", kind: "INCOME" });
+  const txIncome = await finWrite(po.id, subdivSafari, "TRANSACTION_SUBMIT", {
+    category: catIncome,
+    amount: "500000",
+    day: "2026-12-10",
+    note: "DEMO Dana Awal Safari",
+  });
+  await finWrite(bph.id, subdivSafari, "APPROVE", { id: txIncome });
+
+  // PO & BPH melihat & mengakses seluruh 4 workspace (Eksekutif, 2 Divisi, 1 Sub-Divisi)
+  const expectedAllIds = [execWs, divEvent, divSponsor, subdivSafari].sort();
+  for (const leader of [
+    { actor: po, expectedPos: "PO" },
+    { actor: bph, expectedPos: "BPH" },
+  ]) {
+    const accessible = await listAccessible(leader.actor.id);
+    expect(accessible.workspaces.map((w) => w.workspace_id).sort()).toEqual(expectedAllIds);
+    const subdivRow = accessible.workspaces.find((w) => w.workspace_id === subdivSafari);
+    expect(subdivRow).toEqual(expect.objectContaining({
+      position: leader.expectedPos,
+      inherited: true,
+      can_access_finance: true,
+      balance: "500000",
+    }));
+
+    const ctx = await getContext(leader.actor.id, subdivSafari);
+    expect(ctx).toEqual(expect.objectContaining({
+      workspace_id: subdivSafari,
+      unit_type: "SUB_DIVISION",
+      parent_workspace_id: divEvent,
+      executive_workspace_id: execWs,
+      position: leader.expectedPos,
+      inherited: true,
+    }));
+
+    const summary = await getFinanceSummary(leader.actor.id, subdivSafari);
+    expect(summary.balance).toBe("500000");
+  }
+
+  // Kadiv hanya melihat Divisi Event + Subdiv Safari (akses cascading), diblokir total dari Eksekutif & Divisi Sponsor
+  const kadivAccessible = await listAccessible(kadiv.id);
+  expect(kadivAccessible.workspaces.map((w) => w.workspace_id).sort()).toEqual([divEvent, subdivSafari].sort());
+  expect(await getContext(kadiv.id, subdivSafari)).toEqual(expect.objectContaining({
+    workspace_id: subdivSafari,
+    position: "KADIV",
+    inherited: true,
+  }));
+  expect((await getFinanceSummary(kadiv.id, subdivSafari)).balance).toBe("500000");
+  expect(await getContext(kadiv.id, execWs)).toBeNull();
+  expect(await getContext(kadiv.id, divSponsor)).toBeNull();
+  await expect(getFinanceSummary(kadiv.id, execWs)).rejects.toMatchObject({ code: "42501" });
+  await expect(getFinanceSummary(kadiv.id, divSponsor)).rejects.toMatchObject({ code: "42501" });
+
+  // Kasubdiv hanya melihat Subdiv Safari, dapat membaca kas Subdiv Safari, diblokir dari Divisi Event & Eksekutif
+  const kasubdivAccessible = await listAccessible(kasubdiv.id);
+  expect(kasubdivAccessible.workspaces.map((w) => w.workspace_id)).toEqual([subdivSafari]);
+  expect((await getFinanceSummary(kasubdiv.id, subdivSafari)).balance).toBe("500000");
+  expect(await getContext(kasubdiv.id, divEvent)).toBeNull();
+  expect(await getContext(kasubdiv.id, execWs)).toBeNull();
+  await expect(getFinanceSummary(kasubdiv.id, divEvent)).rejects.toMatchObject({ code: "42501" });
+  await expect(getFinanceSummary(kasubdiv.id, execWs)).rejects.toMatchObject({ code: "42501" });
+
+  // Staff Ahli & Staff hanya melihat Subdiv Safari, saldo kas disamarkan (null), dan finance_summary ditolak 42501
+  for (const memberActor of [expert, staff]) {
+    const accessible = await listAccessible(memberActor.id);
+    expect(accessible.workspaces.map((w) => w.workspace_id)).toEqual([subdivSafari]);
+    expect(accessible.workspaces[0]).toEqual(expect.objectContaining({
+      can_access_finance: false,
+      balance: null,
+    }));
+    expect(await getContext(memberActor.id, divEvent)).toBeNull();
+    expect(await getContext(memberActor.id, execWs)).toBeNull();
+    await expect(getFinanceSummary(memberActor.id, subdivSafari)).rejects.toMatchObject({ code: "42501" });
+  }
+
+  // Uji profile_self, profile_complete_setup, dan keterbacaan full_name pada workspace_roster
+  const beforeProfile = await queryAs(kasubdiv.id, async (db) =>
+    (await db.query("select public.profile_self() as result")).rows[0].result as {
+      username: string;
+      full_name: string | null;
+      password_configured: boolean;
+    },
+  );
+  expect(beforeProfile).toEqual(expect.objectContaining({
+    username: kasubdiv.email.split("@")[0],
+    full_name: null,
+    password_configured: false,
+  }));
+
+  const completedProfile = await queryAs(kasubdiv.id, async (db) =>
+    (await db.query("select public.profile_complete_setup($1, true) as result", ["DEMO Kasubdiv Safari"])).rows[0].result as {
+      username: string;
+      full_name: string | null;
+      password_configured: boolean;
+    },
+  );
+  expect(completedProfile).toEqual(expect.objectContaining({
+    username: kasubdiv.email.split("@")[0],
+    full_name: "DEMO Kasubdiv Safari",
+    password_configured: true,
+  }));
+
+  const afterProfile = await queryAs(kasubdiv.id, async (db) =>
+    (await db.query("select public.profile_self() as result")).rows[0].result as {
+      full_name: string | null;
+      password_configured: boolean;
+    },
+  );
+  expect(afterProfile).toEqual(expect.objectContaining({
+    full_name: "DEMO Kasubdiv Safari",
+    password_configured: true,
+  }));
+
+  const subdivRoster = await queryAs(kadiv.id, async (db) =>
+    (await db.query("select public.workspace_roster($1) as result", [subdivSafari])).rows[0].result as Array<{
+      id: string;
+      full_name: string | null;
+      position: string;
+    }>,
+  );
+  expect(subdivRoster).toContainEqual(expect.objectContaining({
+    id: kasubdiv.id,
+    full_name: "DEMO Kasubdiv Safari",
+    position: "KASUBDIV",
+  }));
+});

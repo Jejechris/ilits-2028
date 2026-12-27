@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { can, isItsEmail } from "@/modules/access/policy";
+import { can } from "@/modules/access/policy";
+import { resolveApiWorkspace } from "@/modules/access/server";
 import { fetchDocPreview } from "@/modules/docs/google-client";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
@@ -15,35 +15,17 @@ export async function GET(
   context: { params: Promise<{ workspaceId: string; resourceId: string }> },
 ) {
   const { workspaceId, resourceId } = await context.params;
-  if (!UUID_PATTERN.test(workspaceId) || !UUID_PATTERN.test(resourceId)) {
+  if (!UUID_PATTERN.test(resourceId)) {
     return jsonResponse({ error: "Parameter tidak valid." }, 400);
   }
 
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return jsonResponse({ error: "Supabase belum dikonfigurasi." }, 503);
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (!resolved.ok) {
+    return jsonResponse({ error: resolved.error }, resolved.status);
   }
+  const { supabase, membership } = resolved;
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return jsonResponse({ error: "Sesi ITS terverifikasi diperlukan." }, 401);
-  }
-
-  const { data: member } = await supabase
-    .from("workspace_members")
-    .select("role, position, workspace_kind")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (
-    !member ||
-    !can(
-      { workspaceId, role: member.role, position: member.position, kind: member.workspace_kind },
-      workspaceId,
-      "docs.read",
-    )
-  ) {
+  if (!can(membership, workspaceId, "docs.read")) {
     return jsonResponse({ error: "Dokumen tidak tersedia." }, 403);
   }
 

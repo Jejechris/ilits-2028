@@ -33,4 +33,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/workspace/:path*", "/api/workspaces/:path*"] };
+export const config = { matcher: ["/workspace/:path*", "/api/workspaces/:path*", "/setup-password"] };

@@ -5,9 +5,11 @@ import { LoginForm } from "./login-form";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; mode?: string }>;
 }) {
-  const { error: callbackError } = await searchParams;
+  const { error: callbackError, mode } = await searchParams;
+  const initialMode = mode === "activate" ? "activate" : "password";
+
   return (
     <main id="konten" className="login">
       <section className="identity" aria-label="INI LHO ITS! 2028">
@@ -18,15 +20,20 @@ export default async function LoginPage({
         <div className="login-card">
           <span className="login-accent" aria-hidden="true" />
           <h1>Masuk ke workspace</h1>
-          <p className="description">Gunakan email mahasiswa ITS untuk menerima kode masuk.</p>
+          <p className="description">
+            Masuk harian dengan NRP dan password, atau aktivasi akun panitia ITS pertama kali.
+          </p>
           <div className="login-badges" aria-label="Modul platform">
             <span>Keuangan</span>
             <span>Event Hub</span>
             <span>Explorer</span>
             <span>AI Copilot</span>
           </div>
-          <LoginForm configured={Boolean(supabaseConfig())} initialError={callbackError} />
-          <p className="field-hint login-help">Belum menerima kode masuk? Periksa folder Spam atau Junk pada email ITS kamu.</p>
+          <LoginForm
+            configured={Boolean(supabaseConfig())}
+            initialError={callbackError}
+            initialMode={initialMode}
+          />
         </div>
       </section>
     </main>

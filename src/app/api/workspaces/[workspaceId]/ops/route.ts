@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
-import { can, isItsEmail } from "@/modules/access/policy";
+import { can } from "@/modules/access/policy";
+import { resolveApiWorkspace } from "@/modules/access/server";
 import type { OpsEntity } from "@/modules/ops/types";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const VALID_ENTITIES: OpsEntity[] = ["FORDA", "PERMIT", "SPONSOR"];
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
+
+function jsonResponse(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+}
 
 function isValidOptionalUuid(value: unknown): boolean {
   if (value === undefined || value === null || value === "") return true;
@@ -13,39 +17,11 @@ function isValidOptionalUuid(value: unknown): boolean {
 }
 
 async function authorize(workspaceId: string) {
-  if (!UUID_PATTERN.test(workspaceId)) {
-    return { error: NextResponse.json({ error: "Workspace tidak valid." }, { status: 400, headers: NO_STORE_HEADERS }) };
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (!resolved.ok) {
+    return { error: jsonResponse({ error: resolved.error }, resolved.status) };
   }
-
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return { error: NextResponse.json({ error: "Supabase belum dikonfigurasi." }, { status: 503, headers: NO_STORE_HEADERS }) };
-  }
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return { error: NextResponse.json({ error: "Sesi ITS terverifikasi diperlukan." }, { status: 401, headers: NO_STORE_HEADERS }) };
-  }
-
-  const { data: member } = await supabase
-    .from("workspace_members")
-    .select("role, position, workspace_kind")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!member) {
-    return { error: NextResponse.json({ error: "Akses workspace tidak tersedia." }, { status: 403, headers: NO_STORE_HEADERS }) };
-  }
-
-  const membership = {
-    workspaceId,
-    role: member.role,
-    position: member.position,
-    kind: member.workspace_kind,
-  };
-
-  return { supabase, membership };
+  return { supabase: resolved.supabase, membership: resolved.membership };
 }
 
 export async function GET(

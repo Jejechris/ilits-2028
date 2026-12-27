@@ -13,8 +13,8 @@ test("Auth menolak domain luar langsung di GoTrue", async () => {
   expect(error?.message).toContain("student.its.ac.id");
 });
 
-test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", async ({ page }) => {
-  test.setTimeout(60_000);
+test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan, Event Hub, dan blokir Staff", async ({ page }) => {
+  test.setTimeout(90_000);
   const email = `demo_kadiv_${randomUUID()}@student.its.ac.id`;
   const permittedWorkspace = randomUUID();
   const foreignWorkspace = randomUUID();
@@ -59,16 +59,17 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", a
   try {
     await page.goto("/workspace");
     await expect(page).toHaveURL(/\/login$/);
-    await page.getByLabel("Email mahasiswa ITS").fill("demo_wrong@example.test");
+    await page.getByRole("tab", { name: /Aktivasi/i }).click();
+    await page.getByLabel("Email mahasiswa ITS atau NRP").fill("demo_wrong@example.test");
     await page.getByRole("button", { name: "Kirim kode masuk" }).click();
     await expect(page.locator("form").getByRole("alert")).toBeFocused();
-    await expect(page.getByLabel("Email mahasiswa ITS")).toHaveValue("demo_wrong@example.test");
+    await expect(page.getByLabel("Email mahasiswa ITS atau NRP")).toHaveValue("demo_wrong@example.test");
     await page.screenshot({ path: "test-results/layout/login-desktop.png", timeout: 8000 });
     await page.setViewportSize({ width: 390, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({ path: "test-results/layout/login-mobile.png", timeout: 8000 });
     await page.setViewportSize({ width: 1366, height: 850 });
-    await page.getByLabel("Email mahasiswa ITS").fill(email);
+    await page.getByLabel("Email mahasiswa ITS atau NRP").fill(email);
     await page.getByRole("button", { name: "Kirim kode masuk" }).click();
     await expect(page.getByRole("status")).toContainText("Kode masuk dikirim");
 
@@ -93,14 +94,33 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", a
     ]);
 
     await page.getByLabel("Kode verifikasi").fill(code!);
-    await page.getByRole("button", { name: "Verifikasi dan masuk" }).click();
-    await expect(page.getByText("DEMO Operasional")).toBeVisible();
-    await expect(page.getByText("Kadiv")).toBeVisible();
+    await page.getByRole("button", { name: "Verifikasi dan lanjut" }).click();
+    await expect(page).toHaveURL(/\/setup-password$/);
+    await page.getByLabel("Nama lengkap").fill("DEMO Jesen PO");
+    await page.getByLabel("Password baru").fill("Ilits2028!Aman");
+    await page.getByLabel("Konfirmasi password").fill("Ilits2028!Aman");
+    await page.getByRole("button", { name: /Simpan/i }).click();
+    await expect(page).toHaveURL(/\/workspace$/);
+    await expect(page.getByText("DEMO Jesen PO").first()).toBeVisible();
+    await expect(page.getByText("DEMO Operasional").first()).toBeVisible();
+    await expect(page.getByText("Kadiv").first()).toBeVisible();
     await expect(page.getByText("DEMO Workspace Lain")).toHaveCount(0);
     await page.getByRole("link", { name: "Lewati ke konten" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main")).toBeFocused();
-    console.log("OTP diterima dan workspace dimuat.");
+    console.log("OTP aktivasi + setup profil/password selesai dan workspace dimuat.");
+
+    // Uji login harian tanpa OTP menggunakan Username (NRP saja, tanpa @student.its.ac.id) + Password
+    await page.getByRole("button", { name: "Keluar" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    const usernamePrefix = email.split("@")[0];
+    await page.getByLabel("Username (NRP) atau Email ITS").fill(usernamePrefix);
+    await page.getByLabel("Password", { exact: true }).fill("Ilits2028!Aman");
+    await page.getByRole("button", { name: "Masuk", exact: true }).click();
+    await expect(page).toHaveURL(/\/workspace$/);
+    await expect(page.getByText("DEMO Operasional").first()).toBeVisible();
+    await expect(page.getByText("DEMO Jesen PO").first()).toBeVisible();
+    console.log("Login ulang via Username (NRP) + Password tanpa OTP berhasil.");
 
     await db.query("begin");
     try {
@@ -112,7 +132,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", a
       await db.query("rollback");
     }
 
-    await page.getByRole("link", { name: "DEMO Operasional" }).click();
+    await page.getByRole("main").getByRole("link", { name: /DEMO Operasional/ }).first().click();
     await page.getByRole("navigation", { name: "Workspace organisasi" }).getByRole("link", { name: "Keuangan" }).click();
     await expect(page.getByRole("heading", { name: "Keuangan" })).toBeVisible();
     await page.getByRole("link", { name: "Kategori", exact: true }).click();
@@ -167,7 +187,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", a
       subEvent.getByRole("button", { name: "Tambah sub-event" }).click(),
     ]);
     expect(subEventResponse.ok()).toBeTruthy();
-    const eventLink = page.getByRole("list").getByRole("link", { name: "DEMO Safari", exact: true });
+    const eventLink = page.getByRole("list").getByRole("link", { name: /DEMO Safari/ }).first();
     await expect(eventLink.or(subEvent.getByRole("alert"))).toBeVisible();
     await expect(subEvent.getByRole("alert")).toHaveCount(0);
     await expect(eventLink).toBeVisible();
@@ -183,7 +203,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", a
       invite.getByRole("button", { name: "Tambah anggota" }).click(),
     ]);
     expect(inviteResponse.ok()).toBeTruthy();
-    const rosterRow = page.getByRole("listitem").filter({ hasText: newEmail });
+    const rosterRow = page.getByRole("listitem").filter({ hasText: newEmail.split("@")[0] });
     await expect(rosterRow.or(invite.getByRole("alert"))).toBeVisible();
     await expect(invite.getByRole("alert")).toHaveCount(0);
     await expect(rosterRow).toContainText("DEMO Safari");
@@ -290,7 +310,7 @@ test("OTP, isolasi workspace, pengajuan transaksi, dan blokir Keuangan Staff", a
     await expect(page.getByText("DEMO Kas pribadi · Pemilik")).toBeVisible();
     await expect(page.getByRole("link", { name: "Iuran" })).toHaveCount(0);
     await page.getByRole("link", { name: "Semua workspace" }).click();
-    await expect(page.getByRole("link", { name: "DEMO Kas pribadi" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /DEMO Kas pribadi/ }).first()).toBeVisible();
     await page.getByRole("button", { name: "Keluar" }).click();
     await expect(page).toHaveURL(/\/login$/);
   } catch (error) {

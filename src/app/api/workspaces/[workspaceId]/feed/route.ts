@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { can, isItsEmail } from "@/modules/access/policy";
+import { can } from "@/modules/access/policy";
+import { resolveApiWorkspace } from "@/modules/access/server";
 import {
   dispatchFeedFanout,
   formatFeedNotification,
@@ -8,7 +9,6 @@ import {
   isValidWhatsappTarget,
 } from "@/modules/feed/fanout";
 import { feedKinds, type FeedChannel, type FeedKind } from "@/modules/feed/types";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
@@ -22,33 +22,13 @@ export async function GET(
   context: { params: Promise<{ workspaceId: string }> },
 ) {
   const { workspaceId } = await context.params;
-  if (!UUID_PATTERN.test(workspaceId)) {
-    return jsonResponse({ error: "Workspace tidak valid." }, 400);
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (!resolved.ok) {
+    return jsonResponse({ error: resolved.error }, resolved.status);
   }
+  const { supabase, membership } = resolved;
 
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return jsonResponse({ error: "Supabase belum dikonfigurasi." }, 503);
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return jsonResponse({ error: "Sesi ITS terverifikasi diperlukan." }, 401);
-  }
-
-  const { data: member } = await supabase
-    .from("workspace_members")
-    .select("role, position, workspace_kind")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (
-    !member ||
-    !can(
-      { workspaceId, role: member.role, position: member.position, kind: member.workspace_kind },
-      workspaceId,
-      "feed.read",
-    )
-  ) {
+  if (!can(membership, workspaceId, "feed.read")) {
     return jsonResponse({ error: "Pengumuman tidak tersedia." }, 403);
   }
 
@@ -65,35 +45,11 @@ export async function POST(
   context: { params: Promise<{ workspaceId: string }> },
 ) {
   const { workspaceId } = await context.params;
-  if (!UUID_PATTERN.test(workspaceId)) {
-    return jsonResponse({ error: "Workspace tidak valid." }, 400);
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (!resolved.ok) {
+    return jsonResponse({ error: resolved.error }, resolved.status);
   }
-
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return jsonResponse({ error: "Supabase belum dikonfigurasi." }, 503);
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return jsonResponse({ error: "Sesi ITS terverifikasi diperlukan." }, 401);
-  }
-
-  const { data: member } = await supabase
-    .from("workspace_members")
-    .select("role, position, workspace_kind, workspaces!inner(name)")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!member) {
-    return jsonResponse({ error: "Hanya jabatan Staff Ahli ke atas yang dapat mengirim pengumuman." }, 403);
-  }
-
-  const membership = {
-    workspaceId,
-    role: member.role,
-    position: member.position,
-    kind: member.workspace_kind,
-  };
+  const { supabase, user, membership, context: workspaceContext } = resolved;
 
   if (!can(membership, workspaceId, "feed.post")) {
     return jsonResponse({ error: "Hanya jabatan Staff Ahli ke atas yang dapat mengirim pengumuman." }, 403);
@@ -213,12 +169,12 @@ export async function POST(
     const baseAppUrl = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://ilits-2028.vercel.app").replace(/\/+$/, "");
 
     const text = formatFeedNotification({
-      workspaceName: member.workspaces.name,
+      workspaceName: workspaceContext.name,
       subEventName,
       kind,
       title,
       body: messageBody,
-      author: (user.email ?? "panitia").split("@")[0],
+      author: workspaceContext.user_full_name?.trim() || (user.email ?? "panitia").split("@")[0],
       appUrl: `${baseAppUrl}/workspace/${workspaceId}/feed`,
     });
 

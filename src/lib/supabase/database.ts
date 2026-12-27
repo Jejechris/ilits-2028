@@ -1,4 +1,4 @@
-import type { Membership, OrganizationPosition, WorkspaceKind } from "@/modules/access/policy";
+import type { Membership, OrganizationPosition, OrgUnitType, Position, WorkspaceKind } from "@/modules/access/policy";
 import type { WorkspaceInvite } from "@/modules/access/roster-csv";
 import type { DocResource } from "@/modules/docs/types";
 import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/types";
@@ -6,9 +6,97 @@ import type { FeedItem } from "@/modules/feed/types";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 import type { HandoffSnapshot, OpsEntity, OpsOverview } from "@/modules/ops/types";
 
+export interface ProfileSummary {
+  id: string;
+  email: string;
+  username: string;
+  full_name: string | null;
+  password_configured: boolean;
+}
+
+export interface AccessibleWorkspaceItem {
+  workspace_id: string;
+  name: string;
+  kind: WorkspaceKind;
+  unit_type: OrgUnitType | null;
+  parent_workspace_id: string | null;
+  parent_name: string | null;
+  role: Membership["role"];
+  position: Position;
+  sub_event_id: string | null;
+  inherited: boolean;
+  can_create_child: boolean;
+  member_count: number;
+  sub_event_count: number;
+  child_count: number;
+  can_access_finance: boolean;
+  balance: string | null;
+  pending_finance_count: number;
+  pending_progress_count: number;
+  stations_total: number;
+  stations_ready: number;
+  tasks_total: number;
+  tasks_avg_progress: number;
+}
+
+export interface WorkspaceChildSummary {
+  id: string;
+  name: string;
+  unit_type: OrgUnitType;
+  member_count: number;
+  sub_event_count: number;
+  child_count: number;
+  can_access_finance: boolean;
+  balance: string | null;
+  pending_finance_count: number;
+  pending_progress_count: number;
+  tasks_avg_progress: number;
+}
+
+export interface WorkspaceSwitcherItem {
+  id: string;
+  name: string;
+  unit_type: OrgUnitType | null;
+  parent_workspace_id: string | null;
+  position: Position;
+}
+
+export interface WorkspaceContextData {
+  workspace_id: string;
+  name: string;
+  kind: WorkspaceKind;
+  unit_type: OrgUnitType | null;
+  parent_workspace_id: string | null;
+  parent_name: string | null;
+  executive_workspace_id: string | null;
+  executive_name: string | null;
+  role: Membership["role"];
+  position: Position;
+  sub_event_id: string | null;
+  inherited: boolean;
+  user_email: string;
+  user_username: string;
+  user_full_name: string | null;
+  password_configured: boolean;
+  can_create_child: boolean;
+  children: WorkspaceChildSummary[];
+  switcher: WorkspaceSwitcherItem[];
+}
+
 export interface Database {
   public: {
     Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          full_name: string | null;
+          password_set_at: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       workspace_members: {
         Row: {
           workspace_id: string; user_id: string; role: Membership["role"]; position: Membership["position"];
@@ -25,7 +113,14 @@ export interface Database {
         }];
       };
       workspaces: {
-        Row: { id: string; name: string; kind: WorkspaceKind; created_at: string };
+        Row: {
+          id: string;
+          name: string;
+          kind: WorkspaceKind;
+          unit_type: OrgUnitType | null;
+          parent_workspace_id: string | null;
+          created_at: string;
+        };
         Insert: never;
         Update: never;
         Relationships: [];
@@ -39,6 +134,30 @@ export interface Database {
     };
     Views: Record<never, never>;
     Functions: {
+      profile_self: { Args: Record<never, never>; Returns: ProfileSummary };
+      profile_complete_setup: {
+        Args: { p_full_name: string; p_mark_password?: boolean };
+        Returns: ProfileSummary;
+      };
+      workspace_list_accessible: {
+        Args: Record<never, never>;
+        Returns: {
+          profile: ProfileSummary;
+          workspaces: AccessibleWorkspaceItem[];
+        };
+      };
+      workspace_context: {
+        Args: { p_workspace: string };
+        Returns: WorkspaceContextData | null;
+      };
+      workspace_unit_create: {
+        Args: { p_parent_workspace: string; p_name: string; p_unit_type: OrgUnitType };
+        Returns: string;
+      };
+      workspace_unit_rename: {
+        Args: { p_workspace: string; p_name: string };
+        Returns: string;
+      };
       docs_list: { Args: { p_workspace: string; p_sub_event?: string | null }; Returns: DocResource[] };
       docs_save: { Args: { p_workspace: string; p_input: Record<string, string | null> }; Returns: string };
       feed_list: { Args: { p_workspace: string; p_sub_event?: string | null; p_limit?: number }; Returns: FeedItem[] };
@@ -75,8 +194,8 @@ export interface Database {
       workspace_roster: {
         Args: { p_workspace: string };
         Returns: Array<{
-          id: string; email: string | null; role: Membership["role"]; position: OrganizationPosition;
-          sub_event_id: string | null; verified: boolean;
+          id: string; email: string | null; full_name: string | null; role: Membership["role"];
+          position: OrganizationPosition; sub_event_id: string | null; verified: boolean;
         }>;
       };
       workspace_member_write: {
@@ -105,7 +224,7 @@ export interface Database {
       workspace_invites_bulk_save: {
         Args: {
           p_workspace: string;
-          p_rows: Array<{ email: string; position: OrganizationPosition; sub_event_id: string | null }>;
+          p_rows: Array<{ email: string; full_name?: string | null; position: OrganizationPosition; sub_event_id: string | null }>;
         };
         Returns: {
           activated: number;

@@ -42,7 +42,8 @@ async function signupAndLoginViaOtp(
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: "test-results/layout/preview-01-login.png", fullPage: true, timeout: 8000 });
   }
-  await page.getByLabel("Email mahasiswa ITS").fill(email);
+  await page.getByRole("tab", { name: /Aktivasi/i }).click();
+  await page.getByLabel("Email mahasiswa ITS atau NRP").fill(email);
   await page.getByRole("button", { name: "Kirim kode masuk" }).click();
   await expect(page.getByRole("status")).toContainText("Kode masuk dikirim");
 
@@ -70,9 +71,14 @@ async function signupAndLoginViaOtp(
   );
 
   await page.getByLabel("Kode verifikasi").fill(code!);
-  await page.getByRole("button", { name: "Verifikasi dan masuk" }).click();
+  await page.getByRole("button", { name: "Verifikasi dan lanjut" }).click();
+  await expect(page).toHaveURL(/\/setup-password$/);
+  await page.getByLabel("Nama lengkap").fill(`DEMO ${position}`);
+  await page.getByLabel("Password baru").fill("Ilits2028!Audit");
+  await page.getByLabel("Konfirmasi password").fill("Ilits2028!Audit");
+  await page.getByRole("button", { name: /Simpan/i }).click();
   await expect(page).toHaveURL(/\/workspace$/);
-  await expect(page.getByText("DEMO Audit Matrix")).toBeVisible();
+  await expect(page.getByText("DEMO Audit Matrix").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   return userId;
 }
@@ -202,7 +208,7 @@ async function movePointerOffRailAndAssertCollapsed(page: Page, label: string): 
 }
 
 test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render, isolasi Keuangan, dan sidebar hover shift 0px", async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const db = new Client({ connectionString: DATABASE, statement_timeout: 10_000 });
   await db.connect();
 
@@ -463,7 +469,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
 
         // 1. Workspace Overview
         const overview = await auditStep(page, actor.key, "overview", /DEMO Audit Matrix/, async () => {
-          await page.getByRole("link", { name: "DEMO Audit Matrix" }).click();
+          await page.getByRole("main").getByRole("link", { name: /DEMO Audit Matrix/ }).first().click();
         });
         allResults.push(overview);
         if (actor.key === "PO") {
@@ -577,8 +583,10 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
         }
 
         // Bukti mekanis Isu #1: pastikan indikator loading tipis useLinkStatus benar-benar muncul saat
-        // respons RSC tertahan singkat, tidak membuat halaman nge-blank, lalu hilang setelah selesai.
+        // respons RSC dingin (belum tersimpan di Router Cache) tertahan singkat, tidak nge-blank, lalu hilang setelah selesai.
         if (actor.key === "PO") {
+          await rail.getByRole("link", { name: "Keuangan" }).click();
+          await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toBeVisible();
           let delayed = false;
           const delayHandler = async (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
             if (!delayed && route.request().url().includes("_rsc=")) {
@@ -587,14 +595,17 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             }
             await route.continue();
           };
-          await page.route(`**/workspace/${workspace}/finance*`, delayHandler);
+          await page.route(`**/workspace/${workspace}/finance*view=laporan*`, delayHandler);
           try {
-            const clickPromise = rail.getByRole("link", { name: "Keuangan" }).click();
+            const clickPromise = page
+              .getByRole("navigation", { name: "Modul keuangan" })
+              .getByRole("link", { name: "Laporan", exact: true })
+              .click();
             await expect(page.locator('[data-route-loading="true"]')).toBeVisible({ timeout: 5_000 });
             const mainVisibleWhilePending = await page.locator("main h1").first().isVisible();
             expect(mainVisibleWhilePending).toBe(true);
             await clickPromise;
-            await expect(page.locator("main h1").first()).toContainText(/Keuangan/);
+            await expect(page.getByRole("heading", { name: "Laporan kas" })).toBeVisible();
             await expect(page.locator('[data-route-loading="true"]')).toHaveCount(0);
             console.log("[route-loading-proof]", JSON.stringify({
               routeProgressShown: true,
@@ -602,7 +613,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               routeProgressCleared: true,
             }));
           } finally {
-            await page.unroute(`**/workspace/${workspace}/finance*`, delayHandler);
+            await page.unroute(`**/workspace/${workspace}/finance*view=laporan*`, delayHandler);
           }
 
           // Pratinjau Mode Baca Offline PWA (snapshot Event Hub sudah tersimpan di localStorage) & tampilan mobile 390px

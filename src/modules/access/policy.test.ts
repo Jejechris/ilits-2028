@@ -5,9 +5,11 @@ import {
   canAccessFinancePosition,
   canManageEventPosition,
   canManagePosition,
+  extractItsUsername,
   isItsEmail,
   isOrgAdminPosition,
   manageablePositions,
+  normalizeItsIdentifier,
   positionLabels,
   type Membership,
   type OrganizationPosition,
@@ -23,6 +25,40 @@ describe("domain email ITS", () => {
     "menolak %s",
     (email) => expect(isItsEmail(email)).toBe(false),
   );
+});
+
+describe("normalisasi identifier dan ekstraksi username ITS", () => {
+  it("mengubah NRP dan username valid menjadi email @student.its.ac.id terstandar", () => {
+    expect(normalizeItsIdentifier("5025261204")).toBe("5025261204@student.its.ac.id");
+    expect(normalizeItsIdentifier("  5025261204  ")).toBe("5025261204@student.its.ac.id");
+    expect(normalizeItsIdentifier("Jesen.Sonbai_28")).toBe("jesen.sonbai_28@student.its.ac.id");
+    expect(normalizeItsIdentifier("5025261204@STUDENT.ITS.AC.ID")).toBe("5025261204@student.its.ac.id");
+    expect(normalizeItsIdentifier("  DEMO@STUDENT.ITS.AC.ID ")).toBe("demo@student.its.ac.id");
+  });
+
+  it.each([
+    "",
+    "   ",
+    "a",
+    "5025261204@gmail.com",
+    "demo@its.ac.id",
+    "demo@student.its.ac.id.example.test",
+    "a@b@student.its.ac.id",
+    "@student.its.ac.id",
+    "5025 261204",
+    "5025/261204",
+    "user<script>",
+    "panitia$2028",
+  ])("menolak identifier tidak valid atau non-ITS: %s", (raw) => {
+    expect(normalizeItsIdentifier(raw)).toBeNull();
+  });
+
+  it("mengekstrak username (NRP) dari email ITS secara konsisten", () => {
+    expect(extractItsUsername("5025261204@student.its.ac.id")).toBe("5025261204");
+    expect(extractItsUsername("  DEMO.User@STUDENT.ITS.AC.ID  ")).toBe("demo.user");
+    expect(extractItsUsername("5025261204")).toBe("5025261204");
+    expect(extractItsUsername("")).toBe("");
+  });
 });
 
 describe("hierarki jabatan dan helper akses", () => {

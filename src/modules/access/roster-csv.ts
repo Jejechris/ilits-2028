@@ -1,8 +1,9 @@
-import { isItsEmail, type OrganizationPosition } from "./policy";
+import { normalizeItsIdentifier, type OrganizationPosition } from "./policy";
 
 export interface WorkspaceInvite {
   id: string;
   email: string;
+  full_name?: string | null;
   position: OrganizationPosition;
   sub_event_id: string | null;
   sub_event: string | null;
@@ -13,6 +14,7 @@ export interface WorkspaceInvite {
 export interface ParsedRosterRow {
   row: number;
   email: string;
+  full_name?: string | null;
   position: OrganizationPosition;
   sub_event_id: string | null;
   subEventLabel: string | null;
@@ -83,8 +85,9 @@ function splitLine(line: string): string[] {
 }
 
 /**
- * Mengurai teks CSV/TSV roster panitia (`email,jabatan,sub_event`) menjadi baris valid
- * siap dikirim ke RPC `workspace_invites_bulk_save`, lengkap dengan deteksi duplikat dan kesalahan baris.
+ * Mengurai teks CSV/TSV roster panitia (`email,jabatan,sub_event,nama` dengan kolom
+ * `nama` opsional dan dukungan NRP saja pada kolom 1) menjadi baris valid siap dikirim
+ * ke RPC `workspace_invites_bulk_save`, lengkap dengan deteksi duplikat dan kesalahan baris.
  */
 export function parseRosterCsv(
   rawText: string,
@@ -105,18 +108,32 @@ export function parseRosterCsv(
 
     const cells = splitLine(rawLine);
     const firstLower = (cells[0] ?? "").toLowerCase();
-    // Lewati baris header (mis. "email,jabatan,sub_event")
-    if (idx === 0 && (firstLower === "email" || firstLower.includes("email its"))) {
+    const rawPos = (cells[1] ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+    // Lewati baris header (mis. "email,jabatan,sub_event,nama" atau "nrp,jabatan,sub_event,full_name")
+    if (
+      idx === 0 &&
+      !POSITION_ALIASES[rawPos] &&
+      (firstLower === "email"
+        || firstLower === "nrp"
+        || firstLower === "email/nrp"
+        || firstLower === "nrp/email"
+        || firstLower.includes("email its"))
+    ) {
       continue;
     }
 
     const rowNumber = idx + 1;
-    const email = firstLower;
-    const rawPos = (cells[1] ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+    const email = normalizeItsIdentifier(cells[0] ?? "");
     const rawEvent = (cells[2] ?? "").trim();
+    const rawName = (cells[3] ?? "").trim().replace(/\s+/g, " ");
+    const fullName = rawName ? rawName.slice(0, 120) : null;
 
-    if (!isItsEmail(email)) {
-      errors.push({ row: rowNumber, raw: rawLine, reason: "Email harus memakai domain @student.its.ac.id." });
+    if (!email) {
+      errors.push({
+        row: rowNumber,
+        raw: rawLine,
+        reason: "Email harus memakai domain @student.its.ac.id atau NRP ITS yang valid.",
+      });
       continue;
     }
 
@@ -156,6 +173,7 @@ export function parseRosterCsv(
     valid.push({
       row: rowNumber,
       email,
+      full_name: fullName,
       position,
       sub_event_id: matchedEvent?.id ?? null,
       subEventLabel: matchedEvent?.name ?? null,
@@ -169,9 +187,9 @@ export function parseRosterCsv(
 export function buildRosterCsvTemplate(firstSubEventName?: string): string {
   const sampleEvent = firstSubEventName || "Safari Faculty";
   return [
-    "email,jabatan,sub_event",
-    "kasubdiv.contoh@student.its.ac.id,KASUBDIV,",
-    "staffahli.contoh@student.its.ac.id,STAFF_AHLI,",
-    `staff.contoh@student.its.ac.id,STAFF,${sampleEvent}`,
+    "email,jabatan,sub_event,nama",
+    "5025261001,KASUBDIV,,Raka Pratama",
+    "5025261002@student.its.ac.id,STAFF_AHLI,,Nadia Kusuma",
+    `5025261003,STAFF,${sampleEvent},Dimas Mahendra`,
   ].join("\n");
 }

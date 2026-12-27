@@ -12,6 +12,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  experimental: {
+    staleTimes: {
+      dynamic: 20,
+      static: 180,
+    },
+  },
   async headers() {
     return [
       {

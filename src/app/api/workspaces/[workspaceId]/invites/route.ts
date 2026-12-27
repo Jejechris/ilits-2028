@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { can, isItsEmail, type OrganizationPosition } from "@/modules/access/policy";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { can, type OrganizationPosition } from "@/modules/access/policy";
+import { resolveApiWorkspace } from "@/modules/access/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const VALID_POSITIONS: readonly OrganizationPosition[] = [
@@ -15,46 +15,29 @@ const VALID_POSITIONS: readonly OrganizationPosition[] = [
 ];
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
+function jsonResponse(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+}
+
 function isValidOptionalUuid(value: unknown): boolean {
   if (value === undefined || value === null || value === "") return true;
   return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
 async function authorizeAdmin(workspaceId: string) {
-  if (!UUID_PATTERN.test(workspaceId)) {
-    return { error: NextResponse.json({ error: "Workspace tidak valid." }, { status: 400, headers: NO_STORE_HEADERS }) };
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (!resolved.ok) {
+    return { error: jsonResponse({ error: resolved.error }, resolved.status) };
   }
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return { error: NextResponse.json({ error: "Supabase belum dikonfigurasi." }, { status: 503, headers: NO_STORE_HEADERS }) };
-  }
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return { error: NextResponse.json({ error: "Sesi ITS terverifikasi diperlukan." }, { status: 401, headers: NO_STORE_HEADERS }) };
-  }
-  const { data: member } = await supabase
-    .from("workspace_members")
-    .select("role, position, workspace_kind")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (
-    !member ||
-    !can(
-      { workspaceId, role: member.role, position: member.position, kind: member.workspace_kind },
-      workspaceId,
-      "workspace.manage",
-    )
-  ) {
+  if (!can(resolved.membership, workspaceId, "workspace.manage")) {
     return {
-      error: NextResponse.json(
+      error: jsonResponse(
         { error: "Hanya PO, BPH, Kadiv, atau Wakadiv yang dapat mengelola daftar pra-persetujuan panitia." },
-        { status: 403, headers: NO_STORE_HEADERS },
+        403,
       ),
     };
   }
-  return { supabase };
+  return { supabase: resolved.supabase };
 }
 
 export async function GET(
@@ -81,34 +64,63 @@ export async function POST(
   if ("error" in auth) return auth.error;
 
   const body = (await request.json().catch(() => null)) as {
-    rows?: Array<{ email: string; position: OrganizationPosition; sub_event_id: string | null }>;
+    rows?: Array<{
+      email?: unknown;
+      full_name?: unknown;
+      position?: unknown;
+      sub_event_id?: unknown;
+    }>;
   } | null;
 
   if (!body || !Array.isArray(body.rows) || body.rows.length === 0) {
-    return NextResponse.json({ error: "Minimal 1 baris roster valid diperlukan." }, { status: 400, headers: NO_STORE_HEADERS });
+    return jsonResponse({ error: "Minimal 1 baris roster valid diperlukan." }, 400);
   }
   if (body.rows.length > 350) {
-    return NextResponse.json({ error: "Maksimal 350 baris per sekali unggah." }, { status: 400, headers: NO_STORE_HEADERS });
+    return jsonResponse({ error: "Maksimal 350 baris per sekali unggah." }, 400);
   }
+
+  const sanitizedRows: Array<{
+    email: string;
+    full_name: string | null;
+    position: OrganizationPosition;
+    sub_event_id: string | null;
+  }> = [];
 
   for (const row of body.rows) {
     if (!row || typeof row !== "object" || Array.isArray(row)) {
-      return NextResponse.json({ error: "Format baris roster tidak valid." }, { status: 400, headers: NO_STORE_HEADERS });
+      return jsonResponse({ error: "Format baris roster tidak valid." }, 400);
+    }
+    if (row.email !== undefined && typeof row.email !== "string") {
+      return jsonResponse({ error: "Format email pada roster tidak valid." }, 400);
     }
     if (
       typeof row.position !== "string" ||
       !VALID_POSITIONS.includes(row.position as OrganizationPosition)
     ) {
-      return NextResponse.json({ error: "Jabatan pada roster tidak valid." }, { status: 400, headers: NO_STORE_HEADERS });
+      return jsonResponse({ error: "Jabatan pada roster tidak valid." }, 400);
     }
     if (!isValidOptionalUuid(row.sub_event_id)) {
-      return NextResponse.json({ error: "ID sub-event pada roster tidak valid." }, { status: 400, headers: NO_STORE_HEADERS });
+      return jsonResponse({ error: "ID sub-event pada roster tidak valid." }, 400);
     }
+    if (row.full_name !== undefined && row.full_name !== null && typeof row.full_name !== "string") {
+      return jsonResponse({ error: "Nama lengkap pada roster tidak valid." }, 400);
+    }
+    const trimmedName = typeof row.full_name === "string" ? row.full_name.trim() : "";
+    if (trimmedName.length > 120) {
+      return jsonResponse({ error: "Nama lengkap pada roster maksimal 120 karakter." }, 400);
+    }
+
+    sanitizedRows.push({
+      email: typeof row.email === "string" ? row.email : "",
+      full_name: trimmedName || null,
+      position: row.position as OrganizationPosition,
+      sub_event_id: typeof row.sub_event_id === "string" && row.sub_event_id ? row.sub_event_id : null,
+    });
   }
 
   const { data, error } = await auth.supabase.rpc("workspace_invites_bulk_save", {
     p_workspace: workspaceId,
-    p_rows: body.rows,
+    p_rows: sanitizedRows,
   });
 
   if (error) {

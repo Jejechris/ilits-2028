@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { can, isItsEmail, positionLabels } from "@/modules/access/policy";
+import { can, positionLabels } from "@/modules/access/policy";
+import { resolveApiWorkspace } from "@/modules/access/server";
 import { askCopilot } from "@/modules/copilot/gemini";
 import type { CopilotContext, CopilotSubEventSummary } from "@/modules/copilot/types";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -16,35 +15,11 @@ export async function POST(
   context: { params: Promise<{ workspaceId: string }> },
 ) {
   const { workspaceId } = await context.params;
-  if (!UUID_PATTERN.test(workspaceId)) {
-    return jsonResponse({ error: "Workspace tidak valid." }, 400);
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (!resolved.ok) {
+    return jsonResponse({ error: resolved.error }, resolved.status);
   }
-
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return jsonResponse({ error: "Supabase belum dikonfigurasi." }, 503);
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return jsonResponse({ error: "Sesi ITS terverifikasi diperlukan." }, 401);
-  }
-
-  const { data: member } = await supabase
-    .from("workspace_members")
-    .select("role, position, workspace_kind, workspaces!inner(name)")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!member) {
-    return jsonResponse({ error: "AI Copilot tidak tersedia." }, 403);
-  }
-
-  const membership = {
-    workspaceId,
-    role: member.role,
-    position: member.position,
-    kind: member.workspace_kind,
-  };
+  const { supabase, membership, context: workspaceContext } = resolved;
 
   if (!can(membership, workspaceId, "copilot.ask")) {
     return jsonResponse({ error: "AI Copilot tidak tersedia." }, 403);
@@ -105,8 +80,8 @@ export async function POST(
 
   const docs = docsRes.data ?? [];
   const copilotContext: CopilotContext = {
-    workspaceName: member.workspaces.name,
-    roleLabel: positionLabels[member.position],
+    workspaceName: workspaceContext.name,
+    roleLabel: positionLabels[membership.position],
     financeSummary: financeRes.data ?? null,
     subEvents: eventSummaries,
     recentAnnouncements: (feedRes.data ?? []).map((item) => ({

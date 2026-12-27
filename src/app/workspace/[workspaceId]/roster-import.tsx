@@ -83,6 +83,7 @@ export function RosterImportPanel({
           body: JSON.stringify({
             rows: parsed.valid.map((item) => ({
               email: item.email,
+              full_name: item.full_name ?? null,
               position: item.position,
               sub_event_id: item.sub_event_id,
             })),
@@ -152,7 +153,7 @@ export function RosterImportPanel({
       </summary>
       <div className="roster-import-wrap">
         <p className="team-muted">
-          Unggah CSV atau tempel langsung dari Google Sheets (<code>email,jabatan,sub_event</code>). Jabatan yang dikenali: <code>PO, BPH, KADIV, WAKADIV, KASUBDIV, WAKASUBDIV, STAFF_AHLI, STAFF</code> — hanya jabatan sesuai atau di bawah hierarki admin yang dapat diimpor. Panitia yang sudah pernah login langsung aktif; yang belum login otomatis masuk saat verifikasi OTP pertama.
+          Unggah CSV atau tempel langsung dari Google Sheets (<code>email,jabatan,sub_event,nama</code> — kolom <code>nama</code> opsional, kolom pertama menerima email ITS atau NRP saja). Jabatan yang dikenali: <code>PO, BPH, KADIV, WAKADIV, KASUBDIV, WAKASUBDIV, STAFF_AHLI, STAFF</code> — hanya jabatan sesuai atau di bawah hierarki admin yang dapat diimpor. Panitia yang sudah pernah login langsung aktif; yang belum login otomatis masuk saat verifikasi OTP pertama.
         </p>
 
         <div className="roster-import-actions">
@@ -166,13 +167,13 @@ export function RosterImportPanel({
         </div>
 
         <div className="field">
-          <label htmlFor={`roster-csv-${workspaceId}`}>Daftar email, jabatan, dan sub-event</label>
+          <label htmlFor={`roster-csv-${workspaceId}`}>Daftar email/NRP, jabatan, sub-event, dan nama (opsional)</label>
           <textarea
             id={`roster-csv-${workspaceId}`}
             rows={4}
             value={rawCsv}
             onChange={(e) => setRawCsv(e.target.value)}
-            placeholder={`email,jabatan,sub_event\nstaff1@student.its.ac.id,STAFF,${events[0]?.name ?? "Safari Faculty"}`}
+            placeholder={`email,jabatan,sub_event,nama\n5025261204,STAFF,${events[0]?.name ?? "Safari Faculty"},Budi Santoso`}
           />
         </div>
 
@@ -218,7 +219,8 @@ export function RosterImportPanel({
               {invites.map((inv) => (
                 <li key={inv.id} className="team-row">
                   <div>
-                    <strong>{inv.email}</strong>
+                    <strong>{inv.full_name || inv.email}</strong>
+                    {inv.full_name && <p className="member-email-sub">{inv.email}</p>}
                     <p className="team-muted">
                       {positionLabels[inv.position]}{inv.sub_event ? ` · ${inv.sub_event}` : ""}
                     </p>

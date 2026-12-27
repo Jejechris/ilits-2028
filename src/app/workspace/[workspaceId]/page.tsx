@@ -4,13 +4,14 @@ import {
   can,
   canManagePosition,
   manageablePositions,
+  orgUnitShortLabels,
   positionLabels,
   type OrganizationPosition,
 } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
 import { getJakartaCountdown } from "@/modules/event/rundown-utils";
 import { feedKindLabels } from "@/modules/feed/types";
-import { MemberForm, NameForm, RemoveMemberForm } from "../workspace-forms";
+import { MemberForm, NameForm, RemoveMemberForm, UnitWorkspaceForm } from "../workspace-forms";
 import { RosterImportPanel } from "./roster-import";
 
 function formatShortRupiah(raw: string): string {
@@ -28,13 +29,20 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
   searchParams: Promise<{ open?: string }>;
 }) {
   const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
-  const { supabase, user, name, membership } = await requireWorkspace(workspaceId);
+  const { supabase, user, name, membership, context } = await requireWorkspace(workspaceId);
   if (membership.kind === "PERSONAL") redirect(`/workspace/${workspaceId}/finance`);
 
   const admin = can(membership, workspaceId, "workspace.manage");
   const canFinance = can(membership, workspaceId, "finance.summary");
   const canHandoff = can(membership, workspaceId, "handoff.export");
   const allowedPositions = manageablePositions(membership.position);
+  const canOpenParent = Boolean(
+    context.parent_workspace_id && context.switcher.some((item) => item.id === context.parent_workspace_id),
+  );
+  const showChildrenCard = context.can_create_child || context.children.length > 0;
+  const isExecutive = context.unit_type === "EXECUTIVE";
+  const childUnitType: "DIVISION" | "SUB_DIVISION" = isExecutive ? "DIVISION" : "SUB_DIVISION";
+
   // Muat ringkasan dan daftar secara paralel dalam satu render atomik agar
   // tidak memicu layout shift atau konflik transisi Suspense saat form mutasi disegarkan.
   const [subEvents, roster, invites, financeSummary, docsList, feedList] = await Promise.all([
@@ -54,10 +62,32 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
       <header className="team-header page-heading">
-        <RouteLink className="workspace-link" href="/workspace">← Semua workspace</RouteLink>
+        <nav className="workspace-breadcrumb" aria-label="Navigasi hierarki workspace">
+          <RouteLink className="workspace-link" href="/workspace">← Semua workspace</RouteLink>
+          {context.parent_workspace_id && context.parent_name && (
+            <>
+              <span className="breadcrumb-sep" aria-hidden="true">/</span>
+              {canOpenParent ? (
+                <RouteLink className="workspace-link" href={`/workspace/${context.parent_workspace_id}`}>
+                  ← {context.parent_name}
+                </RouteLink>
+              ) : (
+                <span className="breadcrumb-parent-label">Induk: {context.parent_name}</span>
+              )}
+            </>
+          )}
+        </nav>
         <div className="heading-title-row">
           <h1>{name}</h1>
+          {context.unit_type && (
+            <span className="unit-pill" data-unit={context.unit_type}>
+              {orgUnitShortLabels[context.unit_type]}
+            </span>
+          )}
           <span className="role-pill">{positionLabels[membership.position]}</span>
+          {context.inherited && (
+            <span className="inherited-pill">Akses pengawasan</span>
+          )}
         </div>
       </header>
 
@@ -119,6 +149,74 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
         <RouteLink className="secondary" href={`/workspace/${workspaceId}/copilot`}>AI Copilot</RouteLink>
       </div>
 
+      {showChildrenCard && (
+        <section id="unit-kerja" aria-labelledby="workspace-children" className="team-section workspace-card unit-children-card">
+          <div className="section-card-head">
+            <h2 id="workspace-children">{isExecutive ? "Divisi" : "Sub-Divisi"}</h2>
+            <span className="section-count">{context.children.length}</span>
+          </div>
+          {context.children.length > 0 ? (
+            <ul className="unit-children-list">
+              {context.children.map((child) => {
+                const pendingCount = (child.can_access_finance ? child.pending_finance_count : 0) + child.pending_progress_count;
+                return (
+                  <li key={child.id} className="unit-child-item" data-unit={child.unit_type}>
+                    <div className="unit-child-head">
+                      <div className="unit-child-title-wrap">
+                        <span className="unit-pill" data-unit={child.unit_type}>
+                          {orgUnitShortLabels[child.unit_type]}
+                        </span>
+                        <RouteLink className="workspace-link unit-child-link" href={`/workspace/${child.id}`}>
+                          {child.name}
+                        </RouteLink>
+                      </div>
+                      {pendingCount > 0 && (
+                        <span className="overview-stat-pill">{pendingCount} tertunda</span>
+                      )}
+                    </div>
+                    <div className="unit-child-meta">
+                      <span>{child.member_count} anggota</span>
+                      <span>{child.sub_event_count} sub-event</span>
+                      {isExecutive && child.child_count > 0 && (
+                        <span>{child.child_count} sub-divisi</span>
+                      )}
+                      <span>Progres {child.tasks_avg_progress}%</span>
+                      {child.can_access_finance && child.balance !== null && (
+                        <strong className="unit-metric-balance">{formatShortRupiah(child.balance)}</strong>
+                      )}
+                    </div>
+                    <div className="mini-progress" aria-hidden="true">
+                      <div
+                        className="mini-progress-fill"
+                        data-complete={child.tasks_avg_progress >= 100 ? "true" : "false"}
+                        style={{ width: `${Math.max(0, Math.min(100, child.tasks_avg_progress))}%` }}
+                      />
+                    </div>
+                    <div className="unit-child-actions">
+                      <RouteLink className="secondary unit-open-btn" href={`/workspace/${child.id}`}>
+                        Buka unit ↗
+                      </RouteLink>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="team-muted">
+              {isExecutive
+                ? "Belum ada workspace Divisi di bawah Pusat Eksekutif ini."
+                : "Belum ada workspace Sub-Divisi di bawah Divisi ini."}
+            </p>
+          )}
+          {context.can_create_child && (
+            <details className="team-panel">
+              <summary>{isExecutive ? "Tambah divisi" : "Tambah sub-divisi"}</summary>
+              <UnitWorkspaceForm parentWorkspace={workspaceId} unitType={childUnitType} />
+            </details>
+          )}
+        </section>
+      )}
+
       <div className={admin ? "workspace-columns" : "workspace-columns workspace-columns-single"}>
         <section id="sub-event" aria-labelledby="workspace-events" className="team-section workspace-card">
           <div className="section-card-head">
@@ -152,6 +250,11 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
               <h2 id="workspace-members">Anggota</h2>
               <span className="section-count">{roster?.data?.length ?? 0}</span>
             </div>
+            {context.unit_type !== "EXECUTIVE" && (
+              <p className="team-muted roster-supervision-hint">
+                PO &amp; BPH pada workspace induk otomatis memiliki akses pengawasan di unit ini.
+              </p>
+            )}
             {roster?.error && <p role="alert" className="error">Daftar anggota belum dapat dimuat.</p>}
             <ul className="team-list">
               {roster?.data?.map((member) => {
@@ -160,8 +263,11 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
                   <li key={member.id} className="team-member">
                     <div className="team-row">
                       <div>
-                        <strong>{member.email ?? "Akun tanpa email"}</strong>
+                        <strong>{member.full_name || member.email || "Akun tanpa email"}</strong>
                         {member.id === user.id && <span className="self-tag">Kamu</span>}
+                        {member.full_name && member.email && (
+                          <p className="member-email-sub">{member.email}</p>
+                        )}
                         {!member.verified && <p className="error">Email ITS belum terverifikasi</p>}
                       </div>
                       <div className="team-assignment">

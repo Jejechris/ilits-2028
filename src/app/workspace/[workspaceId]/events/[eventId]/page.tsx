@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
-import { requireWorkspace } from "@/modules/access/server";
+import { requireItsSession, requireWorkspace } from "@/modules/access/server";
 import { getJakartaCountdown } from "@/modules/event/rundown-utils";
 import { buildEventFieldSnapshot } from "@/modules/events/offline-cache";
 import { EventDisclosure } from "./disclosure";
@@ -28,15 +28,18 @@ const eventDateFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
+const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export default async function EventPage({ params, searchParams }: {
   params: Promise<{ workspaceId: string; eventId: string }>;
   searchParams: Promise<{ view?: string; open?: string }>;
 }) {
   const [{ workspaceId, eventId }, { view, open }] = await Promise.all([params, searchParams]);
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(eventId)) notFound();
-  const { supabase, membership, name } = await requireWorkspace(workspaceId);
+  if (!UUID_PATTERN.test(workspaceId) || !UUID_PATTERN.test(eventId)) notFound();
+  const { supabase } = await requireItsSession();
   const scope = { workspace: workspaceId, event: eventId };
-  const [event, result, vipResult] = await Promise.all([
+  const [{ membership, name }, event, result, vipResult] = await Promise.all([
+    requireWorkspace(workspaceId),
     supabase.from("event_sub_events").select("name, event_date").eq("workspace_id", workspaceId).eq("id", eventId).maybeSingle(),
     supabase.rpc("event_hub_detail", { p_workspace: workspaceId, p_event: eventId }),
     supabase.rpc("vip_list", { p_workspace: workspaceId, p_sub_event: eventId }),

@@ -9,6 +9,19 @@ export type OrganizationPosition =
   | "STAFF";
 export type Position = OrganizationPosition | "OWNER";
 export type WorkspaceKind = "ORGANISASI" | "PERSONAL";
+export type OrgUnitType = "EXECUTIVE" | "DIVISION" | "SUB_DIVISION";
+
+export const orgUnitLabels: Record<OrgUnitType, string> = {
+  EXECUTIVE: "Pusat Eksekutif (PO & BPH)",
+  DIVISION: "Divisi",
+  SUB_DIVISION: "Sub-Divisi",
+};
+
+export const orgUnitShortLabels: Record<OrgUnitType, string> = {
+  EXECUTIVE: "Eksekutif",
+  DIVISION: "Divisi",
+  SUB_DIVISION: "Sub-Divisi",
+};
 
 export interface Membership {
   workspaceId: string;
@@ -62,6 +75,26 @@ export const positionLabels: Record<Position, string> = {
 
 export function isItsEmail(email: string): boolean {
   return /^[^@\s]+@student\.its\.ac\.id$/i.test(email);
+}
+
+/**
+ * Mengubah input login berupa NRP/username (`5025261204`) atau email penuh
+ * (`5025261204@student.its.ac.id`) menjadi email `@student.its.ac.id` terstandar.
+ * Mengembalikan `null` apabila domain luar ITS atau format username tidak valid.
+ */
+export function normalizeItsIdentifier(raw: string): string | null {
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return null;
+  if (cleaned.includes("@")) {
+    return isItsEmail(cleaned) ? cleaned : null;
+  }
+  if (!/^[a-z0-9._+-]{2,64}$/i.test(cleaned)) return null;
+  return `${cleaned}@student.its.ac.id`;
+}
+
+/** Mengambil username (NRP / prefix sebelum `@student.its.ac.id`) dari email ITS. */
+export function extractItsUsername(email: string): string {
+  return email.trim().toLowerCase().split("@")[0] ?? "";
 }
 
 export function isOrgAdminPosition(position: Position): boolean {

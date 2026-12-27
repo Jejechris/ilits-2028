@@ -5,7 +5,14 @@ import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
 import { organizationPositions } from "@/modules/access/organization-positions";
 import { positionLabels, type OrganizationPosition } from "@/modules/access/policy";
-import { changeMember, createPersonal, createSubEvent, type MemberFields, type WorkspaceFormState } from "./membership-actions";
+import {
+  changeMember,
+  createPersonal,
+  createSubEvent,
+  createUnitWorkspace,
+  type MemberFields,
+  type WorkspaceFormState,
+} from "./membership-actions";
 
 type SubEvent = { id: string; name: string };
 
@@ -50,6 +57,43 @@ export function NameForm({ workspace }: { workspace?: string }) {
   );
 }
 
+export function UnitWorkspaceForm({
+  parentWorkspace,
+  unitType,
+}: {
+  parentWorkspace: string;
+  unitType: "DIVISION" | "SUB_DIVISION";
+}) {
+  const [state, action, pending] = useActionState(
+    createUnitWorkspace.bind(null, parentWorkspace, unitType),
+    {},
+  );
+  const id = useId();
+  const refreshing = useSoftRefreshOnSuccess(state.revision, state.message);
+  const isDivision = unitType === "DIVISION";
+
+  return (
+    <form action={action} className="team-form">
+      <div key={state.revision ?? 0} className="team-field">
+        <label htmlFor={id}>{isDivision ? "Nama Divisi" : "Nama Sub-Divisi"}</label>
+        <input
+          id={id}
+          name="name"
+          minLength={1}
+          maxLength={120}
+          placeholder={isDivision ? "Contoh: Divisi Acara" : "Contoh: Sub-Divisi Open Campus"}
+          defaultValue={state.value ?? ""}
+          required
+        />
+      </div>
+      <Feedback state={state} />
+      <button className="primary" disabled={pending || refreshing}>
+        {pending ? "Membuat…" : isDivision ? "Buat workspace Divisi" : "Buat workspace Sub-Divisi"}
+      </button>
+    </form>
+  );
+}
+
 function MemberInputs({ events, existing, values, allowedPositions }: {
   events: SubEvent[];
   existing: boolean;
@@ -63,8 +107,17 @@ function MemberInputs({ events, existing, values, allowedPositions }: {
       <div className="team-fields">
         {!existing && <div className="team-field">
           <label htmlFor={id + "email"}>Email ITS anggota</label>
-          <input id={id + "email"} name="email" type="email" placeholder="nama@student.its.ac.id" maxLength={254}
-            defaultValue={values.email} required />
+          <input
+            id={id + "email"}
+            name="email"
+            type="text"
+            inputMode="email"
+            autoComplete="off"
+            placeholder="5025261204 atau nama@student.its.ac.id"
+            maxLength={254}
+            defaultValue={values.email}
+            required
+          />
         </div>}
         <div className="team-field">
           <label htmlFor={id + "position"}>Jabatan</label>

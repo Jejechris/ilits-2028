@@ -20,6 +20,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           <div className="app-top-right">
             <CommandPalette />
             <span className="header-status-chip"><span className="status-dot" aria-hidden="true" />ITS Terverifikasi</span>
+            <RouteLink href="/setup-password" className="topbar-account-link">Akun &amp; Password</RouteLink>
             <LogoutForm action={logout} />
           </div>
         </div>

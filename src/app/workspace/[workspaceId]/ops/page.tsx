@@ -1,10 +1,12 @@
 import { RouteLink } from "@/components/route-link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { can, positionLabels } from "@/modules/access/policy";
-import { requireWorkspace } from "@/modules/access/server";
+import { requireItsSession, requireWorkspace } from "@/modules/access/server";
 import type { HandoffSnapshot, OpsOverview } from "@/modules/ops/types";
 import { OpsClient, type OpsTab } from "./ops-client";
 import "./ops.css";
+
+const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const EMPTY_OVERVIEW: OpsOverview = {
   forda: [],
@@ -24,7 +26,13 @@ export default async function OpsPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const [{ workspaceId }, query] = await Promise.all([params, searchParams]);
-  const { supabase, membership, name } = await requireWorkspace(workspaceId);
+  if (!UUID_PATTERN.test(workspaceId)) notFound();
+
+  const { supabase } = await requireItsSession();
+  const [{ membership, name }, overviewRes] = await Promise.all([
+    requireWorkspace(workspaceId),
+    supabase.rpc("ops_overview", { p_workspace: workspaceId }),
+  ]);
   if (membership.kind === "PERSONAL") redirect(`/workspace/${workspaceId}/finance`);
   if (!can(membership, workspaceId, "ops.read")) redirect(`/workspace/${workspaceId}`);
 
@@ -34,12 +42,9 @@ export default async function OpsPage({
 
   const initialTab: OpsTab = VALID_TABS.includes(query.tab as OpsTab) ? (query.tab as OpsTab) : "forda";
 
-  const [overviewRes, handoffRes] = await Promise.all([
-    supabase.rpc("ops_overview", { p_workspace: workspaceId }),
-    canExport && initialTab === "estafet"
-      ? supabase.rpc("handoff_snapshot", { p_workspace: workspaceId })
-      : Promise.resolve({ data: null, error: null }),
-  ]);
+  const handoffRes = canExport && initialTab === "estafet"
+    ? await supabase.rpc("handoff_snapshot", { p_workspace: workspaceId })
+    : { data: null, error: null };
 
   const rawOverview = (overviewRes.data as OpsOverview | null) ?? EMPTY_OVERVIEW;
   const initialOverview: OpsOverview = canExport

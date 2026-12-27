@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { can, isItsEmail } from "@/modules/access/policy";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { can } from "@/modules/access/policy";
+import { resolveApiWorkspace } from "@/modules/access/server";
 
-const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -17,38 +16,21 @@ export async function GET(
   context: { params: Promise<{ workspaceId: string }> },
 ) {
   const { workspaceId } = await context.params;
-  if (!UUID_PATTERN.test(workspaceId)) {
-    return jsonResponse({ error: "Workspace tidak valid." }, 400);
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (!resolved.ok) {
+    return jsonResponse({ error: resolved.error }, resolved.status);
   }
+  const { supabase, membership, context: workspaceContext } = resolved;
 
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return jsonResponse({ error: "Supabase belum dikonfigurasi." }, 503);
-
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at || !isItsEmail(user.email ?? "")) {
-    return jsonResponse({ error: "Sesi ITS terverifikasi diperlukan." }, 401);
-  }
-
-  const { data: member } = await supabase
-    .from("workspace_members")
-    .select("role, position, workspace_kind, workspaces!inner(name)")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (
-    !member ||
-    !can(
-      { workspaceId, role: member.role, position: member.position, kind: member.workspace_kind },
-      workspaceId,
-      "feed.read",
-    )
-  ) {
+  if (!can(membership, workspaceId, "feed.read")) {
     return jsonResponse({ error: "Status tidak tersedia." }, 403);
   }
 
+  const canReadFinance = can(membership, workspaceId, "finance.summary");
   const [summary, recentFeed, subEvents] = await Promise.all([
-    supabase.rpc("finance_summary", { p_workspace: workspaceId }),
+    canReadFinance
+      ? supabase.rpc("finance_summary", { p_workspace: workspaceId })
+      : Promise.resolve({ data: null }),
     supabase.rpc("feed_list", { p_workspace: workspaceId, p_limit: 1 }),
     supabase.from("event_sub_events").select("id, name").eq("workspace_id", workspaceId).order("name"),
   ]);
@@ -56,7 +38,7 @@ export async function GET(
   const latest = (recentFeed.data ?? [])[0] ?? null;
 
   return jsonResponse({
-    workspace: member.workspaces.name,
+    workspace: workspaceContext.name,
     subEventCount: subEvents.data?.length ?? 0,
     finance: summary.data ?? null,
     latestAnnouncement: latest
