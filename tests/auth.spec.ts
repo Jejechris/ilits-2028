@@ -96,9 +96,9 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
     await page.getByLabel("Kode verifikasi").fill(code!);
     await page.getByRole("button", { name: "Verifikasi dan lanjut" }).click();
     await expect(page).toHaveURL(/\/setup-password$/);
-    await page.getByLabel("Nama lengkap").fill("DEMO Jesen PO");
-    await page.getByLabel("Password baru").fill("Ilits2028!Aman");
-    await page.getByLabel("Konfirmasi password").fill("Ilits2028!Aman");
+    await page.getByLabel("Nama lengkap", { exact: true }).fill("DEMO Jesen PO");
+    await page.getByLabel("Password baru", { exact: true }).fill("Ilits2028!Aman");
+    await page.getByLabel("Konfirmasi password", { exact: true }).fill("Ilits2028!Aman");
     await page.getByRole("button", { name: /Simpan/i }).click();
     await expect(page).toHaveURL(/\/workspace$/);
     await expect(page.getByText("DEMO Jesen PO").first()).toBeVisible();
