@@ -36,6 +36,15 @@ export interface PermitItem {
   updated_at: string;
 }
 
+export interface SponsorIncomeOption {
+  id: string;
+  note: string;
+  amount: string;
+  day: string;
+  status: "PENDING" | "APPROVED";
+  category: string;
+}
+
 export interface SponsorDeliverable {
   id: string;
   sponsor_name: string;
@@ -46,6 +55,12 @@ export interface SponsorDeliverable {
   status: DeliverableStatus;
   proof_url: string | null;
   note: string | null;
+  transaction_id?: string | null;
+  has_linked_transaction?: boolean;
+  transaction_note?: string | null;
+  transaction_amount?: string | null;
+  transaction_status?: string | null;
+  transaction_day?: string | null;
   updated_by: string | null;
   updated_at: string;
 }
@@ -54,6 +69,7 @@ export interface OpsOverview {
   forda: FordaRegion[];
   permits: PermitItem[];
   sponsors: SponsorDeliverable[];
+  sponsor_incomes?: SponsorIncomeOption[];
   sub_events: Array<{ id: string; name: string; event_date: string | null }>;
 }
 

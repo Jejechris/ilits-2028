@@ -9,6 +9,7 @@ const READ_RPC_SUFFIXES = [
   "/rest/v1/rpc/ops_overview",
   "/rest/v1/rpc/handoff_snapshot",
   "/rest/v1/rpc/workspace_invites_list",
+  "/rest/v1/rpc/workspace_executive_overview",
 ];
 
 function isRetryableRequest(input: RequestInfo | URL, init?: RequestInit): boolean {

@@ -390,3 +390,152 @@ test("Pre-Approved Roster CSV mengaktifkan akun terverifikasi, mengantre akun ba
   await asUser(admin, "select public.workspace_invite_revoke($1, $2) as result", [workspace, toRevoke[0].id]);
   expect(await asUser(admin, "select public.workspace_invites_list($1) as result", [workspace])).toEqual([]);
 });
+
+test("Tautan kas sponsor (isolasi STAFF) dan ringkasan eksekutif lintas workspace", async () => {
+  const { workspace, first, admin, expert, staff } = await setup();
+
+  const incomeCat = (await asUser(admin, "select public.finance_write($1, $2, $3, $4) as result", [
+    workspace,
+    "CATEGORY_CREATE",
+    JSON.stringify({ name: "DEMO Sponsor Utama", kind: "INCOME" }),
+    randomUUID(),
+  ])) as string;
+  const expenseCat = (await asUser(admin, "select public.finance_write($1, $2, $3, $4) as result", [
+    workspace,
+    "CATEGORY_CREATE",
+    JSON.stringify({ name: "DEMO Konsumsi", kind: "EXPENSE" }),
+    randomUUID(),
+  ])) as string;
+
+  const incomeTx = (await asUser(expert, "select public.finance_write($1, $2, $3, $4) as result", [
+    workspace,
+    "TRANSACTION_SUBMIT",
+    JSON.stringify({ category: incomeCat, amount: "12500000", day: "2026-12-20", note: "DEMO Dana Sponsor Platinum" }),
+    randomUUID(),
+  ])) as string;
+  const expenseTx = (await asUser(expert, "select public.finance_write($1, $2, $3, $4) as result", [
+    workspace,
+    "TRANSACTION_SUBMIT",
+    JSON.stringify({ category: expenseCat, amount: "500000", day: "2026-12-21", note: "DEMO Belanja Spanduk" }),
+    randomUUID(),
+  ])) as string;
+
+  // Transaksi EXPENSE tidak boleh ditautkan ke deliverables sponsor
+  await expect(
+    asUser(admin, "select public.ops_save($1, $2, $3) as result", [
+      workspace,
+      "SPONSOR",
+      JSON.stringify({
+        action: "SAVE",
+        sponsor_name: "DEMO Sponsor Invalid",
+        obligation: "Logo backdrop",
+        pic_name: "DEMO PIC",
+        transaction_id: expenseTx,
+      }),
+    ]),
+  ).rejects.toThrow();
+
+  // Transaksi INCOME valid berhasil ditautkan
+  const sponsorId = (await asUser(admin, "select public.ops_save($1, $2, $3) as result", [
+    workspace,
+    "SPONSOR",
+    JSON.stringify({
+      action: "SAVE",
+      sponsor_name: "DEMO PT Mitra ITS",
+      tier_label: "Platinum",
+      obligation: "Logo utama & 3x ad-libs MC",
+      pic_name: "DEMO Nadia",
+      status: "PROSES",
+      transaction_id: incomeTx,
+    }),
+  ])) as string;
+  expect(sponsorId).toBeTruthy();
+
+  const kadivOps = (await asUser(admin, "select public.ops_overview($1) as result", [workspace])) as {
+    sponsors: Array<{
+      id: string;
+      has_linked_transaction: boolean;
+      transaction_id: string | null;
+      transaction_note: string | null;
+      transaction_amount: string | null;
+      transaction_status: string | null;
+    }>;
+    sponsor_incomes: Array<{ id: string }>;
+  };
+  expect(kadivOps.sponsor_incomes.some((item) => item.id === incomeTx)).toBe(true);
+  expect(kadivOps.sponsors[0]).toMatchObject({
+    id: sponsorId,
+    has_linked_transaction: true,
+    transaction_id: incomeTx,
+    transaction_note: "DEMO Dana Sponsor Platinum",
+    transaction_amount: "12500000",
+    transaction_status: "PENDING",
+  });
+
+  // STAFF tetap melihat bahwa deliverable terhubung, tetapi nominal & catatan kas disembunyikan
+  const staffOps = (await asUser(staff, "select public.ops_overview($1) as result", [workspace])) as {
+    sponsors: Array<{
+      has_linked_transaction: boolean;
+      transaction_id: string | null;
+      transaction_note: string | null;
+      transaction_amount: string | null;
+    }>;
+    sponsor_incomes: unknown[];
+  };
+  expect(staffOps.sponsor_incomes).toEqual([]);
+  expect(staffOps.sponsors[0]).toMatchObject({
+    has_linked_transaction: true,
+    transaction_id: null,
+    transaction_note: null,
+    transaction_amount: null,
+  });
+
+  // Uji workspace_executive_overview: agregasi pending kas, pending progres, dan kesiapan pos
+  const posId = (await asUser(admin, "select public.event_hub_write($1,$2,$3,$4,$5) as result", [
+    workspace, first, "STATION_SAVE", JSON.stringify({ name: "DEMO Pos Gerbang", location: "Bundaran ITS" }), randomUUID(),
+  ])) as string;
+  await asUser(admin, "select public.event_hub_write($1,$2,$3,$4,$5) as result", [
+    workspace, first, "STATION_CHECK", JSON.stringify({ id: posId, ready: true }), randomUUID(),
+  ]);
+  const taskId = (await asUser(admin, "select public.event_hub_write($1,$2,$3,$4,$5) as result", [
+    workspace, first, "TASK_SAVE", JSON.stringify({ title: "DEMO Briefing LO", owner: staff, station: posId }), randomUUID(),
+  ])) as string;
+  await asUser(staff, "select public.event_hub_write($1,$2,$3,$4,$5) as result", [
+    workspace, first, "PROGRESS_PROPOSE", JSON.stringify({ task: taskId, progress: 50, note: "DEMO Siap separuh" }), randomUUID(),
+  ]);
+
+  const kadivExec = (await asUser(admin, "select public.workspace_executive_overview() as result", [])) as Array<{
+    workspace_id: string;
+    pending_finance_count: number;
+    pending_progress_count: number;
+    stations_total: number;
+    stations_ready: number;
+  }>;
+  expect(kadivExec).toEqual([
+    expect.objectContaining({
+      workspace_id: workspace,
+      pending_finance_count: 2,
+      pending_progress_count: 1,
+      stations_total: 1,
+      stations_ready: 1,
+    }),
+  ]);
+
+  // STAFF tidak melihat pending_finance_count (0), tetapi melihat pending_progress_count di sub-event penugasan
+  const staffExec = (await asUser(staff, "select public.workspace_executive_overview() as result", [])) as Array<{
+    workspace_id: string;
+    pending_finance_count: number;
+    pending_progress_count: number;
+    stations_total: number;
+    stations_ready: number;
+  }>;
+  expect(staffExec).toEqual([
+    expect.objectContaining({
+      workspace_id: workspace,
+      pending_finance_count: 0,
+      pending_progress_count: 1,
+      stations_total: 1,
+      stations_ready: 1,
+    }),
+  ]);
+});

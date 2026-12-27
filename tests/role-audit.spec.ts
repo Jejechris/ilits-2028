@@ -35,8 +35,13 @@ async function signupAndLoginViaOtp(
   role: "ADMIN" | "MEMBER",
   position: RoleKey,
   subEventId: string | null,
+  captureLogin = false,
 ): Promise<string> {
   await page.goto("/login");
+  if (captureLogin) {
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: "test-results/layout/preview-01-login.png", fullPage: true, timeout: 8000 });
+  }
   await page.getByLabel("Email mahasiswa ITS").fill(email);
   await page.getByRole("button", { name: "Kirim kode masuk" }).click();
   await expect(page.getByRole("status")).toContainText("Kode masuk dikirim");
@@ -221,13 +226,135 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           actor.role,
           actor.key,
           actor.key === "STAFF" ? subEvent : null,
+          actor.key === "KADIV",
         );
 
-        // Seed minimal data uji berlabel DEMO memakai akun KADIV terverifikasi agar setiap modul terisi nyata
+        // Seed data uji realistis berlabel DEMO memakai akun KADIV terverifikasi agar setiap modul & pratinjau UI terisi nyata
         if (actor.key === "KADIV") {
+          const checkerId = randomUUID();
+          await db.query(
+            "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+            [checkerId, `demo_audit_checker_${checkerId}@student.its.ac.id`],
+          );
+          await db.query(
+            "insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id) values ($1, $2, 'ADMIN', 'WAKADIV', null)",
+            [workspace, checkerId],
+          );
+
           await db.query("begin");
           await db.query("set local role authenticated");
           await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: userId })]);
+          const catSponsor = (await db.query("select public.finance_write($1, $2, $3, $4) as id", [
+            workspace,
+            "CATEGORY_CREATE",
+            JSON.stringify({ name: "DEMO Sponsor & Mitra", kind: "INCOME" }),
+            randomUUID(),
+          ])).rows[0].id as string;
+          const catProd = (await db.query("select public.finance_write($1, $2, $3, $4) as id", [
+            workspace,
+            "CATEGORY_CREATE",
+            JSON.stringify({ name: "DEMO Produksi & Venue", kind: "EXPENSE" }),
+            randomUUID(),
+          ])).rows[0].id as string;
+          const txSponsor = (await db.query("select public.finance_write($1, $2, $3, $4) as id", [
+            workspace,
+            "TRANSACTION_SUBMIT",
+            JSON.stringify({
+              category: catSponsor,
+              amount: "18500000",
+              day: "2026-12-20",
+              note: "DEMO Termin 1 Sponsor Utama",
+              receipt_url: "https://drive.google.com/file/d/1DemoReceiptAudit01/view",
+            }),
+            randomUUID(),
+          ])).rows[0].id as string;
+          const txApprovedExp = (await db.query("select public.finance_write($1, $2, $3, $4) as id", [
+            workspace,
+            "TRANSACTION_SUBMIT",
+            JSON.stringify({
+              category: catProd,
+              amount: "4500000",
+              day: "2026-12-21",
+              note: "DEMO DP Venue & Perkap",
+              receipt_url: "https://drive.google.com/file/d/1DemoReceiptAudit02/view",
+            }),
+            randomUUID(),
+          ])).rows[0].id as string;
+          await db.query("select public.finance_write($1, $2, $3, $4)", [
+            workspace,
+            "TRANSACTION_SUBMIT",
+            JSON.stringify({
+              category: catProd,
+              amount: "3250000",
+              day: "2026-12-22",
+              note: "DEMO Sewa Sound & Panggung",
+            }),
+            randomUUID(),
+          ]);
+          const posMain = (await db.query("select public.event_hub_write($1, $2, $3, $4, $5) as id", [
+            workspace,
+            subEvent,
+            "STATION_SAVE",
+            JSON.stringify({ name: "DEMO Pos Registrasi Utama", location: "Plaza Dr. Angka ITS" }),
+            randomUUID(),
+          ])).rows[0].id as string;
+          await db.query("select public.event_hub_write($1, $2, $3, $4, $5)", [
+            workspace,
+            subEvent,
+            "STATION_CHECK",
+            JSON.stringify({ id: posMain, ready: true }),
+            randomUUID(),
+          ]);
+          await db.query("select public.event_hub_write($1, $2, $3, $4, $5)", [
+            workspace,
+            subEvent,
+            "STATION_SAVE",
+            JSON.stringify({ name: "DEMO Pos Lab FT-EIC", location: "Tower 2 Lt. 3" }),
+            randomUUID(),
+          ]);
+          await db.query("select public.event_hub_write($1, $2, $3, $4, $5)", [
+            workspace,
+            subEvent,
+            "RUNDOWN_SAVE",
+            JSON.stringify({
+              title: "DEMO Briefing Panitia & Cek Sound",
+              start: "2027-01-15T07:00",
+              end: "2027-01-15T08:00",
+              station: posMain,
+              note: "Pastikan HT channel 1 aktif.",
+            }),
+            randomUUID(),
+          ]);
+          await db.query("select public.event_hub_write($1, $2, $3, $4, $5)", [
+            workspace,
+            subEvent,
+            "RUNDOWN_SAVE",
+            JSON.stringify({
+              title: "DEMO Open Gate & Registrasi Peserta",
+              start: "2027-01-15T08:00",
+              end: "2027-01-15T09:15",
+              station: posMain,
+            }),
+            randomUUID(),
+          ]);
+          await db.query("select public.event_hub_write($1, $2, $3, $4, $5)", [
+            workspace,
+            subEvent,
+            "TASK_SAVE",
+            JSON.stringify({ title: "DEMO Verifikasi Meja Registrasi & QR", owner: userId, station: posMain }),
+            randomUUID(),
+          ]);
+          await db.query("select public.vip_save($1, $2, $3)", [
+            workspace,
+            subEvent,
+            JSON.stringify({
+              name: "DEMO Prof. Keynote ITS",
+              role: "Rektorat / Keynote Speaker",
+              lo_name: "Dimas (LO)",
+              status: "ON_THE_WAY",
+              location: "Gerbang Utama Sukolilo",
+            }),
+          ]);
           await db.query("select public.docs_save($1, $2)", [
             workspace,
             JSON.stringify({
@@ -239,12 +366,23 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
               sub_event_id: subEvent,
             }),
           ]);
+          await db.query("select public.docs_save($1, $2)", [
+            workspace,
+            JSON.stringify({
+              action: "SAVE",
+              kind: "SPREADSHEET",
+              title: "DEMO Master Rundown Sheet",
+              external_id: "1DemoAuditSheetId67890",
+              url: "https://docs.google.com/spreadsheets/d/1DemoAuditSheetId67890/edit",
+              sub_event_id: subEvent,
+            }),
+          ]);
           await db.query("select public.feed_create($1, $2, $3)", [
             workspace,
             JSON.stringify({
               kind: "DELAY_ALERT",
               title: "DEMO Alert Audit",
-              body: "Uji konfirmasi pos lapangan.",
+              body: "Uji konfirmasi pos lapangan: open gate bergeser +10 menit karena hujan ringan.",
               sub_event_id: subEvent,
             }),
             randomUUID(),
@@ -255,11 +393,59 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
               action: "SAVE",
               region_name: "DEMO Forda Audit",
               coordinator: "DEMO PIC",
-              target_participants: 100,
-              confirmed_participants: 60,
+              school_permit_status: "IN_PROGRESS",
+              subsidy_status: "PROPOSED",
+              target_participants: 150,
+              confirmed_participants: 95,
+            }),
+          ]);
+          await db.query("select public.ops_save($1, 'PERMIT', $2)", [
+            workspace,
+            JSON.stringify({
+              action: "SAVE",
+              sub_event_id: subEvent,
+              unit_name: "DEMO Teknik Informatika (HMTC)",
+              title: "DEMO Peminjaman Ruang & Lab Open Campus",
+              pic_name: "DEMO Nadia",
+              stage: "DIRMAWA",
+              target_date: "2027-01-10",
+            }),
+          ]);
+          await db.query("select public.ops_save($1, 'SPONSOR', $2)", [
+            workspace,
+            JSON.stringify({
+              action: "SAVE",
+              sponsor_name: "DEMO PT Mitra Teknologi",
+              tier_label: "Platinum",
+              obligation: "Logo backdrop utama + 3x ad-libs MC",
+              pic_name: "DEMO Rizky",
+              status: "PROSES",
+              transaction_id: txSponsor,
             }),
           ]);
           await db.query("commit");
+
+          // Setujui pemasukan sponsor & DP venue lewat admin kedua (maker-checker) agar grafik kas & saldo terisi
+          await db.query("begin");
+          await db.query("set local role authenticated");
+          await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: checkerId })]);
+          await db.query("select public.finance_write($1, $2, $3, $4)", [
+            workspace,
+            "APPROVE",
+            JSON.stringify({ id: txSponsor }),
+            randomUUID(),
+          ]);
+          await db.query("select public.finance_write($1, $2, $3, $4)", [
+            workspace,
+            "APPROVE",
+            JSON.stringify({ id: txApprovedExp }),
+            randomUUID(),
+          ]);
+          await db.query("commit");
+
+          // Muat ulang /workspace setelah seed agar strip Ringkasan Eksekutif tampil dengan angka nyata untuk pratinjau UI
+          await page.reload({ waitUntil: "networkidle" });
+          await page.screenshot({ path: "test-results/layout/preview-02-workspace-hub.png", fullPage: true, timeout: 8000 });
         }
 
         // 1. Workspace Overview
@@ -267,6 +453,9 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.getByRole("link", { name: "DEMO Audit Matrix" }).click();
         });
         allResults.push(overview);
+        if (actor.key === "KADIV") {
+          await page.screenshot({ path: "test-results/layout/preview-03-org-overview.png", fullPage: true, timeout: 8000 });
+        }
 
         // Bukti mekanis Point 1: ukur posisi Y tiap tautan sidebar sebelum vs sesudah hover pada KADIV
         if (actor.key === "KADIV") {
@@ -303,6 +492,9 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
         } else {
           await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toBeVisible();
         }
+        if (actor.key === "KADIV") {
+          await page.screenshot({ path: "test-results/layout/preview-04-finance.png", fullPage: true, timeout: 8000 });
+        }
 
         // 3. Event Hub
         const eventHub = await auditStep(page, actor.key, "event-hub", /DEMO Audit Event/, async () => {
@@ -311,30 +503,48 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.getByRole("list").getByRole("link", { name: /DEMO Audit Event/ }).click();
         });
         allResults.push(eventHub);
+        if (actor.key === "KADIV") {
+          await page.screenshot({ path: "test-results/layout/preview-05-event-hub.png", fullPage: true, timeout: 8000 });
+        }
 
         // 4. Dokumen & Sheets
         const docs = await auditStep(page, actor.key, "docs", /Dokumen/, async () => {
           await rail.getByRole("link", { name: "Dokumen" }).click();
         });
         allResults.push(docs);
+        if (actor.key === "KADIV") {
+          await page.screenshot({ path: "test-results/layout/preview-06-docs.png", fullPage: true, timeout: 8000 });
+        }
 
         // 5. Pengumuman & Feed
         const feed = await auditStep(page, actor.key, "feed", /Pengumuman/, async () => {
           await rail.getByRole("link", { name: "Pengumuman" }).click();
         });
         allResults.push(feed);
+        if (actor.key === "KADIV") {
+          await page.screenshot({ path: "test-results/layout/preview-07-feed.png", fullPage: true, timeout: 8000 });
+        }
 
         // 6. Koordinasi & Estafet
         const ops = await auditStep(page, actor.key, "ops", /Koordinasi/, async () => {
           await rail.getByRole("link", { name: "Koordinasi" }).click();
         });
         allResults.push(ops);
+        if (actor.key === "KADIV") {
+          await page.screenshot({ path: "test-results/layout/preview-08-ops.png", fullPage: true, timeout: 8000 });
+          await page.getByRole("tab", { name: /Sponsor/i }).click();
+          await page.waitForTimeout(150);
+          await page.screenshot({ path: "test-results/layout/preview-09-ops-sponsor.png", fullPage: true, timeout: 8000 });
+        }
 
         // 7. AI Copilot
         const copilot = await auditStep(page, actor.key, "copilot", /AI Copilot/, async () => {
           await rail.getByRole("link", { name: "AI Copilot" }).click();
         });
         allResults.push(copilot);
+        if (actor.key === "KADIV") {
+          await page.screenshot({ path: "test-results/layout/preview-10-copilot.png", fullPage: true, timeout: 8000 });
+        }
 
         // Bukti mekanis Isu #1: pastikan indikator loading tipis useLinkStatus benar-benar muncul saat
         // respons RSC tertahan singkat, tidak membuat halaman nge-blank, lalu hilang setelah selesai.
@@ -364,6 +574,15 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
           } finally {
             await page.unroute(`**/workspace/${workspace}/finance*`, delayHandler);
           }
+
+          // Pratinjau Mode Baca Offline PWA (snapshot Event Hub sudah tersimpan di localStorage) & tampilan mobile 390px
+          await page.goto("/offline.html", { waitUntil: "networkidle" });
+          await page.waitForTimeout(200);
+          await page.screenshot({ path: "test-results/layout/preview-11-offline.png", fullPage: true, timeout: 8000 });
+
+          await page.setViewportSize({ width: 390, height: 850 });
+          await page.goto(`/workspace/${workspace}`, { waitUntil: "networkidle" });
+          await page.screenshot({ path: "test-results/layout/preview-12-mobile-overview.png", fullPage: true, timeout: 8000 });
         }
       } finally {
         await context.close();

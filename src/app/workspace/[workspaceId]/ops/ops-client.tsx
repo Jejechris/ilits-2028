@@ -114,6 +114,7 @@ export function OpsClient({
   const [sponsorStatus, setSponsorStatus] = useState<DeliverableStatus>("BELUM");
   const [proofUrl, setProofUrl] = useState("");
   const [sponsorNote, setSponsorNote] = useState("");
+  const [sponsorTxId, setSponsorTxId] = useState("");
 
   const metrics = useMemo(() => computeOpsMetrics(overview), [overview]);
 
@@ -287,6 +288,7 @@ export function OpsClient({
     setSponsorStatus("BELUM");
     setProofUrl("");
     setSponsorNote("");
+    setSponsorTxId("");
   }
 
   function startEditSponsor(item: SponsorDeliverable) {
@@ -299,6 +301,7 @@ export function OpsClient({
     setSponsorStatus(item.status);
     setProofUrl(item.proof_url ?? "");
     setSponsorNote(item.note ?? "");
+    setSponsorTxId(item.transaction_id ?? "");
     setSponsorFormOpen(true);
   }
 
@@ -321,6 +324,7 @@ export function OpsClient({
         status: sponsorStatus,
         proof_url: proofUrl.trim() || null,
         note: sponsorNote.trim() || null,
+        transaction_id: sponsorTxId || null,
       },
       "sponsor-submit",
       sponsorId ? "Deliverables sponsor diperbarui." : "Deliverables sponsor ditambahkan.",
@@ -927,6 +931,19 @@ export function OpsClient({
                     ))}
                   </select>
                 </div>
+                {(overview.sponsor_incomes?.length ?? 0) > 0 && (
+                  <div className="field">
+                    <label htmlFor="sp-tx">Tautan pemasukan kas (opsional)</label>
+                    <select id="sp-tx" value={sponsorTxId} onChange={(e) => setSponsorTxId(e.target.value)}>
+                      <option value="">Tidak ditautkan ke kas</option>
+                      {(overview.sponsor_incomes ?? []).map((tx) => (
+                        <option key={tx.id} value={tx.id}>
+                          {tx.day} · {tx.note} ({formatRupiah(tx.amount)} · {tx.status})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
               <div className="field">
                 <label htmlFor="sp-obligation">Item kewajiban / deliverables</label>
@@ -984,6 +1001,14 @@ export function OpsClient({
                       </span>
                     </div>
 
+                    {item.has_linked_transaction && (
+                      <p className="ops-tx-chip">
+                        {item.transaction_note
+                          ? `Kas terhubung: ${item.transaction_note}${item.transaction_amount ? ` (${formatRupiah(item.transaction_amount)})` : ""}${item.transaction_status ? ` · ${item.transaction_status}` : ""}`
+                          : "Terhubung ke catatan pemasukan kas"}
+                      </p>
+                    )}
+
                     {item.note && <p className="ops-note">{item.note}</p>}
 
                     <div className="ops-card-foot">
@@ -1014,6 +1039,7 @@ export function OpsClient({
                                   status: nextStatus,
                                   proof_url: item.proof_url,
                                   note: item.note,
+                                  transaction_id: item.transaction_id ?? null,
                                 },
                                 `sp-next-${item.id}`,
                                 `Status ${item.sponsor_name} diubah ke ${deliverableStatusLabels[nextStatus]}.`,

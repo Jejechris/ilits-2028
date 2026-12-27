@@ -176,11 +176,14 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   if (snapshot.ops.sponsors.length === 0) {
     lines.push("_Belum ada deliverables sponsorship tercatat._");
   } else {
-    lines.push("| Sponsor | Paket / Tier | Kewajiban | PIC | Tenggat | Status | Bukti |");
-    lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+    lines.push("| Sponsor | Paket / Tier | Kewajiban | PIC | Tenggat | Status | Kas Terhubung | Bukti |");
+    lines.push("| --- | --- | --- | --- | --- | --- | --- | --- |");
     for (const s of snapshot.ops.sponsors) {
+      const txSummary = s.transaction_note
+        ? `${sanitizeCell(s.transaction_note)}${s.transaction_amount ? ` (${formatRupiah(s.transaction_amount)})` : ""}${s.transaction_status ? ` · ${s.transaction_status}` : ""}`
+        : "—";
       lines.push(
-        `| ${sanitizeCell(s.sponsor_name)} | ${sanitizeCell(s.tier_label)} | ${sanitizeCell(s.obligation)} | ${sanitizeCell(s.pic_name)} | ${s.due_date ?? "—"} | ${deliverableStatusLabels[s.status]} | ${s.proof_url ?? "—"} |`,
+        `| ${sanitizeCell(s.sponsor_name)} | ${sanitizeCell(s.tier_label)} | ${sanitizeCell(s.obligation)} | ${sanitizeCell(s.pic_name)} | ${s.due_date ?? "—"} | ${deliverableStatusLabels[s.status]} | ${txSummary} | ${s.proof_url ?? "—"} |`,
       );
     }
   }

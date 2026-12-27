@@ -10,6 +10,7 @@ const EMPTY_OVERVIEW: OpsOverview = {
   forda: [],
   permits: [],
   sponsors: [],
+  sponsor_incomes: [],
   sub_events: [],
 };
 

@@ -191,6 +191,59 @@
   background: white;
 }
 
+.docs-drafts-card {
+  display: grid;
+  gap: .75rem;
+  padding: .95rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--paper);
+}
+
+.docs-drafts-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .65rem;
+}
+
+.docs-draft-paste {
+  display: grid;
+  gap: .55rem;
+}
+
+.docs-draft-paste summary {
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 620;
+  color: var(--brand);
+}
+
+.docs-draft-list {
+  display: grid;
+  gap: .5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.docs-draft-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .55rem;
+  padding: .6rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .375rem;
+  background: var(--surface);
+}
+
+.docs-draft-item strong {
+  display: block;
+  font-size: .9rem;
+}
+
 /* Full-screen In-App Live Viewer Modal (Google Sheets / Drive / Canva) */
 .doc-modal-backdrop {
   position: fixed;

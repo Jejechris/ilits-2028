@@ -1,7 +1,13 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useMemo, useState, useTransition } from "react";
 import { DocViewerModal, type ViewerTarget } from "@/components/doc-viewer-modal";
+import { RouteLink } from "@/components/route-link";
+import {
+  extractTaskDraftsFromRows,
+  formatTaskDraftsChecklist,
+  parseTabularSheetText,
+} from "@/modules/copilot/sheet-tasks";
 import { buildGoogleEditUrl, buildGoogleEmbedUrl } from "@/modules/docs/google-url";
 import type { DocKind, DocPreviewResponse, DocResource } from "@/modules/docs/types";
 import { archiveDocResourceAction, saveDocResourceAction, type DocActionState } from "./actions";
@@ -36,6 +42,8 @@ export function DocsExplorer({
   const [selectedKind, setSelectedKind] = useState<DocKind>("DRIVE_FOLDER");
   const [archiveNotice, setArchiveNotice] = useState<DocActionState>(initialState);
   const [modalTarget, setModalTarget] = useState<ViewerTarget | null>(null);
+  const [pastedRowsText, setPastedRowsText] = useState("");
+  const [draftCopied, setDraftCopied] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function openPopupModal(item: DocResource) {
@@ -54,11 +62,37 @@ export function DocsExplorer({
   const filtered = filterKind === "ALL" ? resources : resources.filter((item) => item.kind === filterKind);
   const activeResource = resources.find((item) => item.id === selectedId) ?? null;
 
+  const sheetDrafts = useMemo(() => {
+    if (!preview || preview.resource.kind !== "SPREADSHEET") return [];
+    const sheetTitle = preview.sheet?.spreadsheetTitle || preview.resource.title;
+    if (preview.sheet && preview.sheet.rows.length > 0) {
+      return extractTaskDraftsFromRows(sheetTitle, preview.sheet.rows, 8);
+    }
+    if (pastedRowsText.trim()) {
+      return extractTaskDraftsFromRows(sheetTitle, parseTabularSheetText(pastedRowsText), 8);
+    }
+    return [];
+  }, [preview, pastedRowsText]);
+
+  async function copySheetDrafts() {
+    if (!preview || sheetDrafts.length === 0) return;
+    const text = formatTaskDraftsChecklist(preview.sheet?.spreadsheetTitle || preview.resource.title, sheetDrafts);
+    try {
+      await navigator.clipboard.writeText(text);
+      setDraftCopied(true);
+      window.setTimeout(() => setDraftCopied(false), 2000);
+    } catch {
+      setDraftCopied(false);
+    }
+  }
+
   async function openPreview(resource: DocResource) {
     setSelectedId(resource.id);
     setPreview(null);
     setPreviewError(null);
     setShowEmbed(false);
+    setPastedRowsText("");
+    setDraftCopied(false);
     setLoading(true);
     try {
       const response = await fetch(`/api/workspaces/${workspaceId}/docs/${resource.id}`, {
@@ -311,6 +345,64 @@ export function DocsExplorer({
                         ))}
                       </tbody>
                     </table>
+                  )}
+                </div>
+              )}
+
+              {preview.resource.kind === "SPREADSHEET" && (
+                <div className="docs-drafts-card">
+                  <div className="docs-drafts-head">
+                    <div>
+                      <strong>Ekstrak draft tugas dari rundown Sheet</strong>
+                      <p className="field-hint">
+                        Read-only tanpa auto-write ke Event Hub. Format kolom: Waktu · Kegiatan · Lokasi · PIC.
+                      </p>
+                    </div>
+                    <div className="docs-item-actions">
+                      {sheetDrafts.length > 0 && (
+                        <button type="button" className="secondary" onClick={copySheetDrafts}>
+                          {draftCopied ? "Checklist tersalin" : "Salin checklist"}
+                        </button>
+                      )}
+                      {activeResource?.sub_event_id && (
+                        <RouteLink
+                          className="plain-button"
+                          href={`/workspace/${workspaceId}/events/${activeResource.sub_event_id}`}
+                        >
+                          Buka Event Hub →
+                        </RouteLink>
+                      )}
+                    </div>
+                  </div>
+
+                  {(!preview.sheet || preview.sheet.rows.length === 0) && (
+                    <details className="docs-draft-paste">
+                      <summary>Tempel baris dari Google Sheets (TSV/CSV) untuk ekstrak cepat</summary>
+                      <div className="field">
+                        <label htmlFor="sheet-paste-input">Salin baris rundown dari Google Sheets lalu tempel di sini</label>
+                        <textarea
+                          id="sheet-paste-input"
+                          rows={4}
+                          value={pastedRowsText}
+                          onChange={(event) => setPastedRowsText(event.target.value)}
+                          placeholder={"Waktu\tKegiatan\tLokasi\tPIC\n07:30\tBriefing Panitia\tGraha ITS\tAcara"}
+                        />
+                      </div>
+                    </details>
+                  )}
+
+                  {sheetDrafts.length > 0 && (
+                    <ul className="docs-draft-list">
+                      {sheetDrafts.map((draft) => (
+                        <li key={draft.id} className="docs-draft-item">
+                          <span className="docs-badge">{draft.source}</span>
+                          <div>
+                            <strong>{draft.title}</strong>
+                            <p className="field-hint">{draft.meta}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               )}

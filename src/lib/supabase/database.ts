@@ -87,6 +87,19 @@ export interface Database {
         Returns: string;
       };
       workspace_claim_invites: { Args: Record<never, never>; Returns: number };
+      workspace_executive_overview: {
+        Args: Record<never, never>;
+        Returns: Array<{
+          workspace_id: string;
+          balance: string;
+          pending_finance_count: number;
+          pending_progress_count: number;
+          stations_total: number;
+          stations_ready: number;
+          tasks_total: number;
+          tasks_avg_progress: number;
+        }>;
+      };
       workspace_invites_list: { Args: { p_workspace: string }; Returns: WorkspaceInvite[] };
       workspace_invites_bulk_save: {
         Args: {
