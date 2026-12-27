@@ -351,8 +351,8 @@ test("Audit 4 jabatan x 7 modul: console, network/prefetch storm, loading/render
               name: "DEMO Prof. Keynote ITS",
               role: "Rektorat / Keynote Speaker",
               lo_name: "Dimas (LO)",
-              status: "ON_THE_WAY",
-              location: "Gerbang Utama Sukolilo",
+              status: "HOLDING_ROOM",
+              location: "Ruang VIP Graha ITS",
             }),
           ]);
           await db.query("select public.docs_save($1, $2)", [
