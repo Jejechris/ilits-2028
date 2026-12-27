@@ -31,7 +31,9 @@ export function LoginForm({
             <label htmlFor="code">Kode verifikasi</label>
             <input ref={code} id="code" name="code" inputMode="numeric" autoComplete="one-time-code"
               aria-invalid={Boolean(state.error)} aria-describedby="otp-hint" pattern="[0-9]{6}" maxLength={6} required />
-            <p id="otp-hint" className="field-hint">Masukkan enam digit dari email yang baru dikirim.</p>
+            <p id="otp-hint" className="field-hint">
+              Masukkan kode 6 digit dari email, atau klik langsung tautan masuk di email pada browser yang sama.
+            </p>
           </>
         ) : (
           <>

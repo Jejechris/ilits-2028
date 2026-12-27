@@ -29,9 +29,11 @@ export async function GET(request: Request) {
   }
 
   let verified = false;
+  let pkceMismatch = false;
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     verified = !error;
+    if (error && /code verifier|pkce/i.test(error.message)) pkceMismatch = true;
   } else if (tokenHash && rawType && ALLOWED_OTP_TYPES.has(rawType)) {
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: rawType });
     verified = !error;
@@ -40,7 +42,9 @@ export async function GET(request: Request) {
   if (!verified) {
     return redirectLoginError(
       request.url,
-      "Tautan verifikasi tidak valid atau sudah kedaluwarsa. Minta kode masuk baru.",
+      pkceMismatch
+        ? "Buka tautan masuk dari browser yang sama saat kamu meminta kode, atau minta tautan masuk baru."
+        : "Tautan verifikasi tidak valid atau sudah kedaluwarsa. Minta kode masuk baru.",
     );
   }
 
