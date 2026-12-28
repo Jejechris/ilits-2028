@@ -755,13 +755,18 @@ button.overview-stat .overview-stat-hint {
 .team .team-revoke summary, .team .team-danger { color: var(--danger); }
 .quick-links-row { display: flex; flex-wrap: wrap; gap: .625rem; }
 
-/* Responsif bertahap desktop menengah agar topbar tetap satu baris setinggi 4rem */
-@media (max-width: 82rem) {
+/* Responsif bertahap desktop menengah agar topbar tetap satu baris setinggi 4rem tanpa overflow */
+@media (max-width: 90rem) {
   .header-sep, .header-context { display: none; }
 }
 
-@media (max-width: 72rem) {
+@media (max-width: 76rem) {
   .header-status-chip { display: none; }
+}
+
+@media (max-width: 68rem) {
+  .cmd-trigger-text, .cmd-kbd { display: none; }
+  .cmd-trigger { padding-inline: .6rem; }
 }
 
 @media (max-width: 56rem) {
