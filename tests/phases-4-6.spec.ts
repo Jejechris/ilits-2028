@@ -1381,3 +1381,319 @@ test("Command Timeline & Laporan Kinerja: agregasi radar beban lintas divisi dan
   expect(staffReport.events.total_sub_events).toBe(1);
   expect(staffReport.forda.total_regions).toBe(1);
 });
+
+test("Notulensi Oprec Staff & Penilaian Kinerja Staff: blokir total Staff biasa, batasi keputusan & evaluasi ke Kasubdiv+, dan hitung shortlist Farewell Party", async () => {
+  const db = new Client({ connectionString, statement_timeout: 7000 });
+  await db.connect();
+
+  const execWs = randomUUID();
+  const divWs = randomUUID();
+  const subDivWs = randomUUID();
+  const subEvent = randomUUID();
+  const po = randomUUID();
+  const kasubdiv = randomUUID();
+  const staffAhli = randomUUID();
+  const staff = randomUUID();
+
+  try {
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Org Oprec', 'ORGANISASI', 'EXECUTIVE', null)",
+      [execWs],
+    );
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Divisi Acara Oprec', 'ORGANISASI', 'DIVISION', $2)",
+      [divWs, execWs],
+    );
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Sub-Divisi LO Oprec', 'ORGANISASI', 'SUB_DIVISION', $2)",
+      [subDivWs, divWs],
+    );
+    await db.query(
+      "insert into public.event_sub_events (id, workspace_id, name, event_date) values ($1, $2, 'DEMO Welcome Day LO', '2027-01-15')",
+      [subEvent, subDivWs],
+    );
+    for (const id of [po, kasubdiv, staffAhli, staff]) {
+      await db.query(
+        "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+        [id, `demo_oprec_${id}@student.its.ac.id`],
+      );
+    }
+    await db.query(
+      `insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
+       values
+         ($1, $4, 'ADMIN', 'PO', null),
+         ($3, $5, 'MEMBER', 'KASUBDIV', null),
+         ($3, $6, 'MEMBER', 'STAFF_AHLI', null),
+         ($3, $7, 'MEMBER', 'STAFF', $8)`,
+      [execWs, divWs, subDivWs, po, kasubdiv, staffAhli, staff, subEvent],
+    );
+  } finally {
+    await db.end();
+  }
+
+  // Catat 1 kehadiran rapat QR untuk STAFF agar meeting_checkins_count >= 1
+  const createdMeeting = (await asUser(kasubdiv, "select public.meeting_create($1) as result", [
+    JSON.stringify({
+      workspace_id: subDivWs,
+      title: "DEMO Rapat Pra-Event Sub-Divisi LO",
+      agenda: "Persiapan alur briefing LO dan penilaian kinerja.",
+      location: "Ruang Rapat SCC Lt. 3",
+      starts_at: "2027-01-12T19:00",
+    }),
+  ])) as { id: string; checkin_code: string };
+  expect(createdMeeting.checkin_code).toMatch(/^[A-Z0-9]{6}$/);
+
+  const staffCheckin = (await asUser(staff, "select public.meeting_checkin($1, $2) as result", [
+    createdMeeting.checkin_code,
+    "Hadir tepat waktu rapat pra-event LO",
+  ])) as { meeting_id: string };
+  expect(staffCheckin.meeting_id).toBe(createdMeeting.id);
+
+  // 1. STAFF biasa mencoba memanggil recruitment_overview(), recruitment_candidate_save(),
+  //    dan staff_evaluation_save() -> SEMUA WAJIB ditolak (42501)
+  await expect(
+    asUser(staff, "select public.recruitment_overview(null) as result", []),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  await expect(
+    asUser(staff, "select public.recruitment_candidate_save($1) as result", [
+      JSON.stringify({
+        target_workspace_id: subDivWs,
+        full_name: "DEMO Kandidat Ilegal Staff",
+        stage: "SCREENING",
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  await expect(
+    asUser(staff, "select public.staff_evaluation_save($1) as result", [
+      JSON.stringify({
+        workspace_id: subDivWs,
+        staff_user_id: staffAhli,
+        period: "PRA_EVENT",
+        attendance_score: 5,
+        delivery_score: 5,
+        initiative_score: 5,
+        communication_score: 5,
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // 2. STAFF_AHLI berhasil menyimpan notulensi kandidat Oprec tahap INTERVIEW
+  const candidateId = (await asUser(staffAhli, "select public.recruitment_candidate_save($1) as result", [
+    JSON.stringify({
+      target_workspace_id: subDivWs,
+      full_name: "DEMO Nabila Calon Staff",
+      nrp: "5025261099",
+      department: "Teknik Informatika",
+      batch_year: "2026",
+      portfolio_url: "https://drive.google.com/file/d/1DemoOprecCv01/view",
+      stage: "INTERVIEW",
+      interview_at: "2027-01-05T19:30",
+      recommendation: "STRONGLY_RECOMMEND",
+      score_commitment: 5,
+      score_skill: 4,
+      minutes_notes: "Sangat siap berkomitmen penuh dan memiliki pengalaman LO kampus.",
+      strengths: "Komunikatif, cepat beradaptasi, dan tertib administrasi.",
+    }),
+  ])) as string;
+  expect(candidateId).toBeTruthy();
+
+  // STAFF_AHLI DITOLAK (42501) saat mencoba menetapkan tahap ACCEPTED
+  await expect(
+    asUser(staffAhli, "select public.recruitment_candidate_save($1) as result", [
+      JSON.stringify({
+        id: candidateId,
+        target_workspace_id: subDivWs,
+        full_name: "DEMO Nabila Calon Staff",
+        stage: "ACCEPTED",
+        score_commitment: 5,
+        score_skill: 4,
+        minutes_notes: "Percobaan penetapan keputusan akhir oleh Staff Ahli.",
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // STAFF_AHLI DITOLAK (42501) saat mencoba memanggil staff_evaluation_save()
+  await expect(
+    asUser(staffAhli, "select public.staff_evaluation_save($1) as result", [
+      JSON.stringify({
+        workspace_id: subDivWs,
+        staff_user_id: staff,
+        period: "PRA_EVENT",
+        attendance_score: 5,
+        delivery_score: 4,
+        initiative_score: 4,
+        communication_score: 5,
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // STAFF_AHLI menerima can_evaluate_staff: false, evaluations: [], farewell_shortlist: []
+  const saOverview = (await asUser(staffAhli, "select public.recruitment_overview(null) as result", [])) as {
+    can_decide_oprec: boolean;
+    can_evaluate_staff: boolean;
+    candidates: Array<{ id: string; stage: string; avg_score: number | null }>;
+    evaluable_staff: unknown[];
+    evaluations: unknown[];
+    farewell_shortlist: unknown[];
+  };
+  expect(saOverview.can_decide_oprec).toBe(false);
+  expect(saOverview.can_evaluate_staff).toBe(false);
+  expect(saOverview.evaluable_staff).toEqual([]);
+  expect(saOverview.evaluations).toEqual([]);
+  expect(saOverview.farewell_shortlist).toEqual([]);
+  expect(saOverview.candidates).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: candidateId,
+        stage: "INTERVIEW",
+        avg_score: 4.5,
+      }),
+    ]),
+  );
+
+  // 3. KASUBDIV menetapkan keputusan ACCEPTED pada kandidat Oprec tersebut (avg_score terhitung benar)
+  const decidedId = (await asUser(kasubdiv, "select public.recruitment_candidate_save($1) as result", [
+    JSON.stringify({
+      id: candidateId,
+      target_workspace_id: subDivWs,
+      full_name: "DEMO Nabila Calon Staff",
+      nrp: "5025261099",
+      department: "Teknik Informatika",
+      batch_year: "2026",
+      portfolio_url: "https://drive.google.com/file/d/1DemoOprecCv01/view",
+      stage: "ACCEPTED",
+      recommendation: "STRONGLY_RECOMMEND",
+      score_commitment: 5,
+      score_communication: 5,
+      score_skill: 4,
+      score_teamwork: 5,
+      minutes_notes: "Lolos wawancara akhir dan siap bergabung ke Sub-Divisi LO.",
+      decision_note: "Diterima sebagai Staff LO ILITS 2028.",
+    }),
+  ])) as string;
+  expect(decidedId).toBe(candidateId);
+
+  // KASUBDIV gagal menilai dirinya sendiri
+  await expect(
+    asUser(kasubdiv, "select public.staff_evaluation_save($1) as result", [
+      JSON.stringify({
+        workspace_id: subDivWs,
+        staff_user_id: kasubdiv,
+        period: "PRA_EVENT",
+        attendance_score: 5,
+        delivery_score: 5,
+        initiative_score: 5,
+        communication_score: 5,
+      }),
+    ]),
+  ).rejects.toThrow(/menilai dirinya sendiri/i);
+
+  // KASUBDIV berhasil menginput penilaian kinerja STAFF
+  const evalId = (await asUser(kasubdiv, "select public.staff_evaluation_save($1) as result", [
+    JSON.stringify({
+      workspace_id: subDivWs,
+      staff_user_id: staff,
+      period: "PRA_EVENT",
+      attendance_score: 5,
+      delivery_score: 5,
+      initiative_score: 4,
+      communication_score: 5,
+      appreciation_note: "Sangat disiplin hadir rapat QR dan cepat menuntaskan briefing pos.",
+      improvement_note: "Pertahankan inisiatif laporan progres mingguan.",
+      farewell_nominee: true,
+      farewell_award_tag: "Best Staff Divisi",
+    }),
+  ])) as string;
+  expect(evalId).toBeTruthy();
+
+  // KASUBDIV menerima evaluations, evaluable_staff (meeting_checkins_count >= 1),
+  // dan farewell_shortlist yang memuat STAFF tersebut dengan nominee_votes: 1
+  const kasubdivOverview = (await asUser(kasubdiv, "select public.recruitment_overview(null) as result", [])) as {
+    can_decide_oprec: boolean;
+    can_evaluate_staff: boolean;
+    candidates: Array<{ id: string; stage: string; avg_score: number | null }>;
+    evaluable_staff: Array<{ user_id: string; workspace_id: string; meeting_checkins_count: number }>;
+    evaluations: Array<{
+      id: string;
+      staff_user_id: string;
+      period: string;
+      avg_score: number;
+      farewell_nominee: boolean;
+      farewell_award_tag: string | null;
+      meeting_checkins_count: number;
+    }>;
+    farewell_shortlist: Array<{
+      staff_user_id: string;
+      eval_count: number;
+      avg_total: number;
+      nominee_votes: number;
+      award_tags: string[];
+      meeting_checkins_count: number;
+    }>;
+  };
+  expect(kasubdivOverview.can_decide_oprec).toBe(true);
+  expect(kasubdivOverview.can_evaluate_staff).toBe(true);
+  expect(kasubdivOverview.candidates).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: candidateId,
+        stage: "ACCEPTED",
+        avg_score: 4.75,
+      }),
+    ]),
+  );
+
+  const staffRow = kasubdivOverview.evaluable_staff.find((s) => s.user_id === staff);
+  expect(staffRow).toBeDefined();
+  expect(staffRow!.meeting_checkins_count).toBeGreaterThanOrEqual(1);
+
+  expect(kasubdivOverview.evaluations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: evalId,
+        staff_user_id: staff,
+        period: "PRA_EVENT",
+        avg_score: 4.75,
+        farewell_nominee: true,
+        farewell_award_tag: "Best Staff Divisi",
+      }),
+    ]),
+  );
+  expect(kasubdivOverview.farewell_shortlist).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        staff_user_id: staff,
+        eval_count: 1,
+        avg_total: 4.75,
+        nominee_votes: 1,
+        award_tags: ["Best Staff Divisi"],
+      }),
+    ]),
+  );
+
+  // Setelah evaluasi tersimpan, STAFF_AHLI tetap terisolasi total dari evaluations & farewell_shortlist
+  const saOverviewAfter = (await asUser(staffAhli, "select public.recruitment_overview(null) as result", [])) as {
+    can_evaluate_staff: boolean;
+    evaluations: unknown[];
+    farewell_shortlist: unknown[];
+  };
+  expect(saOverviewAfter.can_evaluate_staff).toBe(false);
+  expect(saOverviewAfter.evaluations).toEqual([]);
+  expect(saOverviewAfter.farewell_shortlist).toEqual([]);
+
+  // PO melihat rekap cascading lintas unit termasuk shortlist Farewell Party
+  const poOverview = (await asUser(po, "select public.recruitment_overview(null) as result", [])) as {
+    is_executive: boolean;
+    can_evaluate_staff: boolean;
+    farewell_shortlist: Array<{ staff_user_id: string; nominee_votes: number }>;
+  };
+  expect(poOverview.is_executive).toBe(true);
+  expect(poOverview.can_evaluate_staff).toBe(true);
+  expect(poOverview.farewell_shortlist).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ staff_user_id: staff, nominee_votes: 1 }),
+    ]),
+  );
+});

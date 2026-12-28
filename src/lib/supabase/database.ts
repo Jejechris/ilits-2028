@@ -6,6 +6,7 @@ import type { FeedItem, FeedKind, GlobalFeedResponse } from "@/modules/feed/type
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 import type { HandoffSnapshot, OpsEntity, OpsOverview } from "@/modules/ops/types";
 import type { MeetingsListResponse } from "@/modules/meetings/types";
+import type { RecruitmentOverviewResponse } from "@/modules/recruitment/types";
 import type { OrgDirectoryUnit, RequestNotifyContext, ServiceRequestsListResponse } from "@/modules/requests/types";
 import type { CommandTimelineResponse, OrgPerformanceReport } from "@/modules/timeline/types";
 
@@ -245,6 +246,18 @@ export interface Database {
       org_performance_report: {
         Args: Record<never, never>;
         Returns: OrgPerformanceReport;
+      };
+      recruitment_overview: {
+        Args: { p_workspace?: string | null };
+        Returns: RecruitmentOverviewResponse;
+      };
+      recruitment_candidate_save: {
+        Args: { p_input: Record<string, unknown> };
+        Returns: string;
+      };
+      staff_evaluation_save: {
+        Args: { p_input: Record<string, unknown> };
+        Returns: string;
       };
       ops_overview: { Args: { p_workspace: string }; Returns: OpsOverview };
       ops_save: {

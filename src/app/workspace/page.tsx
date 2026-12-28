@@ -214,6 +214,7 @@ export default async function WorkspacePage() {
   );
 
   const canSeeOrgFinance = orgWorkspaces.some((w) => w.can_access_finance);
+  const canAccessRecruitment = orgWorkspaces.some((w) => w.position !== "STAFF" && w.position !== "OWNER");
   const financeOrgCount = orgWorkspaces.filter((w) => w.can_access_finance).length;
   const totalBalance = sumDecimalStrings(
     orgWorkspaces
@@ -533,6 +534,19 @@ export default async function WorkspacePage() {
               </svg>
               <span>Laporan Kinerja</span>
             </RouteLink>
+            {canAccessRecruitment && (
+              <RouteLink
+                href="/workspace/recruitment"
+                className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
+              >
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="m16 11 2 2 4-4" />
+                </svg>
+                <span>Oprec &amp; Penilaian</span>
+              </RouteLink>
+            )}
           </div>
         </nav>
       )}

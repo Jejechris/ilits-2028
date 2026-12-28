@@ -480,6 +480,22 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               starts_at: "2027-01-14T19:00",
             }),
           ]);
+          await db.query("select public.recruitment_candidate_save($1)", [
+            JSON.stringify({
+              target_workspace_id: workspace,
+              full_name: "DEMO Kandidat Oprec Audit",
+              nrp: "5025261001",
+              department: "Teknik Informatika",
+              batch_year: "2026",
+              stage: "INTERVIEW",
+              recommendation: "RECOMMEND",
+              score_commitment: 5,
+              score_communication: 4,
+              score_skill: 4,
+              score_teamwork: 5,
+              minutes_notes: "Uji tampilan notulensi wawancara Oprec pada audit UI.",
+            }),
+          ]);
           await db.query("commit");
 
           // Setujui pemasukan sponsor & DP venue lewat admin kedua (maker-checker) agar grafik kas & saldo terisi
@@ -703,7 +719,11 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             await page.unroute(`**/workspace/${workspace}/finance*view=laporan*`, delayHandler);
           }
 
-          // 8–12. Halaman Lintas Divisi untuk PO (0 error, 0 failed request, 0px overflow)
+          // 8–13. Halaman Lintas Divisi untuk PO (0 error, 0 failed request, 0px overflow)
+          await expect(
+            page.getByRole("navigation", { name: "Menu lintas divisi" }).getByRole("link", { name: /Oprec & Penilaian/i }),
+          ).toHaveCount(1);
+
           const announcementsPo = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
             await page.goto("/workspace/announcements");
           });
@@ -730,6 +750,11 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           allResults.push(reportsPo);
           await expect(page.getByText("Kesehatan Kas & Realisasi Anggaran")).toBeVisible();
 
+          const recruitmentPo = await auditStep(page, actor.key, "recruitment", /Oprec & Penilaian Staff/, async () => {
+            await page.goto("/workspace/recruitment");
+          });
+          allResults.push(recruitmentPo);
+
           // Pratinjau Mode Baca Offline PWA (snapshot Event Hub sudah tersimpan di localStorage) & tampilan mobile 390px
           await page.goto("/offline.html", { waitUntil: "networkidle" });
           await page.waitForTimeout(200);
@@ -738,8 +763,21 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.setViewportSize({ width: 390, height: 850 });
           await page.goto(`/workspace/${workspace}`, { waitUntil: "networkidle" });
           await page.screenshot({ path: "test-results/layout/preview-12-mobile-overview.png", fullPage: true, timeout: 8000 });
+        } else if (actor.key === "KASUBDIV") {
+          await expect(
+            page.getByRole("navigation", { name: "Menu lintas divisi" }).getByRole("link", { name: /Oprec & Penilaian/i }),
+          ).toHaveCount(1);
+
+          const recruitmentKasubdiv = await auditStep(page, actor.key, "recruitment", /Oprec & Penilaian Staff/, async () => {
+            await page.goto("/workspace/recruitment");
+          });
+          allResults.push(recruitmentKasubdiv);
         } else if (actor.key === "STAFF") {
-          // 8–12. Halaman Lintas Divisi untuk Staff biasa (0 error, 0 failed request, 0px overflow, & isolasi Keuangan)
+          // Pastikan tautan Oprec & Penilaian tidak dirender di sidebar untuk Staff biasa
+          const globalRail = page.getByRole("navigation", { name: "Menu lintas divisi" });
+          await expect(globalRail.getByRole("link", { name: /Oprec & Penilaian/i })).toHaveCount(0);
+
+          // 8–13. Halaman Lintas Divisi untuk Staff biasa (0 error, 0 failed request, 0px overflow, isolasi Keuangan & Oprec)
           const announcementsStaff = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
             await page.goto("/workspace/announcements");
           });
@@ -765,6 +803,14 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           });
           allResults.push(reportsStaff);
           await expect(page.getByText("Kesehatan Kas & Realisasi Anggaran")).toHaveCount(0);
+
+          // Navigasi langsung ke /workspace/recruitment oleh Staff biasa wajib redirect bersih ke /workspace
+          const recruitmentBlockedStaff = await auditStep(page, actor.key, "recruitment-blocked", /Workspace panitia/, async () => {
+            await page.goto("/workspace/recruitment");
+          });
+          allResults.push(recruitmentBlockedStaff);
+          expect(new URL(page.url()).pathname).toBe("/workspace");
+          await expect(page.getByRole("link", { name: /Oprec & Penilaian/i })).toHaveCount(0);
         }
       } finally {
         await context.close();

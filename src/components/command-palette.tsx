@@ -16,18 +16,25 @@ type WorkspaceNavScope = {
   personal: boolean;
   hasMembers: boolean;
   hasFinance: boolean;
+  hasRecruitment: boolean;
 };
 
-const RESERVED_WORKSPACE_SEGMENTS = new Set(["announcements", "requests", "meetings", "timeline", "reports"]);
+const RESERVED_WORKSPACE_SEGMENTS = new Set(["announcements", "requests", "meetings", "timeline", "reports", "recruitment"]);
 
 function readWorkspaceNavScope(): WorkspaceNavScope {
-  if (typeof document === "undefined") return { personal: false, hasMembers: false, hasFinance: false };
+  if (typeof document === "undefined") {
+    return { personal: false, hasMembers: false, hasFinance: false, hasRecruitment: false };
+  }
+  const hasRecruitment = Boolean(document.querySelector('a[href="/workspace/recruitment"]'));
   const nav = document.querySelector("nav.rail-nav");
-  if (!nav) return { personal: false, hasMembers: false, hasFinance: false };
+  if (!nav) {
+    return { personal: false, hasMembers: false, hasFinance: false, hasRecruitment };
+  }
   return {
     personal: nav.getAttribute("aria-label") === "Workspace personal",
     hasMembers: Boolean(nav.querySelector('a[href$="#anggota"]')),
     hasFinance: Boolean(nav.querySelector('a[href$="/finance"]')),
+    hasRecruitment,
   };
 }
 
@@ -67,6 +74,14 @@ function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope
       hint: "Scorecard data riil SLA, rapat, Forda & ekspor CSV/JSON",
       href: "/workspace/reports",
     },
+    ...(scope.hasRecruitment
+      ? [{
+          id: "recruitment",
+          label: "Oprec & Penilaian Staff",
+          hint: "Notulensi wawancara Oprec, evaluasi kinerja & shortlist Farewell Party",
+          href: "/workspace/recruitment",
+        }]
+      : []),
   ];
 
   if (!base) {
@@ -168,7 +183,12 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const [scope, setScope] = useState<WorkspaceNavScope>({ personal: false, hasMembers: false, hasFinance: false });
+  const [scope, setScope] = useState<WorkspaceNavScope>({
+    personal: false,
+    hasMembers: false,
+    hasFinance: false,
+    hasRecruitment: false,
+  });
   const [navigating, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();

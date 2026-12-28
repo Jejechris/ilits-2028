@@ -30,6 +30,7 @@ export default async function WorkspaceScopeLayout({ children, params }: {
           personal={membership.kind === "PERSONAL"}
           admin={can(membership, workspaceId, "workspace.manage")}
           finance={can(membership, workspaceId, "finance.summary")}
+          recruitment={membership.kind === "ORGANISASI" && membership.position !== "STAFF"}
         />
       </aside>
       <div className="workspace-content">{children}</div>

@@ -41,16 +41,19 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...props}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /><path d="M12 3v2M21 12h-2M12 19v2M5 12H3" /></svg>;
     case "reports":
       return <svg {...props}><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="6" rx=".75" /><rect x="12" y="8" width="3" height="10" rx=".75" /><rect x="17" y="5" width="3" height="13" rx=".75" /></svg>;
+    case "recruitment":
+      return <svg {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="m16 11 2 2 4-4" /></svg>;
     default:
       return <svg {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
   }
 }
 
-export function WorkspaceNav({ workspace, personal, admin, finance }: {
+export function WorkspaceNav({ workspace, personal, admin, finance, recruitment = false }: {
   workspace: string;
   personal: boolean;
   admin: boolean;
   finance: boolean;
+  recruitment?: boolean;
 }) {
   const pathname = usePathname();
   const base = `/workspace/${workspace}`;
@@ -66,6 +69,7 @@ export function WorkspaceNav({ workspace, personal, admin, finance }: {
   const isMeetings = pathname === "/workspace/meetings" || Boolean(pathname?.startsWith("/workspace/meetings/"));
   const isTimeline = pathname === "/workspace/timeline" || Boolean(pathname?.startsWith("/workspace/timeline/"));
   const isReports = pathname === "/workspace/reports" || Boolean(pathname?.startsWith("/workspace/reports/"));
+  const isRecruitment = pathname === "/workspace/recruitment" || Boolean(pathname?.startsWith("/workspace/recruitment/"));
 
   return (
     <div className="rail-nav-stack">
@@ -137,6 +141,14 @@ export function WorkspaceNav({ workspace, personal, admin, finance }: {
         >
           <NavIcon name="reports" /><span className="rail-label">Laporan Kinerja</span>
         </RouteLink>
+        {recruitment && (
+          <RouteLink
+            href="/workspace/recruitment"
+            aria-current={isRecruitment ? "page" : undefined}
+          >
+            <NavIcon name="recruitment" /><span className="rail-label">Oprec &amp; Penilaian</span>
+          </RouteLink>
+        )}
         <RailPinButton />
       </nav>
     </div>
