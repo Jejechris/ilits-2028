@@ -187,7 +187,6 @@
   padding-left: 4.5rem;
   min-height: calc(100svh - 4rem - 1px);
   position: relative;
-  transition: padding-left 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .workspace-rail {
@@ -392,9 +391,13 @@
   .workspace-rail:has(:focus-visible) .rail-context,
   .workspace-rail:has(.rail-switcher-select:focus) .rail-context {
     opacity: 1;
-    pointer-events: auto;
     background: rgba(8, 17, 32, .62);
     border-color: rgba(245, 241, 233, .14);
+  }
+  .workspace-rail:hover .rail-context[data-has-switcher="true"],
+  .workspace-rail:has(:focus-visible) .rail-context[data-has-switcher="true"],
+  .workspace-rail:has(.rail-switcher-select:focus) .rail-context[data-has-switcher="true"] {
+    pointer-events: auto;
   }
   .workspace-rail:hover .rail-label,
   .workspace-rail:has(:focus-visible) .rail-label,
@@ -808,7 +811,7 @@ button.overview-stat .overview-stat-hint {
     top: auto;
     left: auto;
     bottom: auto;
-    width: 100%;
+    width: auto;
     height: auto;
     min-height: 0;
     overflow: visible;
@@ -1095,11 +1098,6 @@ html[data-rail-pinned="true"] .rail-label,
   transform: none;
 }
 
-@media (max-width: 64rem) {
-  .cmd-trigger-text, .cmd-kbd { display: none; }
-  .cmd-trigger { min-height: 2.75rem; padding: .45rem .65rem; }
-}
-
 @media (max-width: 56rem) {
   .cmd-trigger-text, .cmd-kbd, .rail-pin-btn { display: none; }
   .cmd-trigger { min-height: 2.75rem; padding: .45rem; }
@@ -1117,7 +1115,7 @@ html[data-rail-pinned="true"] .rail-label,
     top: auto;
     left: auto;
     bottom: auto;
-    width: 100%;
+    width: auto;
     height: auto;
     min-height: 0;
     overflow: visible;
