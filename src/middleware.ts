@@ -12,6 +12,12 @@ export async function middleware(request: NextRequest) {
     || pathname.startsWith("/api/announcements/")
     || pathname === "/api/requests"
     || pathname.startsWith("/api/requests/")
+    || pathname === "/api/meetings"
+    || pathname.startsWith("/api/meetings/")
+    || pathname === "/api/timeline"
+    || pathname.startsWith("/api/timeline/")
+    || pathname === "/api/reports"
+    || pathname.startsWith("/api/reports/")
   ) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store");
@@ -46,6 +52,9 @@ export const config = {
     "/api/workspaces/:path*",
     "/api/announcements/:path*",
     "/api/requests/:path*",
+    "/api/meetings/:path*",
+    "/api/timeline/:path*",
+    "/api/reports/:path*",
     "/setup-password",
   ],
 };

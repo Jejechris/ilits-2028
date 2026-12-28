@@ -104,13 +104,35 @@ Halaman `/workspace/announcements` menyatukan pengumuman pusat organisasi dan pe
 - **Hak Terbit Eksekutif:** Hanya `PO` dan `BPH` pada workspace `EXECUTIVE` yang dapat menerbitkan pengumuman pusat (`is_global = true`). Percobaan penerbitan global oleh jabatan non-eksekutif ditolak di level database (`42501`).
 - **Jangkauan Seluruh Panitia & Konfirmasi Cepat:** Pengumuman pusat otomatis tampil bagi seluruh panitia pada organisasi yang sama—termasuk `STAFF` di `SUB_DIVISION` yang terisolasi dari workspace `EXECUTIVE`—baik di `/workspace/announcements` maupun `/workspace/[workspaceId]/feed`, lengkap dengan tombol konfirmasi terima satu klik (`feed_acknowledge_global`).
 
-## Request Lintas Divisi (`/workspace/requests`)
+## Request Lintas Divisi, SOP Checklist & Notifikasi WA Fonnte (`/workspace/requests`)
 
 Halaman `/workspace/requests` menyediakan kerangka kerja permintaan lintas unit siap-SOP (desain, publikasi, surat/perizinan, logistik, dana usaha, dukungan acara, website/IT, dan kebutuhan lainnya) beserta tautan brief dan hasil kerja Google Drive/Docs/Canva:
 
-- **Pengajuan Terbuka dalam Organisasi:** Seluruh anggota organisasi (`PO` s.d. `STAFF`) dapat mengirim request ke Divisi atau Sub-Divisi mana pun di organisasi yang sama melalui `POST /api/requests` (`service_request_create`).
+- **Pengajuan Terbuka & Template Checklist SOP per Kategori:** Seluruh anggota organisasi (`PO` s.d. `STAFF`) dapat mengirim request ke Divisi atau Sub-Divisi mana pun di organisasi yang sama melalui `POST /api/requests` (`service_request_create`), dilengkapi checklist SOP otomatis sesuai kategori (aturan lead-time H-7/H-5, ukuran/rasio, teks final, nomor surat, dll.) serta indikator SLA (`Sesuai SLA`, `Mendekati Tenggat H-2`, `Lewat SLA`).
 - **Isolasi Approval Eksklusif Divisi Tujuan:** Keputusan `Setujui` (`APPROVE`) dan `Tolak` (`REJECT` dengan alasan wajib) melalui `PATCH /api/requests/[requestId]` (`service_request_transition`) dibatasi ketat di level database (`42501`) hanya untuk pimpinan langsung divisi/sub-divisi tujuan terkait (`KADIV`, `WAKADIV`, `KASUBDIV`, `WAKASUBDIV`, atau `KADIV`/`WAKADIV` divisi induk untuk Sub-Divisi). `PO` dan `BPH` memiliki tab **Pantauan Semua Divisi** secara read-only + komentar diskusi tanpa dapat menyetujui request atas nama divisi lain.
-- **Alur Eksekusi & Jejak Audit:** Anggota unit tujuan (`STAFF_AHLI` ke atas) memproses request dari `APPROVED` → `IN_PROGRESS` (`Mulai Kerjakan`) → `COMPLETED` (`Tandai Selesai` + tautan hasil kerja), pemohon dapat membatalkan request yang masih `PENDING`, dan setiap transisi beserta diskusi tersimpan di jejak audit kronologis.
+- **Alur Eksekusi, Batas Revisi Maksimal 2× & Notifikasi WA Fonnte Searah:** Anggota unit tujuan (`STAFF_AHLI` ke atas) memproses request dari `APPROVED` → `IN_PROGRESS` → `COMPLETED` (+ tautan hasil kerja). Pemohon atau PO/BPH dapat meminta revisi (`REQUEST_REVISION` → `RESUBMIT`) hingga batas SOP (`max_revisions`, default `2×`) yang ditegakkan di database, sementara perubahan status dapat memicu notifikasi searah WhatsApp via Fonnte (bila `FONNTE_TOKEN` dikonfigurasi) dan dicatat di jejak audit `NOTIFIED_WA`.
+
+## Rapat QR & Notulensi Terhubung (`/workspace/meetings`)
+
+Halaman `/workspace/meetings` dan API `/api/meetings` mengelola rapat kepanitiaan secara tertib tanpa daftar hadir manual:
+
+- **Presensi Kode 6-Digit & QR Rapat:** Jabatan `STAFF_AHLI` ke atas membuat sesi rapat (`meeting_create`) yang menghasilkan kode presensi unik 6 karakter + QR cepat. Seluruh panitia organisasi dapat melakukan check-in mandiri (`meeting_checkin`) dengan catatan singkat selama sesi dibuka; setelah ditutup (`checkin_open = false`), presensi susulan otomatis ditolak.
+- **Notulensi Markdown & Tindak Lanjut Terhubung:** Pengelola rapat memperbarui notulensi dan daftar *action items* (`meeting_update`, ditolak `42501` bagi `STAFF` biasa), lengkap dengan penanggung jawab, tenggat, dan tautan konversi langsung ke Request Lintas Divisi.
+
+## Command Timeline, Radar Beban Kerja & Peta Interaktif Forda (`/workspace/timeline`)
+
+Halaman `/workspace/timeline` dan API `GET /api/timeline` (`org_command_timeline`) menyatukan pengawasan jadwal, beban kerja, dan sebaran regional dalam tiga tab:
+
+- **Radar Beban Kerja & Deteksi Bentrok (Collision Detector):** Mengelompokkan tenggat Senin–Minggu (`detectTimelineCollisions`) untuk menyorot pekan bentrok (≥ 3 tenggat atau ≥ 2 divisi bertabrakan), disertai radar skor beban kerja tiap Divisi/Sub-Divisi (`Ringan`, `Terjaga`, `Padat`, `Overload · Perlu Bantuan`).
+- **Linimasa Terpadu Lintas Divisi:** Menggabungkan jadwal Sub-Event, Perizinan 39 HMD, Deliverables Sponsor, dan Request Divisi aktif dalam urutan kronologis dengan filter jenis, filter lewat tenggat, dan tautan langsung ke modul terkait.
+- **Peta Interaktif Kesiapan Forda Indonesia:** Visualisasi peta Nusantara berbasis kode wilayah provinsi (`ops_core.forda_regions.province_code`) yang menampilkan sebaran korwil Forda, status izin sekolah, realisasi peserta terkonfirmasi vs target, dan status subsidi secara real-time (juga tersedia di tab Forda pada `/workspace/[workspaceId]/ops`).
+
+## Laporan Kinerja Data Riil (`/workspace/reports`)
+
+Halaman `/workspace/reports` dan API `GET /api/reports` (`org_performance_report`) menyajikan scorecard kinerja otomatis berbasis transaksi dan eksekusi nyata:
+
+- **Scorecard Operasional & Grafik SVG:** Menampilkan ketepatan SLA on-time, rasio penyelesaian, rata-rata waktu penyelesaian (jam), rasio revisi, grafik batang SVG per Divisi & per Kategori, kesiapan pos & tugas Event Hub, tata kelola rapat QR, serta progres Forda, 39 HMD, dan Deliverables Sponsor.
+- **Isolasi Keuangan & Ekspor LPJ / Estafet 2029:** Blok **Kesehatan Kas & Realisasi Anggaran** hanya dirender bila `can_see_finance === true` (`KASUBDIV`/`WAKASUBDIV` ke atas); `STAFF_AHLI` dan `STAFF` menerima `finance: null` dan tampilan khusus operasional. Tersedia tombol **Unduh CSV Kinerja** (UTF-8 BOM anti-formula-injection siap Excel/Sheets) dan **Unduh JSON Snapshot** bebas PII untuk arsip Estafet 2029.
 
 ## Navigasi Fixed Sidebar Desktop
 

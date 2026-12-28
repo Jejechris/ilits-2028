@@ -206,7 +206,27 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   }
   lines.push("");
 
-  // 8. Daftar Tindak Lanjut Estafet
+  // 8. Ringkasan Request Lintas Divisi & Rapat Koordinasi
+  const requestsSummary = snapshot.requests_summary;
+  const meetingsSummary = snapshot.meetings_summary;
+  const reqTotal = requestsSummary?.total_incoming ?? 0;
+  const reqCompleted = requestsSummary?.completed_incoming ?? 0;
+  const reqRevised = requestsSummary?.revised_incoming ?? 0;
+  const reqPending = Math.max(0, reqTotal - reqCompleted);
+  const reqRate = reqTotal > 0 ? Math.round((reqCompleted / reqTotal) * 100) : 0;
+  const totalMeetings = meetingsSummary?.total_meetings ?? 0;
+  const totalAttendances = meetingsSummary?.total_attendances ?? 0;
+
+  lines.push("## 8. Ringkasan Request Lintas Divisi & Rapat Koordinasi");
+  lines.push("");
+  lines.push(
+    `- **Request layanan lintas divisi (masuk):** ${reqTotal} total · ${reqCompleted} selesai${reqTotal > 0 ? ` (${reqRate}%)` : ""} · ${reqRevised} pernah direvisi`,
+  );
+  lines.push(`- **Rapat koordinasi tercatat:** ${totalMeetings} sesi rapat`);
+  lines.push(`- **Total kehadiran rapat tercatat:** ${totalAttendances} kehadiran`);
+  lines.push("");
+
+  // 9. Daftar Tindak Lanjut Estafet
   const openItems: string[] = [];
   if (pendingTx > 0) openItems.push(`Selesaikan ${pendingTx} transaksi kas yang masih berstatus PENDING sebelum tutup buku LPJ.`);
   const unissuedPermits = snapshot.ops.permits.filter((item) => item.stage !== "TERBIT").length;
@@ -215,8 +235,11 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   if (openSponsors > 0) openItems.push(`Lengkapi bukti eksekusi untuk ${openSponsors} deliverables sponsor yang belum selesai.`);
   const unapprovedForda = snapshot.ops.forda.filter((item) => item.school_permit_status !== "APPROVED").length;
   if (unapprovedForda > 0) openItems.push(`Follow up izin sekolah pada ${unapprovedForda} Forda/daerah.`);
+  if (requestsSummary && reqPending > 0) {
+    openItems.push(`Selesaikan ${reqPending} request layanan lintas divisi yang masih belum tuntas.`);
+  }
 
-  lines.push("## 8. Catatan Tindak Lanjut untuk Estafet 2029");
+  lines.push("## 9. Catatan Tindak Lanjut untuk Estafet 2029");
   lines.push("");
   if (openItems.length === 0) {
     lines.push("- Seluruh item audit kas, perizinan, sponsor, dan Forda sudah tuntas. Siap diarsipkan ke folder Google Drive LPJ resmi.");

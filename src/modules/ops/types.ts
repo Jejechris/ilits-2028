@@ -10,6 +10,7 @@ export type OpsEntity = "FORDA" | "PERMIT" | "SPONSOR";
 export interface FordaRegion {
   id: string;
   region_name: string;
+  province_code?: string | null;
   coordinator: string;
   school_permit_status: FordaPermitStatus;
   target_participants: number;
@@ -128,6 +129,15 @@ export interface HandoffSnapshot {
     forda: Array<Omit<FordaRegion, "id" | "updated_by" | "updated_at">>;
     permits: Array<Omit<PermitItem, "id" | "sub_event_id" | "updated_by" | "updated_at">>;
     sponsors: Array<Omit<SponsorDeliverable, "id" | "updated_by" | "updated_at">>;
+  };
+  requests_summary?: {
+    total_incoming: number;
+    completed_incoming: number;
+    revised_incoming: number;
+  };
+  meetings_summary?: {
+    total_meetings: number;
+    total_attendances: number;
   };
   feed: {
     total_items: number;

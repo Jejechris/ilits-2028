@@ -486,6 +486,57 @@ export default async function WorkspacePage() {
         </section>
       )}
 
+      {!error && orgWorkspaces.length > 0 && (
+        <nav
+          aria-label="Pusat Modul Lintas Divisi"
+          className="mb-5 box-border flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-xl)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 shadow-[var(--elevation-sm)]"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+            <span className="text-xs font-bold tracking-[0.04em] uppercase text-[var(--muted)]">
+              Pusat Modul Lintas Divisi
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <RouteLink
+              href="/workspace/meetings"
+              className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
+            >
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2" />
+              </svg>
+              <span>Rapat QR &amp; Notulensi</span>
+            </RouteLink>
+            <RouteLink
+              href="/workspace/timeline"
+              className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
+            >
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3.5 2" />
+                <path d="M12 3v2M21 12h-2M12 19v2M5 12H3" />
+              </svg>
+              <span>Timeline &amp; Radar Beban</span>
+            </RouteLink>
+            <RouteLink
+              href="/workspace/reports"
+              className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
+            >
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 3v18h18" />
+                <rect x="7" y="12" width="3" height="6" rx=".75" />
+                <rect x="12" y="8" width="3" height="10" rx=".75" />
+                <rect x="17" y="5" width="3" height="13" rx=".75" />
+              </svg>
+              <span>Laporan Kinerja</span>
+            </RouteLink>
+          </div>
+        </nav>
+      )}
+
       {showUnitSpotlight && primaryOrg && (
         <section className="hub-unit-spotlight" aria-label="Fokus penugasan unit aktif">
           <div className="hub-spotlight-copy">

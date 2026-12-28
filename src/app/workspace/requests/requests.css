@@ -371,6 +371,100 @@
   background: var(--brand);
 }
 
+/* Status Bar Notifikasi WA Fonnte 1-Arah */
+.req-fonnte-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem .85rem;
+  padding: .6rem .85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: .82rem;
+  min-width: 0;
+}
+
+.req-fonnte-strip[data-configured="true"] {
+  border-color: #b5dccd;
+  background: #edf7f3;
+}
+
+.req-fonnte-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.req-fonnte-chip strong {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.req-fonnte-dot {
+  width: .52rem;
+  height: .52rem;
+  border-radius: 9999px;
+  background: #b45309;
+  flex-shrink: 0;
+}
+
+.req-fonnte-strip[data-configured="true"] .req-fonnte-dot {
+  background: var(--success);
+  box-shadow: 0 0 0 3px rgba(15, 110, 86, .16);
+}
+
+.req-fonnte-note {
+  color: var(--muted);
+  font-size: .8rem;
+  line-height: 1.4;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Quick Filter Peringatan SLA */
+.req-sla-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  border-color: #e2b87a;
+  background: var(--warning-surface);
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.req-sla-quick-btn:hover:not(:disabled) {
+  border-color: #c26d0a;
+  background: #fde5b8;
+}
+
+.req-sla-quick-btn[data-active="true"] {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fffdfa;
+}
+
+.req-sla-quick-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  padding: .04rem .38rem;
+  border-radius: 9999px;
+  background: rgba(161, 82, 10, .14);
+  font-size: .74rem;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+
+.req-sla-quick-btn[data-active="true"] .req-sla-quick-count {
+  background: rgba(255, 253, 250, .24);
+  color: #fffdfa;
+}
+
 /* Governance Banner Khusus PO/BPH */
 .req-exec-banner {
   display: flex;
@@ -498,6 +592,201 @@
   padding-top: .25rem;
 }
 
+/* Prefill Banner dari Notulensi Rapat */
+.req-prefill-banner {
+  padding: .7rem .9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #c5d7f2;
+  border-left: 3px solid var(--brand);
+  background: var(--info-surface);
+  color: var(--ink);
+  font-size: .85rem;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+/* Panduan & Checklist SOP Dinamis */
+.req-sop-box {
+  display: grid;
+  gap: .75rem;
+  margin: 0;
+  padding: 1rem 1.05rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #dfd3be;
+  border-left: 4px solid var(--navy);
+  background: #faf7f0;
+  min-width: 0;
+}
+
+.req-sop-legend {
+  padding: 0 .35rem;
+  font-family: var(--heading);
+  font-size: .95rem;
+  font-weight: 740;
+  color: var(--navy);
+}
+
+.req-sop-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.req-sop-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .18rem .58rem;
+  border-radius: 9999px;
+  font-size: .74rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.req-sop-badge[data-tone="lead"] {
+  border-color: #c5d7f2;
+  background: var(--info-surface);
+  color: var(--brand);
+}
+
+.req-sop-badge[data-tone="rev"] {
+  border-color: #e6c68a;
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+.req-sop-badge[data-tone="done"] {
+  border-color: #a9d5c5;
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.req-sop-badge[data-tone="pending"] {
+  border-color: #e7c2b3;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.req-sop-summary {
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.req-sop-checklist {
+  display: grid;
+  gap: .55rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.req-sop-item {
+  display: grid;
+  gap: .45rem;
+  padding: .6rem .75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+  transition: border-color var(--motion-state), background-color var(--motion-state);
+}
+
+.req-sop-item[data-checked="true"] {
+  border-color: #a9d5c5;
+  background: #f5fbf8;
+}
+
+.req-sop-check-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .55rem;
+  cursor: pointer;
+  font-size: .88rem;
+  font-weight: 560;
+  line-height: 1.45;
+  min-width: 0;
+}
+
+.req-sop-check-label input[type="checkbox"] {
+  width: 1.12rem;
+  height: 1.12rem;
+  margin-top: .16rem;
+  accent-color: var(--success);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.req-sop-check-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.req-sop-req-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: .1rem .48rem;
+  border-radius: 9999px;
+  font-size: .71rem;
+  font-weight: 740;
+  letter-spacing: .02em;
+  flex-shrink: 0;
+}
+
+.req-sop-req-tag[data-required="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid #e7c2b3;
+}
+
+.req-sop-req-tag[data-required="false"] {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+.req-sop-detail-wrap {
+  padding-left: 1.65rem;
+  min-width: 0;
+}
+
+.req-sop-detail-input {
+  min-height: 2.35rem !important;
+  padding: .42rem .65rem !important;
+  font-size: .84rem !important;
+}
+
+.req-wa-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+  padding: .65rem .8rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: .85rem;
+  font-weight: 560;
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.req-wa-toggle input[type="checkbox"] {
+  width: 1.08rem;
+  height: 1.08rem;
+  margin-top: .15rem;
+  accent-color: var(--navy);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
 /* Request List & Cards */
 .req-list-section {
   min-width: 0;
@@ -536,6 +825,7 @@
 .req-card[data-status="PENDING"] { border-left-color: #d97706; }
 .req-card[data-status="APPROVED"] { border-left-color: var(--brand); }
 .req-card[data-status="IN_PROGRESS"] { border-left-color: #0f766e; }
+.req-card[data-status="REVISION_REQUESTED"] { border-left-color: var(--accent); }
 .req-card[data-status="COMPLETED"] { border-left-color: var(--success); }
 .req-card[data-status="REJECTED"] { border-left-color: var(--danger); }
 .req-card[data-status="CANCELLED"] { border-left-color: #8a95a5; opacity: .92; }
@@ -548,6 +838,8 @@
 }
 
 .req-status-pill,
+.req-sla-pill,
+.req-revision-pill,
 .req-priority-pill,
 .req-cat-pill,
 .req-due-pill {
@@ -586,6 +878,12 @@
   color: #0f766e;
 }
 
+.req-status-pill[data-status="REVISION_REQUESTED"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid #e7b8a6;
+}
+
 .req-status-pill[data-status="COMPLETED"] {
   background: var(--success-surface);
   color: var(--success);
@@ -599,6 +897,33 @@
 .req-status-pill[data-status="CANCELLED"] {
   background: var(--surface-subtle);
   color: var(--muted);
+}
+
+/* Badge SLA Tegas */
+.req-sla-pill[data-sla="OVERDUE"] {
+  background: var(--danger);
+  color: #fffdfa;
+  letter-spacing: .01em;
+}
+
+.req-sla-pill[data-sla="DUE_SOON"] {
+  border: 1px solid #e2b45a;
+  background: #fef0d5;
+  color: #92400e;
+}
+
+/* Badge Penghitung Putaran Revisi */
+.req-revision-pill {
+  border: 1px solid #e7b8a6;
+  background: #fff6f2;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.req-revision-pill[data-at-limit="true"] {
+  border-color: #d9a0ab;
+  background: var(--danger-surface);
+  color: var(--danger);
 }
 
 .req-priority-pill {
@@ -642,6 +967,12 @@
   border-color: #e4b9c1;
   background: var(--danger-surface);
   color: var(--danger);
+}
+
+.req-due-pill[data-soon="true"] {
+  border-color: #e6c68a;
+  background: var(--warning-surface);
+  color: var(--warning);
 }
 
 /* Flow Strip: Unit Asal -> Unit Tujuan */
@@ -710,6 +1041,106 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-width: 78ch;
+}
+
+/* Ringkasan Checklist SOP di dalam Kartu */
+.req-sop-card {
+  display: grid;
+  gap: .5rem;
+  padding: .75rem .9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #e2d9c8;
+  background: #faf7f0;
+  min-width: 0;
+}
+
+.req-sop-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .75rem;
+}
+
+.req-sop-card-title {
+  font-size: .76rem;
+  font-weight: 740;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--navy);
+}
+
+.req-sop-card-count {
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--success);
+  font-variant-numeric: tabular-nums;
+}
+
+.req-sop-card-list {
+  display: grid;
+  gap: .35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.req-sop-card-item {
+  display: flex;
+  align-items: flex-start;
+  gap: .45rem;
+  font-size: .83rem;
+  line-height: 1.42;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.req-sop-card-item[data-checked="true"] {
+  color: var(--ink);
+}
+
+.req-sop-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: .08rem;
+  border-radius: 9999px;
+  font-size: .72rem;
+  font-weight: 800;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.req-sop-card-item[data-checked="true"] .req-sop-mark {
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.req-sop-card-item-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.req-sop-card-label {
+  overflow-wrap: anywhere;
+}
+
+.req-sop-card-detail {
+  padding: .06rem .45rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--navy);
+  font-size: .77rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .req-provenance {
@@ -847,6 +1278,42 @@
   border-color: var(--danger);
 }
 
+.req-btn-revision {
+  color: var(--accent-ink);
+  border-color: #dfb29f;
+  background: #fff9f6;
+}
+
+.req-btn-revision:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.req-btn-revision-submit {
+  background: var(--accent);
+}
+
+.req-btn-revision-submit:hover:not(:disabled) {
+  background: var(--accent-ink);
+}
+
+.req-revision-drawer {
+  border-color: #dfb29f;
+  background: #fffcfa;
+}
+
+.req-revision-callout {
+  padding: .6rem .8rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #e7b8a6;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: .85rem;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
 .req-complete-drawer {
   display: grid;
   gap: .65rem;
@@ -947,6 +1414,18 @@
 
 .req-timeline-item[data-event="COMMENT"]::before {
   background: var(--accent);
+}
+
+.req-timeline-item[data-event="REVISION_REQUESTED"]::before {
+  background: var(--accent);
+}
+
+.req-timeline-item[data-event="RESUBMITTED"]::before {
+  background: #0f766e;
+}
+
+.req-timeline-item[data-event="NOTIFIED_WA"]::before {
+  background: var(--success);
 }
 
 .req-timeline-head {
@@ -1090,5 +1569,11 @@
   }
   .req-actions-panel {
     padding: .75rem;
+  }
+  .req-sop-box {
+    padding: .8rem;
+  }
+  .req-sop-detail-wrap {
+    padding-left: 0;
   }
 }

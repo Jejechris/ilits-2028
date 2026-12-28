@@ -1,6 +1,7 @@
 .ops-shell {
   display: grid;
   gap: 1.25rem;
+  min-width: 0;
 }
 
 .ops-kpi-tabs {
@@ -66,6 +67,7 @@
 .ops-panel {
   display: grid;
   gap: 1.15rem;
+  min-width: 0;
   padding: 1.35rem;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -433,6 +435,54 @@
   font-size: .82rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.ops-map-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  padding: .75rem .95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #b6cdea;
+  background: var(--info-surface);
+  min-width: 0;
+}
+
+.ops-map-filter-copy {
+  display: grid;
+  gap: .15rem;
+  min-width: 0;
+}
+
+.ops-map-filter-copy strong {
+  font-size: .92rem;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.ops-map-filter-copy span {
+  font-size: .82rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ops-card-highlighted {
+  border-color: var(--brand);
+  background: var(--surface);
+  box-shadow: 0 0 0 2px rgba(26, 75, 156, .16), var(--elevation-sm);
+}
+
+.ops-pill-zone {
+  background: #e5eff9;
+  color: var(--navy-mid);
+  border: 1px solid #c6d8ec;
+}
+
+.ops-pill-selected {
+  background: var(--brand);
+  color: #ffffff;
 }
 
 @media (max-width: 48rem) {

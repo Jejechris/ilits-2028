@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { orgUnitShortLabels, positionLabels, type OrgUnitType } from "@/modules/access/policy";
+import type { FeedFanoutResult } from "@/modules/feed/types";
 import {
+  computeSlaState,
   isValidIsoDate,
   isValidReferenceUrl,
   requestCategories,
@@ -12,13 +14,16 @@ import {
   requestPriorityLabels,
   requestStatuses,
   requestStatusLabels,
+  slaStateLabels,
+  sopTemplatesByCategory,
   type OrgDirectoryUnit,
   type RequestAction,
   type RequestCategory,
   type RequestPriority,
-  type RequestStatus,
   type ServiceRequestItem,
   type ServiceRequestsListResponse,
+  type SlaState,
+  type SopChecklistItem,
 } from "@/modules/requests/types";
 
 type RequestScope = "mine" | "inbox" | "all";
@@ -26,18 +31,61 @@ type RequestScope = "mine" | "inbox" | "all";
 interface CardDraft {
   note: string;
   deliverableUrl: string;
+  revisionNote: string;
+  resubmitUrl: string;
+  resubmitNote: string;
   comment: string;
   confirmCancel: boolean;
   showCompleteForm: boolean;
+  showRevisionForm: boolean;
 }
 
 const EMPTY_DRAFT: CardDraft = {
   note: "",
   deliverableUrl: "",
+  revisionNote: "",
+  resubmitUrl: "",
+  resubmitNote: "",
   comment: "",
   confirmCancel: false,
   showCompleteForm: false,
+  showRevisionForm: false,
 };
+
+const CLIENT_WA_TARGET_PATTERN = /^(?:\+?[0-9 -]{8,20}|[0-9-]{8,30}@g\.us)$/;
+
+function isValidClientWhatsappTarget(raw: string): boolean {
+  if (/[\r\n,]/.test(raw)) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64) return false;
+  if (!CLIENT_WA_TARGET_PATTERN.test(trimmed)) return false;
+  return trimmed.replace(/\D/g, "").length >= 8;
+}
+
+function buildChecklistForCategory(cat: RequestCategory): SopChecklistItem[] {
+  return sopTemplatesByCategory[cat].checklist.map((item) => ({
+    key: item.key,
+    label: item.label,
+    checked: false,
+    required: item.required,
+    detail: "",
+  }));
+}
+
+function getTodayJakartaIso(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function resolveSlaState(req: ServiceRequestItem, todayIso: string): SlaState {
+  if (req.sla_state) return req.sla_state;
+  return computeSlaState(req.status, req.due_date, todayIso);
+}
 
 function formatTimestamp(iso: string | null): string {
   if (!iso) return "";
@@ -64,19 +112,6 @@ function formatDueDate(isoDate: string): string {
     }).format(new Date(`${isoDate}T00:00:00Z`));
   } catch {
     return isoDate;
-  }
-}
-
-function isDueOverdue(isoDate: string | null, status: RequestStatus): boolean {
-  if (!isoDate) return false;
-  if (status === "COMPLETED" || status === "REJECTED" || status === "CANCELLED") return false;
-  try {
-    const todayJakarta = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Jakarta",
-    }).format(new Date());
-    return isoDate < todayJakarta;
-  } catch {
-    return false;
   }
 }
 
@@ -126,36 +161,79 @@ function pickInitialTargetId(units: OrgDirectoryUnit[], sourceId: string): strin
   return units[0]?.id ?? "";
 }
 
+function getLatestRevisionNote(req: ServiceRequestItem): string | null {
+  for (let i = req.events.length - 1; i >= 0; i -= 1) {
+    const ev = req.events[i];
+    if (ev.event_type === "REVISION_REQUESTED" && ev.note?.trim()) {
+      return ev.note.trim();
+    }
+  }
+  return null;
+}
+
+function formatWaFeedbackSuffix(waNotification?: FeedFanoutResult | null): string {
+  if (!waNotification) return "";
+  if (waNotification.status === "SENT") {
+    return " Notifikasi WA Fonnte terkirim.";
+  }
+  if (waNotification.status === "FAILED") {
+    return ` Notifikasi WA Fonnte belum terkirim (${waNotification.detail}).`;
+  }
+  return "";
+}
+
 export function RequestsClient({
   currentUserId,
   initialData,
   initialSourceWorkspaceId,
+  initialTitle = "",
+  initialDescription = "",
+  initialCategory = null,
+  fonnteConfigured,
+  fonnteDefaultTargetSet,
 }: {
   currentUserId: string;
   initialData: ServiceRequestsListResponse;
   initialSourceWorkspaceId: string;
+  initialTitle?: string;
+  initialDescription?: string;
+  initialCategory?: RequestCategory | null;
+  fonnteConfigured: boolean;
+  fonnteDefaultTargetSet: boolean;
 }) {
+  const hasMeetingPrefill = Boolean(initialTitle.trim() || initialDescription.trim());
+  const startingCategory: RequestCategory = initialCategory ?? "DESAIN";
+
   const [data, setData] = useState<ServiceRequestsListResponse>(initialData);
   const [loadedScope, setLoadedScope] = useState<RequestScope>("all");
   const [activeTab, setActiveTab] = useState<RequestScope>(() => resolveInitialTab(initialData));
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [targetFilter, setTargetFilter] = useState<string>("");
+  const [slaOnly, setSlaOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [globalNotice, setGlobalNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   // Form Buat Request Baru
   const defaultSourceId = pickInitialSourceId(initialData.my_workspaces, initialSourceWorkspaceId);
-  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState<boolean>(hasMeetingPrefill);
   const [targetWorkspaceId, setTargetWorkspaceId] = useState<string>(() =>
     pickInitialTargetId(initialData.units, defaultSourceId),
   );
   const [sourceWorkspaceId, setSourceWorkspaceId] = useState<string>(defaultSourceId);
-  const [category, setCategory] = useState<RequestCategory>("DESAIN");
+  const [category, setCategory] = useState<RequestCategory>(startingCategory);
   const [priority, setPriority] = useState<RequestPriority>("NORMAL");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState<string>(initialTitle);
+  const [description, setDescription] = useState<string>(initialDescription);
   const [dueDate, setDueDate] = useState("");
   const [briefUrl, setBriefUrl] = useState("");
+  const [sopChecklist, setSopChecklist] = useState<SopChecklistItem[]>(() =>
+    buildChecklistForCategory(startingCategory),
+  );
+  const [maxRevisions, setMaxRevisions] = useState<number>(
+    () => sopTemplatesByCategory[startingCategory].defaultMaxRevisions,
+  );
+  const [whatsappTarget, setWhatsappTarget] = useState("");
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -163,6 +241,17 @@ export function RequestsClient({
   const [drafts, setDrafts] = useState<Record<string, CardDraft>>({});
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
   const [cardNotice, setCardNotice] = useState<Record<string, { kind: "success" | "error"; text: string }>>({});
+
+  const todayIso = useMemo(() => getTodayJakartaIso(), []);
+  const currentSopTemplate = sopTemplatesByCategory[category];
+  const requiredSopTotal = useMemo(
+    () => sopChecklist.filter((item) => item.required).length,
+    [sopChecklist],
+  );
+  const requiredSopDone = useMemo(
+    () => sopChecklist.filter((item) => item.required && item.checked).length,
+    [sopChecklist],
+  );
 
   const groupedUnits = useMemo(() => groupUnitsByType(data.units), [data.units]);
   const memberUnitIds = useMemo(
@@ -174,6 +263,8 @@ export function RequestsClient({
     [data.units, targetWorkspaceId],
   );
 
+  const slaAlertCount = data.counts.sla_alert ?? 0;
+
   // Jika data saat ini berasal dari SSR `scope=all`, saring di sisi klien agar sesuai tab awal tanpa fetch ganda saat mount.
   const visibleRequests = useMemo(() => {
     return data.requests.filter((req) => {
@@ -183,9 +274,13 @@ export function RequestsClient({
       }
       if (statusFilter && req.status !== statusFilter) return false;
       if (targetFilter && req.target_workspace_id !== targetFilter) return false;
+      if (slaOnly) {
+        const sla = resolveSlaState(req, todayIso);
+        if (sla !== "OVERDUE" && sla !== "DUE_SOON") return false;
+      }
       return true;
     });
-  }, [data.requests, loadedScope, activeTab, currentUserId, memberUnitIds, statusFilter, targetFilter]);
+  }, [data.requests, loadedScope, activeTab, currentUserId, memberUnitIds, statusFilter, targetFilter, slaOnly, todayIso]);
 
   function getDraft(requestId: string): CardDraft {
     return drafts[requestId] ?? EMPTY_DRAFT;
@@ -196,6 +291,29 @@ export function RequestsClient({
       ...prev,
       [requestId]: { ...(prev[requestId] ?? EMPTY_DRAFT), ...patch },
     }));
+  }
+
+  function handleCategoryChange(nextCategory: RequestCategory) {
+    setCategory(nextCategory);
+    setSopChecklist(buildChecklistForCategory(nextCategory));
+    setMaxRevisions(sopTemplatesByCategory[nextCategory].defaultMaxRevisions);
+    setCreateError(null);
+  }
+
+  function toggleChecklistItem(key: string) {
+    setSopChecklist((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, checked: !item.checked } : item)),
+    );
+  }
+
+  function updateChecklistDetail(key: string, value: string) {
+    setSopChecklist((prev) =>
+      prev.map((item) =>
+        item.key === key
+          ? { ...item, detail: value, checked: value.trim().length > 0 ? true : item.checked }
+          : item,
+      ),
+    );
   }
 
   async function fetchRequests(
@@ -261,6 +379,7 @@ export function RequestsClient({
   function handleResetFilters() {
     setStatusFilter("");
     setTargetFilter("");
+    setSlaOnly(false);
     void fetchRequests(activeTab, "", "");
   }
 
@@ -273,11 +392,21 @@ export function RequestsClient({
     const cleanDesc = description.trim();
     const cleanDue = dueDate.trim();
     const cleanBrief = briefUrl.trim();
+    const cleanWaTarget = whatsappTarget.trim();
 
     if (!targetWorkspaceId) {
       setCreateError("Pilih Divisi atau Sub-Divisi tujuan terlebih dahulu.");
       return;
     }
+
+    const uncheckedRequired = sopChecklist.filter((item) => item.required && !item.checked);
+    if (uncheckedRequired.length > 0) {
+      setCreateError(
+        `Checklist SOP wajib belum lengkap: centang seluruh ${uncheckedRequired.length} butir bertanda Wajib sebelum mengirim request.`,
+      );
+      return;
+    }
+
     if (cleanTitle.length < 3 || cleanTitle.length > 140) {
       setCreateError("Judul request harus antara 3 dan 140 karakter.");
       return;
@@ -296,6 +425,23 @@ export function RequestsClient({
       );
       return;
     }
+    if (cleanWaTarget && !isValidClientWhatsappTarget(whatsappTarget)) {
+      setCreateError(
+        "Target nomor/grup WA tidak valid. Gunakan format nomor (mis. 081234567890 / 62812...) atau ID grup (@g.us).",
+      );
+      return;
+    }
+
+    const preparedChecklist: SopChecklistItem[] = sopChecklist.map((item) => {
+      const trimmedDetail = item.detail?.trim();
+      return {
+        key: item.key,
+        label: item.label,
+        checked: item.checked,
+        required: Boolean(item.required),
+        ...(trimmedDetail ? { detail: trimmedDetail.slice(0, 300) } : {}),
+      };
+    });
 
     setCreating(true);
     try {
@@ -311,10 +457,18 @@ export function RequestsClient({
           description: cleanDesc,
           dueDate: cleanDue || null,
           briefUrl: cleanBrief || null,
+          sopChecklist: preparedChecklist,
+          maxRevisions,
+          whatsappTarget: cleanWaTarget || null,
+          notifyWhatsapp,
         }),
       });
 
-      const payload = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      const payload = (await res.json().catch(() => ({}))) as {
+        id?: string;
+        waNotification?: FeedFanoutResult;
+        error?: string;
+      };
       if (!res.ok) {
         setCreateError(payload.error || "Request lintas divisi gagal dikirim.");
         return;
@@ -326,17 +480,23 @@ export function RequestsClient({
       setBriefUrl("");
       setCategory("DESAIN");
       setPriority("NORMAL");
+      setSopChecklist(buildChecklistForCategory("DESAIN"));
+      setMaxRevisions(sopTemplatesByCategory.DESAIN.defaultMaxRevisions);
+      setWhatsappTarget("");
+      setNotifyWhatsapp(true);
       setComposerOpen(false);
       setStatusFilter("");
       setTargetFilter("");
+      setSlaOnly(false);
 
       const nextScope: RequestScope = activeTab === "all" && data.is_executive ? "all" : "mine";
       setActiveTab(nextScope);
+      const baseSuccess = selectedTargetUnit
+        ? `Request berhasil dikirim ke ${selectedTargetUnit.name} dan menunggu approval pimpinan unit tujuan.`
+        : "Request lintas divisi berhasil dikirim.";
       setGlobalNotice({
         kind: "success",
-        text: selectedTargetUnit
-          ? `Request berhasil dikirim ke ${selectedTargetUnit.name} dan menunggu approval pimpinan unit tujuan.`
-          : "Request lintas divisi berhasil dikirim.",
+        text: `${baseSuccess}${formatWaFeedbackSuffix(payload.waNotification)}`,
       });
       await fetchRequests(nextScope, "", "", { silentError: true });
     } catch {
@@ -365,6 +525,16 @@ export function RequestsClient({
       setCardNotice((prev) => ({
         ...prev,
         [req.id]: { kind: "error", text: "Isi alasan penolakan terlebih dahulu sebelum menolak request." },
+      }));
+      return;
+    }
+    if (action === "REQUEST_REVISION" && !cleanNote) {
+      setCardNotice((prev) => ({
+        ...prev,
+        [req.id]: {
+          kind: "error",
+          text: "Tuliskan detail poin revisi secara spesifik sebelum mengirim permintaan revisi.",
+        },
       }));
       return;
     }
@@ -403,7 +573,11 @@ export function RequestsClient({
           deliverableUrl: cleanDeliverable || null,
         }),
       });
-      const payload = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
+      const payload = (await res.json().catch(() => ({}))) as {
+        status?: string;
+        waNotification?: FeedFanoutResult;
+        error?: string;
+      };
       if (!res.ok) {
         setCardNotice((prev) => ({
           ...prev,
@@ -417,22 +591,32 @@ export function RequestsClient({
         APPROVE: "Request disetujui dan siap dikerjakan unit tujuan.",
         REJECT: "Request ditolak dengan alasan tercatat.",
         START: "Status berubah menjadi Sedang Dikerjakan.",
+        REQUEST_REVISION: "Permintaan revisi SOP dikirim ke divisi tujuan.",
+        RESUBMIT: "Hasil revisi dikirim ulang dan status kembali Sedang Dikerjakan.",
         COMPLETE: "Request ditandai Selesai dan diserahkan ke pemohon.",
         CANCEL: "Request berhasil dibatalkan.",
         COMMENT: "Catatan diskusi berhasil ditambahkan.",
       };
 
+      const prevDraft = getDraft(req.id);
       updateDraft(req.id, {
-        note: action === "COMMENT" ? getDraft(req.id).note : "",
-        deliverableUrl: action === "COMPLETE" ? "" : getDraft(req.id).deliverableUrl,
-        comment: action === "COMMENT" ? "" : getDraft(req.id).comment,
+        note: action === "COMMENT" || action === "REQUEST_REVISION" || action === "RESUBMIT" ? prevDraft.note : "",
+        deliverableUrl: action === "COMPLETE" ? "" : prevDraft.deliverableUrl,
+        revisionNote: action === "REQUEST_REVISION" ? "" : prevDraft.revisionNote,
+        resubmitUrl: action === "RESUBMIT" || action === "COMPLETE" ? "" : prevDraft.resubmitUrl,
+        resubmitNote: action === "RESUBMIT" || action === "COMPLETE" ? "" : prevDraft.resubmitNote,
+        comment: action === "COMMENT" ? "" : prevDraft.comment,
         confirmCancel: false,
         showCompleteForm: false,
+        showRevisionForm: action === "REQUEST_REVISION" ? false : prevDraft.showRevisionForm,
       });
 
       setCardNotice((prev) => ({
         ...prev,
-        [req.id]: { kind: "success", text: successMessage[action] },
+        [req.id]: {
+          kind: "success",
+          text: `${successMessage[action]}${formatWaFeedbackSuffix(payload.waNotification)}`,
+        },
       }));
     } catch {
       setCardNotice((prev) => ({
@@ -452,7 +636,7 @@ export function RequestsClient({
     }
   }
 
-  const hasFilters = Boolean(statusFilter || targetFilter);
+  const hasFilters = Boolean(statusFilter || targetFilter || slaOnly);
   const canCreate = data.units.length > 0;
 
   return (
@@ -531,7 +715,7 @@ export function RequestsClient({
         )}
       </section>
 
-      {/* Tab Ruang Kerja + Tombol Utama */}
+      {/* Tab Ruang Kerja + Status Fonnte WA + Filter */}
       <section className="req-workspace-bar" aria-label="Navigasi dan filter request">
         <div className="req-tabs-row">
           <div className="req-tablist" role="tablist" aria-label="Ruang kerja request lintas divisi">
@@ -596,13 +780,32 @@ export function RequestsClient({
           </div>
         </div>
 
+        {/* Status Chip Notifikasi WA Fonnte 1-Arah */}
+        <div className="req-fonnte-strip" data-configured={fonnteConfigured ? "true" : "false"}>
+          <span className="req-fonnte-chip">
+            <span className="req-fonnte-dot" aria-hidden="true" />
+            <strong>
+              {fonnteConfigured
+                ? "Notifikasi WA Fonnte: Aktif otomatis"
+                : "Notifikasi WA Fonnte: Siap pakai (pasang FONNTE_TOKEN di Vercel)"}
+            </strong>
+          </span>
+          <span className="req-fonnte-note">
+            {fonnteConfigured
+              ? fonnteDefaultTargetSet
+                ? "Target grup default aktif · pesan searah dikirim saat request masuk, disetujui, revisi, atau selesai."
+                : "Token aktif · isi nomor/grup WA divisi pada form agar pesan searah terkirim otomatis."
+              : "Alur SOP & revisi tetap berjalan penuh di web; notifikasi WA searah langsung aktif setelah token dipasang."}
+          </span>
+        </div>
+
         {activeTab === "all" && data.is_executive && (
           <aside className="req-exec-banner" aria-label="Kebijakan wewenang approval eksekutif">
             <span className="req-exec-dot" aria-hidden="true" />
             <p>
-              <strong>Mode Pantauan Eksekutif (PO &amp; BPH):</strong> Anda dapat memantau seluruh request antar-divisi
-              dan memberi catatan diskusi. Wewenang <strong>Setujui / Tolak</strong> tetap mutlak milik pimpinan divisi
-              atau sub-divisi tujuan terkait.
+              <strong>Mode Pantauan Eksekutif (PO &amp; BPH):</strong> Anda dapat memantau seluruh request antar-divisi,
+              memberi catatan diskusi, atau meminta revisi SOP. Wewenang <strong>Setujui / Tolak</strong> tetap mutlak
+              milik pimpinan divisi atau sub-divisi tujuan terkait.
             </p>
           </aside>
         )}
@@ -669,6 +872,18 @@ export function RequestsClient({
           </div>
 
           <div className="req-filter-actions">
+            {slaAlertCount > 0 && (
+              <button
+                type="button"
+                className="secondary req-btn-sm req-sla-quick-btn"
+                data-active={slaOnly ? "true" : "false"}
+                aria-pressed={slaOnly}
+                onClick={() => setSlaOnly((active) => !active)}
+              >
+                <span>Peringatan SLA</span>
+                <span className="req-sla-quick-count">{slaAlertCount}</span>
+              </button>
+            )}
             {hasFilters && (
               <button type="button" className="secondary req-btn-sm" onClick={handleResetFilters}>
                 Reset Filter
@@ -702,7 +917,8 @@ export function RequestsClient({
             <div>
               <h2 id="req-composer-heading">Buat Request Lintas Divisi</h2>
               <p className="field-hint">
-                Lengkapi brief dengan jelas agar divisi tujuan dapat langsung meninjau dan memproses tanpa bolak-balik.
+                Lengkapi brief dan checklist SOP kategori agar divisi tujuan dapat langsung meninjau dan memproses tanpa
+                bolak-balik.
               </p>
             </div>
             <button
@@ -713,6 +929,13 @@ export function RequestsClient({
               Tutup
             </button>
           </div>
+
+          {hasMeetingPrefill && (
+            <div className="req-prefill-banner" role="status">
+              <strong>Tersambung dari Notulensi Rapat:</strong> judul &amp; uraian awal telah diisi otomatis. Pastikan
+              unit tujuan, kategori, tenggat, dan checklist SOP wajib sudah sesuai sebelum mengirim.
+            </div>
+          )}
 
           <form onSubmit={handleCreateSubmit} className="req-form">
             {createError && (
@@ -792,7 +1015,7 @@ export function RequestsClient({
                 <select
                   id="req-category"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as RequestCategory)}
+                  onChange={(e) => handleCategoryChange(e.target.value as RequestCategory)}
                   required
                 >
                   {requestCategories.map((cat) => (
@@ -829,6 +1052,78 @@ export function RequestsClient({
                 />
               </div>
             </div>
+
+            {/* Kotak Panduan & Checklist SOP Dinamis per Kategori */}
+            <fieldset className="req-sop-box">
+              <legend className="req-sop-legend">
+                Panduan &amp; Checklist SOP · {requestCategoryLabels[category]}
+              </legend>
+
+              <div className="req-sop-meta">
+                <span className="req-sop-badge" data-tone="lead">
+                  Anjuran Minimal H-{currentSopTemplate.minLeadDays}
+                </span>
+                <span className="req-sop-badge" data-tone="rev">
+                  Batas Revisi Default {currentSopTemplate.defaultMaxRevisions}×
+                </span>
+                <span
+                  className="req-sop-badge"
+                  data-tone={requiredSopDone === requiredSopTotal ? "done" : "pending"}
+                >
+                  Wajib: {requiredSopDone}/{requiredSopTotal} terpenuhi
+                </span>
+              </div>
+
+              <p className="req-sop-summary">{currentSopTemplate.summary}</p>
+
+              <ul className="req-sop-checklist">
+                {sopChecklist.map((item) => {
+                  const templateItem = currentSopTemplate.checklist.find((t) => t.key === item.key);
+                  const checkboxId = `req-sop-check-${category}-${item.key}`;
+                  const detailId = `req-sop-detail-${category}-${item.key}`;
+                  return (
+                    <li
+                      key={item.key}
+                      className="req-sop-item"
+                      data-checked={item.checked ? "true" : "false"}
+                    >
+                      <label htmlFor={checkboxId} className="req-sop-check-label">
+                        <input
+                          id={checkboxId}
+                          type="checkbox"
+                          checked={item.checked}
+                          onChange={() => toggleChecklistItem(item.key)}
+                        />
+                        <span className="req-sop-check-text">{item.label}</span>
+                        <span
+                          className="req-sop-req-tag"
+                          data-required={item.required ? "true" : "false"}
+                        >
+                          {item.required ? "Wajib" : "Opsional"}
+                        </span>
+                      </label>
+
+                      {templateItem?.placeholder && (
+                        <div className="req-sop-detail-wrap">
+                          <label htmlFor={detailId} className="sr-only">
+                            Detail untuk {item.label}
+                          </label>
+                          <input
+                            id={detailId}
+                            type="text"
+                            className="req-sop-detail-input"
+                            value={item.detail ?? ""}
+                            onChange={(e) => updateChecklistDetail(item.key, e.target.value)}
+                            maxLength={300}
+                            placeholder={templateItem.placeholder}
+                          />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </fieldset>
 
             <div className="field">
               <label htmlFor="req-title">Judul Request</label>
@@ -872,6 +1167,53 @@ export function RequestsClient({
                 Hanya menerima tautan HTTPS dari Google Drive, Google Docs, atau Canva agar dokumen tetap terpusat.
               </small>
             </div>
+
+            {/* Pengaturan Revisi SOP & Notifikasi WA Fonnte */}
+            <div className="req-form-grid-2">
+              <div className="field">
+                <label htmlFor="req-max-revisions">Batas Putaran Revisi SOP</label>
+                <select
+                  id="req-max-revisions"
+                  value={maxRevisions}
+                  onChange={(e) => setMaxRevisions(Number(e.target.value))}
+                >
+                  {[1, 2, 3, 4, 5].map((count) => (
+                    <option key={count} value={count}>
+                      {count}× putaran{count === currentSopTemplate.defaultMaxRevisions ? " (Standar SOP)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <small className="field-hint">
+                  Membatasi putaran revisi agar alur produksi lintas divisi tetap terkendali sesuai SOP.
+                </small>
+              </div>
+
+              <div className="field">
+                <label htmlFor="req-wa-target">Target Nomor / Grup WA Divisi (opsional)</label>
+                <input
+                  id="req-wa-target"
+                  type="text"
+                  value={whatsappTarget}
+                  onChange={(e) => setWhatsappTarget(e.target.value)}
+                  maxLength={64}
+                  placeholder="081234567890 atau 1203630xxxx@g.us"
+                />
+                <small className="field-hint">
+                  Kosongkan untuk memakai target default grup divisi (jika tersedia). Pesan dikirim searah via Fonnte.
+                </small>
+              </div>
+            </div>
+
+            <label className="req-wa-toggle">
+              <input
+                type="checkbox"
+                checked={notifyWhatsapp}
+                onChange={(e) => setNotifyWhatsapp(e.target.checked)}
+              />
+              <span>
+                Kirim notifikasi WA Fonnte otomatis (1-arah) saat request dibuat dan saat status berubah.
+              </span>
+            </label>
 
             <div className="req-form-actions">
               <button type="submit" className="primary" disabled={creating}>
@@ -919,22 +1261,26 @@ export function RequestsClient({
               <h2>
                 {!canCreate
                   ? "Belum tergabung di workspace organisasi"
-                  : hasFilters
-                    ? "Tidak ada request yang cocok dengan filter"
-                    : activeTab === "inbox"
-                      ? "Belum ada request masuk ke unit Anda"
-                      : activeTab === "all"
-                        ? "Belum ada request lintas divisi di organisasi"
-                        : "Belum ada request yang Anda ajukan"}
+                  : slaOnly
+                    ? "Tidak ada request dengan peringatan SLA pada tampilan ini"
+                    : hasFilters
+                      ? "Tidak ada request yang cocok dengan filter"
+                      : activeTab === "inbox"
+                        ? "Belum ada request masuk ke unit Anda"
+                        : activeTab === "all"
+                          ? "Belum ada request lintas divisi di organisasi"
+                          : "Belum ada request yang Anda ajukan"}
               </h2>
               <p className="field-hint">
                 {!canCreate
                   ? "Minta PO, BPH, Kadiv, atau Wakadiv menambahkan akun ITS Anda ke workspace organisasi terlebih dahulu."
-                  : hasFilters
-                    ? "Ubah filter status atau unit tujuan untuk melihat antrean request lainnya."
-                    : activeTab === "inbox"
-                      ? "Request dari divisi lain yang ditujukan ke unit Anda akan muncul di sini untuk ditinjau."
-                      : "Ajukan kebutuhan desain, publikasi, surat, logistik, atau dukungan teknis ke unit terkait."}
+                  : slaOnly
+                    ? "Semua request pada tab ini masih dalam batas waktu aman, atau cek tab lain untuk melihat peringatan SLA."
+                    : hasFilters
+                      ? "Ubah filter status atau unit tujuan untuk melihat antrean request lainnya."
+                      : activeTab === "inbox"
+                        ? "Request dari divisi lain yang ditujukan ke unit Anda akan muncul di sini untuk ditinjau."
+                        : "Ajukan kebutuhan desain, publikasi, surat, logistik, atau dukungan teknis ke unit terkait."}
               </p>
             </div>
             <div className="req-empty-actions">
@@ -964,31 +1310,66 @@ export function RequestsClient({
               const draft = getDraft(req.id);
               const isBusy = busyIds.has(req.id);
               const feedback = cardNotice[req.id];
-              const overdue = isDueOverdue(req.due_date, req.status);
+              const slaState = resolveSlaState(req, todayIso);
+              const revCount = req.revision_count ?? 0;
+              const maxRev = req.max_revisions ?? 2;
+              const remainingRevisions = Math.max(0, maxRev - revCount);
+              const showRevisionPill = revCount > 0 || req.status === "REVISION_REQUESTED";
+              const checklistItems = Array.isArray(req.sop_checklist) ? req.sop_checklist : [];
+              const checkedChecklistCount = checklistItems.filter((item) => item.checked).length;
+              const latestRevisionNote =
+                req.status === "REVISION_REQUESTED" ? getLatestRevisionNote(req) : null;
+
               const safeBriefUrl =
                 req.brief_url && isValidReferenceUrl(req.brief_url) ? req.brief_url : null;
               const safeDeliverableUrl =
                 req.deliverable_url && isValidReferenceUrl(req.deliverable_url)
                   ? req.deliverable_url
                   : null;
-              const hasActionControls = req.can_approve || req.can_work || req.can_cancel;
+              const hasActionControls = Boolean(
+                req.can_approve
+                || req.can_work
+                || req.can_request_revision
+                || req.can_resubmit
+                || req.can_cancel,
+              );
 
               return (
                 <li key={req.id} className="req-list-item">
-                  <article className="req-card" data-status={req.status}>
+                  <article className="req-card" data-status={req.status} data-sla={slaState}>
                     {/* Meta Header */}
                     <div className="req-card-meta">
                       <span className="req-status-pill" data-status={req.status}>
                         {requestStatusLabels[req.status]}
                       </span>
+
+                      {(slaState === "OVERDUE" || slaState === "DUE_SOON") && (
+                        <span className="req-sla-pill" data-sla={slaState}>
+                          {slaStateLabels[slaState]}
+                        </span>
+                      )}
+
+                      {showRevisionPill && (
+                        <span
+                          className="req-revision-pill"
+                          data-at-limit={revCount >= maxRev ? "true" : "false"}
+                        >
+                          Revisi {revCount}/{maxRev}
+                        </span>
+                      )}
+
                       <span className="req-priority-pill" data-priority={req.priority}>
                         Prioritas: {requestPriorityLabels[req.priority]}
                       </span>
                       <span className="req-cat-pill">{requestCategoryLabels[req.category]}</span>
+
                       {req.due_date && (
-                        <span className="req-due-pill" data-overdue={overdue ? "true" : "false"}>
-                          {overdue ? "Lewat tenggat · " : "Tenggat: "}
-                          {formatDueDate(req.due_date)}
+                        <span
+                          className="req-due-pill"
+                          data-overdue={slaState === "OVERDUE" ? "true" : "false"}
+                          data-soon={slaState === "DUE_SOON" ? "true" : "false"}
+                        >
+                          Tenggat: {formatDueDate(req.due_date)}
                         </span>
                       )}
                     </div>
@@ -1010,6 +1391,37 @@ export function RequestsClient({
                       <h3 className="req-card-title">{req.title}</h3>
                       <p className="req-card-desc">{req.description}</p>
                     </div>
+
+                    {/* Ringkasan Checklist SOP */}
+                    {checklistItems.length > 0 && (
+                      <div className="req-sop-card" aria-label="Ringkasan checklist SOP">
+                        <div className="req-sop-card-head">
+                          <span className="req-sop-card-title">Checklist SOP</span>
+                          <span className="req-sop-card-count">
+                            {checkedChecklistCount}/{checklistItems.length} butir SOP terpenuhi
+                          </span>
+                        </div>
+                        <ul className="req-sop-card-list">
+                          {checklistItems.map((item) => (
+                            <li
+                              key={item.key}
+                              className="req-sop-card-item"
+                              data-checked={item.checked ? "true" : "false"}
+                            >
+                              <span className="req-sop-mark" aria-hidden="true">
+                                {item.checked ? "✓" : "○"}
+                              </span>
+                              <div className="req-sop-card-item-body">
+                                <span className="req-sop-card-label">{item.label}</span>
+                                {item.detail && (
+                                  <span className="req-sop-card-detail">{item.detail}</span>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
 
                     {/* Info Pemohon & Keputusan */}
                     <div className="req-provenance">
@@ -1231,6 +1643,150 @@ export function RequestsClient({
                                 </button>
                               </div>
                             </div>
+                          </div>
+                        )}
+
+                        {req.can_resubmit && (
+                          <div className="req-action-block">
+                            <span className="req-action-label">
+                              Tindak Lanjut Revisi SOP (Putaran {revCount}/{maxRev})
+                            </span>
+
+                            {latestRevisionNote && (
+                              <div className="req-revision-callout">
+                                <strong>Poin revisi diminta:</strong> {latestRevisionNote}
+                              </div>
+                            )}
+
+                            <div className="req-complete-drawer">
+                              <div className="field">
+                                <label htmlFor={`req-resubmit-url-${req.id}`}>
+                                  Tautan Hasil Revisi Terbaru (opsional, Google Drive / Docs / Canva)
+                                </label>
+                                <input
+                                  id={`req-resubmit-url-${req.id}`}
+                                  type="url"
+                                  value={draft.resubmitUrl}
+                                  onChange={(e) =>
+                                    updateDraft(req.id, { resubmitUrl: e.target.value })
+                                  }
+                                  maxLength={500}
+                                  disabled={isBusy}
+                                  placeholder="https://www.canva.com/design/... atau https://drive.google.com/..."
+                                />
+                              </div>
+                              <div className="field">
+                                <label htmlFor={`req-resubmit-note-${req.id}`}>
+                                  Catatan Perubahan Revisi (opsional)
+                                </label>
+                                <input
+                                  id={`req-resubmit-note-${req.id}`}
+                                  type="text"
+                                  value={draft.resubmitNote}
+                                  onChange={(e) =>
+                                    updateDraft(req.id, { resubmitNote: e.target.value })
+                                  }
+                                  maxLength={1000}
+                                  disabled={isBusy}
+                                  placeholder="Mis. Ukuran logo dan warna teks sudah diperbaiki sesuai catatan."
+                                />
+                              </div>
+                              <div className="req-action-buttons">
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void runTransition(req, "RESUBMIT", {
+                                      note: draft.resubmitNote,
+                                      deliverableUrl: draft.resubmitUrl,
+                                    })
+                                  }
+                                >
+                                  {isBusy ? "Mengirim..." : "Kirim Hasil Revisi"}
+                                </button>
+                                {req.can_work && (
+                                  <button
+                                    type="button"
+                                    className="primary req-btn-approve"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void runTransition(req, "COMPLETE", {
+                                        note: draft.resubmitNote,
+                                        deliverableUrl: draft.resubmitUrl,
+                                      })
+                                    }
+                                  >
+                                    Tandai Selesai
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {req.can_request_revision && (
+                          <div className="req-action-block">
+                            <div className="req-action-buttons">
+                              <button
+                                type="button"
+                                className="secondary req-btn-revision"
+                                disabled={isBusy}
+                                aria-expanded={draft.showRevisionForm}
+                                onClick={() =>
+                                  updateDraft(req.id, { showRevisionForm: !draft.showRevisionForm })
+                                }
+                              >
+                                {draft.showRevisionForm
+                                  ? "Tutup Form Revisi"
+                                  : `Minta Revisi (Sisa ${remainingRevisions}×)`}
+                              </button>
+                            </div>
+
+                            {draft.showRevisionForm && (
+                              <div className="req-complete-drawer req-revision-drawer">
+                                <div className="field">
+                                  <label htmlFor={`req-rev-note-${req.id}`}>
+                                    Detail Poin Revisi (wajib · Putaran {revCount + 1}/{maxRev})
+                                  </label>
+                                  <textarea
+                                    id={`req-rev-note-${req.id}`}
+                                    rows={3}
+                                    value={draft.revisionNote}
+                                    onChange={(e) =>
+                                      updateDraft(req.id, { revisionNote: e.target.value })
+                                    }
+                                    maxLength={1000}
+                                    disabled={isBusy}
+                                    placeholder="Tuliskan poin revisi spesifik agar tim tujuan dapat memperbaikinya dalam satu putaran..."
+                                  />
+                                </div>
+                                <div className="req-action-buttons">
+                                  <button
+                                    type="button"
+                                    className="primary req-btn-revision-submit"
+                                    disabled={isBusy || !draft.revisionNote.trim()}
+                                    onClick={() =>
+                                      void runTransition(req, "REQUEST_REVISION", {
+                                        note: draft.revisionNote,
+                                      })
+                                    }
+                                  >
+                                    {isBusy ? "Mengirim..." : "Kirim Permintaan Revisi"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="secondary req-btn-sm"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      updateDraft(req.id, { showRevisionForm: false })
+                                    }
+                                  >
+                                    Batal
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
 

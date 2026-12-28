@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeSlaState,
+  formatRequestWaNotification,
   isValidIsoDate,
   isValidReferenceUrl,
   requestCategories,
@@ -9,7 +11,11 @@ import {
   requestPriorityLabels,
   requestStatuses,
   requestStatusLabels,
+  slaStateLabels,
+  sopTemplatesByCategory,
   type RequestEventType,
+  type RequestNotifyContext,
+  type SlaState,
 } from "./types";
 
 describe("requests domain helpers", () => {
@@ -65,8 +71,141 @@ describe("requests domain helpers", () => {
     });
   });
 
-  describe("kelengkapan label kategori, status, prioritas, dan event", () => {
-    it("memiliki label bahasa Indonesia yang lengkap untuk semua kategori, prioritas, status, dan event", () => {
+  describe("computeSlaState", () => {
+    const today = "2026-12-28";
+
+    it("mengembalikan DONE untuk status terminal walau tanggal tenggat sudah lewat", () => {
+      expect(computeSlaState("COMPLETED", "2026-12-20", today)).toBe("DONE");
+      expect(computeSlaState("REJECTED", "2026-12-20", today)).toBe("DONE");
+      expect(computeSlaState("CANCELLED", null, today)).toBe("DONE");
+    });
+
+    it("mengembalikan NONE bila tenggat kosong atau tidak valid pada request aktif", () => {
+      expect(computeSlaState("PENDING", null, today)).toBe("NONE");
+      expect(computeSlaState("IN_PROGRESS", "", today)).toBe("NONE");
+      expect(computeSlaState("REVISION_REQUESTED", "2026-02-30", today)).toBe("NONE");
+    });
+
+    it("mengembalikan OVERDUE bila tenggat sebelum hari ini pada status aktif", () => {
+      expect(computeSlaState("PENDING", "2026-12-27", today)).toBe("OVERDUE");
+      expect(computeSlaState("APPROVED", "2026-12-01", today)).toBe("OVERDUE");
+      expect(computeSlaState("IN_PROGRESS", "2026-12-26", today)).toBe("OVERDUE");
+      expect(computeSlaState("REVISION_REQUESTED", "2026-12-27", today)).toBe("OVERDUE");
+    });
+
+    it("mengembalikan DUE_SOON untuk H-0, H-1, dan H-2 pada status aktif", () => {
+      expect(computeSlaState("PENDING", "2026-12-28", today)).toBe("DUE_SOON");
+      expect(computeSlaState("APPROVED", "2026-12-29", today)).toBe("DUE_SOON");
+      expect(computeSlaState("IN_PROGRESS", "2026-12-30", today)).toBe("DUE_SOON");
+      expect(computeSlaState("REVISION_REQUESTED", "2026-12-30", today)).toBe("DUE_SOON");
+    });
+
+    it("mengembalikan ON_TRACK bila tenggat lebih dari 2 hari ke depan", () => {
+      expect(computeSlaState("PENDING", "2026-12-31", today)).toBe("ON_TRACK");
+      expect(computeSlaState("IN_PROGRESS", "2027-01-10", today)).toBe("ON_TRACK");
+      expect(computeSlaState("REVISION_REQUESTED", "2027-01-05", today)).toBe("ON_TRACK");
+    });
+  });
+
+  describe("sopTemplatesByCategory", () => {
+    it("menyediakan template SOP lengkap dan valid untuk seluruh 8 kategori", () => {
+      expect(Object.keys(sopTemplatesByCategory).sort()).toEqual([...requestCategories].sort());
+
+      for (const category of requestCategories) {
+        const template = sopTemplatesByCategory[category];
+        expect(template.minLeadDays).toBeGreaterThanOrEqual(1);
+        expect(template.defaultMaxRevisions).toBeGreaterThanOrEqual(1);
+        expect(template.defaultMaxRevisions).toBeLessThanOrEqual(5);
+        expect(template.summary.trim().length).toBeGreaterThan(10);
+        expect(template.checklist.length).toBeGreaterThanOrEqual(1);
+
+        const keys = new Set<string>();
+        let requiredCount = 0;
+        for (const item of template.checklist) {
+          expect(item.key.trim().length).toBeGreaterThan(0);
+          expect(item.label.trim().length).toBeGreaterThan(0);
+          expect(keys.has(item.key)).toBe(false);
+          keys.add(item.key);
+          if (item.required) requiredCount += 1;
+        }
+        expect(requiredCount).toBeGreaterThanOrEqual(1);
+      }
+
+      expect(sopTemplatesByCategory.DESAIN.minLeadDays).toBe(7);
+      expect(sopTemplatesByCategory.DESAIN.defaultMaxRevisions).toBe(2);
+      expect(sopTemplatesByCategory.PUBLIKASI.minLeadDays).toBe(5);
+      expect(sopTemplatesByCategory.SURAT.minLeadDays).toBe(5);
+    });
+  });
+
+  describe("formatRequestWaNotification", () => {
+    const baseCtx: RequestNotifyContext = {
+      id: "11111111-2222-3333-4444-555555555555",
+      title: "Poster Safari Faculty Jawa Timur",
+      category: "DESAIN",
+      priority: "HIGH",
+      status: "REVISION_REQUESTED",
+      due_date: "2027-01-05",
+      deliverable_url: "https://www.canva.com/design/DAG123456/view",
+      whatsapp_target: "6281234567890",
+      revision_count: 1,
+      max_revisions: 2,
+      source_name: "Divisi Acara",
+      target_name: "Divisi Kreatif",
+      requester_name: "Alya Pratama",
+    };
+
+    it("memformat pesan WA searah dengan konteks lengkap, revisi, dan tautan web tanpa menu bot 2-arah", () => {
+      const msg = formatRequestWaNotification({
+        eventLabel: "Diminta Revisi SOP",
+        ctx: baseCtx,
+        actorName: "Alya Pratama",
+        note: "Mohon perbesar logo ITS di pojok kiri atas.",
+        appUrl: "https://ilits-2028.vercel.app/workspace/requests",
+      });
+
+      expect(msg).toContain("[REQUEST ILITS 2028 · DIMINTA REVISI SOP]");
+      expect(msg).toContain("Judul: Poster Safari Faculty Jawa Timur");
+      expect(msg).toContain("Alur: Divisi Acara -> Divisi Kreatif (Desain & Visual)");
+      expect(msg).toContain("Status: Perlu Revisi · Prioritas: Tinggi");
+      expect(msg).toContain("Tenggat: 2027-01-05");
+      expect(msg).toContain("Putaran revisi: 1/2");
+      expect(msg).toContain("Catatan (Alya Pratama): Mohon perbesar logo ITS di pojok kiri atas.");
+      expect(msg).toContain("Hasil kerja: https://www.canva.com/design/DAG123456/view");
+      expect(msg).toContain("Tindak lanjuti di web: https://ilits-2028.vercel.app/workspace/requests");
+
+      // Pastikan pesan murni 1-arah tanpa instruksi bot interaktif 2-arah
+      expect(msg).not.toMatch(/\b(balas|ketik)\s+(1|ya|setuju|approve)\b/i);
+      expect(msg).not.toMatch(/\/(approve|reject|status)\b/i);
+    });
+
+    it("menangani field opsional yang kosong tanpa menyisakan baris tak perlu", () => {
+      const msg = formatRequestWaNotification({
+        eventLabel: "Request Baru Masuk",
+        ctx: {
+          ...baseCtx,
+          status: "PENDING",
+          source_name: null,
+          due_date: null,
+          deliverable_url: null,
+          revision_count: 0,
+        },
+        actorName: "Budi Santoso",
+        appUrl: "https://ilits-2028.vercel.app/workspace/requests",
+      });
+
+      expect(msg).toContain("Alur: Divisi Kreatif (Desain & Visual)");
+      expect(msg).toContain("Status: Menunggu Approval · Prioritas: Tinggi");
+      expect(msg).not.toContain("Tenggat:");
+      expect(msg).not.toContain("Putaran revisi:");
+      expect(msg).not.toContain("Catatan (");
+      expect(msg).not.toContain("Hasil kerja:");
+      expect(msg).toContain("Tindak lanjuti di web: https://ilits-2028.vercel.app/workspace/requests");
+    });
+  });
+
+  describe("kelengkapan label kategori, status, prioritas, SLA, dan event", () => {
+    it("memiliki label bahasa Indonesia yang lengkap untuk semua kategori, prioritas, status, SLA, dan event", () => {
       expect(requestCategories).toHaveLength(8);
       expect(Object.keys(requestCategoryLabels).sort()).toEqual([...requestCategories].sort());
       for (const category of requestCategories) {
@@ -79,10 +218,16 @@ describe("requests domain helpers", () => {
         expect(requestPriorityLabels[priority].trim().length).toBeGreaterThan(0);
       }
 
-      expect(requestStatuses).toHaveLength(6);
+      expect(requestStatuses).toHaveLength(7);
       expect(Object.keys(requestStatusLabels).sort()).toEqual([...requestStatuses].sort());
       for (const status of requestStatuses) {
         expect(requestStatusLabels[status].trim().length).toBeGreaterThan(0);
+      }
+
+      const slaStates: SlaState[] = ["OVERDUE", "DUE_SOON", "ON_TRACK", "DONE", "NONE"];
+      expect(Object.keys(slaStateLabels).sort()).toEqual([...slaStates].sort());
+      for (const state of slaStates) {
+        expect(slaStateLabels[state].trim().length).toBeGreaterThan(0);
       }
 
       const eventTypes: RequestEventType[] = [
@@ -90,9 +235,12 @@ describe("requests domain helpers", () => {
         "APPROVED",
         "REJECTED",
         "STARTED",
+        "REVISION_REQUESTED",
+        "RESUBMITTED",
         "COMPLETED",
         "CANCELLED",
         "COMMENT",
+        "NOTIFIED_WA",
       ];
       expect(Object.keys(requestEventLabels).sort()).toEqual([...eventTypes].sort());
       for (const eventType of eventTypes) {

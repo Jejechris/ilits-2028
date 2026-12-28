@@ -1,16 +1,31 @@
 import { NextResponse } from "next/server";
 import { resolveApiSession } from "@/modules/access/server";
-import { isValidReferenceUrl, type RequestAction } from "@/modules/requests/types";
+import { sendWhatsappNotification } from "@/modules/feed/fanout";
+import type { FeedFanoutResult } from "@/modules/feed/types";
+import {
+  formatRequestWaNotification,
+  isValidReferenceUrl,
+  type RequestAction,
+} from "@/modules/requests/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const VALID_ACTIONS: readonly RequestAction[] = [
   "APPROVE",
   "REJECT",
   "START",
+  "REQUEST_REVISION",
+  "RESUBMIT",
   "COMPLETE",
   "CANCEL",
   "COMMENT",
 ];
+const WA_EVENT_LABELS: Partial<Record<RequestAction, string>> = {
+  APPROVE: "Disetujui Divisi",
+  REJECT: "Ditolak Divisi",
+  REQUEST_REVISION: "Diminta Revisi SOP",
+  RESUBMIT: "Hasil Revisi Dikirim",
+  COMPLETE: "Request Selesai",
+};
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -64,6 +79,9 @@ export async function PATCH(
   if (action === "REJECT" && !note) {
     return jsonResponse({ error: "Alasan penolakan wajib diisi." }, 400);
   }
+  if (action === "REQUEST_REVISION" && !note) {
+    return jsonResponse({ error: "Detail poin revisi wajib diisi agar tim tujuan tidak bingung." }, 400);
+  }
   if (action === "COMMENT" && !note) {
     return jsonResponse({ error: "Isi komentar tidak boleh kosong." }, 400);
   }
@@ -102,5 +120,78 @@ export async function PATCH(
     return jsonResponse({ error: "Status request gagal diperbarui." }, 500);
   }
 
-  return jsonResponse({ status });
+  const waEventLabel = WA_EVENT_LABELS[action];
+  if (!waEventLabel) {
+    return jsonResponse({ status });
+  }
+
+  const fonnteConfigured = Boolean(process.env.FONNTE_TOKEN?.trim());
+  let waNotification: FeedFanoutResult = {
+    channel: "WHATSAPP",
+    target: "belum-diatur",
+    status: "SKIPPED",
+    detail: "FONNTE_TOKEN belum dikonfigurasi.",
+  };
+
+  if (fonnteConfigured) {
+    try {
+      const [ctxResult, profileResult] = await Promise.all([
+        resolved.supabase.rpc("service_request_notify_context", { p_request_id: requestId }),
+        resolved.supabase.rpc("profile_self"),
+      ]);
+      const ctx = ctxResult.data;
+      if (ctx) {
+        const actorName =
+          profileResult.data?.full_name?.trim()
+          || profileResult.data?.username
+          || (resolved.user.email ?? "panitia").split("@")[0];
+        const baseAppUrl = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://ilits-2028.vercel.app").replace(
+          /\/+$/,
+          "",
+        );
+        const message = formatRequestWaNotification({
+          eventLabel: waEventLabel,
+          ctx,
+          actorName,
+          note,
+          appUrl: `${baseAppUrl}/workspace/requests`,
+        });
+        waNotification = await sendWhatsappNotification(message, ctx.whatsapp_target ?? undefined);
+
+        const recordRes = await resolved.supabase.rpc("service_request_record_wa", {
+          p_request_id: requestId,
+          p_status: waNotification.status,
+          p_detail: `${waNotification.target}: ${waNotification.detail}`,
+        });
+        if (recordRes.error) {
+          console.error("[requests] gagal mencatat log WA Fonnte pada transisi", {
+            requestId,
+            action,
+            code: recordRes.error.code,
+          });
+        }
+      } else {
+        waNotification = {
+          channel: "WHATSAPP",
+          target: "belum-diatur",
+          status: "SKIPPED",
+          detail: "Konteks notifikasi request tidak tersedia.",
+        };
+      }
+    } catch (waError) {
+      console.error("[requests] error mengirim notifikasi WA Fonnte pada transisi", {
+        requestId,
+        action,
+        message: waError instanceof Error ? waError.message : "unknown",
+      });
+      waNotification = {
+        channel: "WHATSAPP",
+        target: "belum-diatur",
+        status: "FAILED",
+        detail: "Gagal memproses notifikasi WhatsApp.",
+      };
+    }
+  }
+
+  return jsonResponse({ status, waNotification });
 }

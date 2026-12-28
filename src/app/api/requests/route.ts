@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { resolveApiSession } from "@/modules/access/server";
+import { isValidWhatsappTarget, sendWhatsappNotification } from "@/modules/feed/fanout";
+import type { FeedFanoutResult } from "@/modules/feed/types";
 import {
+  formatRequestWaNotification,
   isValidIsoDate,
   isValidReferenceUrl,
   requestCategories,
@@ -10,6 +13,7 @@ import {
   type RequestPriority,
   type RequestStatus,
   type ServiceRequestsListResponse,
+  type SopChecklistItem,
 } from "@/modules/requests/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -26,6 +30,7 @@ const EMPTY_LIST_RESPONSE: ServiceRequestsListResponse = {
     inbox: 0,
     inbox_pending: 0,
     all_org: 0,
+    sla_alert: 0,
   },
   requests: [],
 };
@@ -174,7 +179,89 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: id, error } = await resolved.supabase.rpc("service_request_create", {
+  let sopChecklist: SopChecklistItem[] = [];
+  if (body.sopChecklist !== undefined && body.sopChecklist !== null) {
+    if (!Array.isArray(body.sopChecklist) || body.sopChecklist.length > 20) {
+      return jsonResponse({ error: "Format checklist SOP tidak valid (maksimal 20 butir)." }, 400);
+    }
+    const sanitizedChecklist: SopChecklistItem[] = [];
+    for (const rawItem of body.sopChecklist) {
+      if (!isPlainObject(rawItem)) {
+        return jsonResponse({ error: "Setiap butir checklist SOP harus berupa objek valid." }, 400);
+      }
+      if (typeof rawItem.key !== "string" || typeof rawItem.label !== "string" || typeof rawItem.checked !== "boolean") {
+        return jsonResponse({ error: "Setiap butir checklist SOP wajib memiliki key, label, dan status centang." }, 400);
+      }
+      const key = rawItem.key.trim();
+      const label = rawItem.label.trim();
+      if (!key || key.length > 64 || !label || label.length > 240) {
+        return jsonResponse({ error: "Isi butir checklist SOP tidak valid atau terlalu panjang." }, 400);
+      }
+      if (rawItem.required !== undefined && typeof rawItem.required !== "boolean") {
+        return jsonResponse({ error: "Atribut wajib pada checklist SOP harus bernilai boolean." }, 400);
+      }
+      let detail: string | undefined;
+      if (rawItem.detail !== undefined && rawItem.detail !== null && rawItem.detail !== "") {
+        if (typeof rawItem.detail !== "string") {
+          return jsonResponse({ error: "Detail butir checklist SOP harus berupa teks." }, 400);
+        }
+        const trimmedDetail = rawItem.detail.trim();
+        if (trimmedDetail.length > 300) {
+          return jsonResponse({ error: "Detail butir checklist SOP maksimal 300 karakter." }, 400);
+        }
+        if (trimmedDetail) detail = trimmedDetail;
+      }
+
+      const cleanItem: SopChecklistItem = {
+        key,
+        label,
+        checked: rawItem.checked,
+      };
+      if (typeof rawItem.required === "boolean") {
+        cleanItem.required = rawItem.required;
+      }
+      if (detail) {
+        cleanItem.detail = detail;
+      }
+      sanitizedChecklist.push(cleanItem);
+    }
+    sopChecklist = sanitizedChecklist;
+  }
+
+  let maxRevisions = 2;
+  if (body.maxRevisions !== undefined && body.maxRevisions !== null && body.maxRevisions !== "") {
+    if (
+      typeof body.maxRevisions !== "number"
+      || !Number.isInteger(body.maxRevisions)
+      || body.maxRevisions < 1
+      || body.maxRevisions > 5
+    ) {
+      return jsonResponse({ error: "Batas putaran revisi SOP harus angka bulat antara 1 dan 5." }, 400);
+    }
+    maxRevisions = body.maxRevisions;
+  }
+
+  let whatsappTarget: string | null = null;
+  if (body.whatsappTarget !== undefined && body.whatsappTarget !== null && body.whatsappTarget !== "") {
+    if (typeof body.whatsappTarget !== "string") {
+      return jsonResponse({ error: "Format target nomor atau grup WhatsApp tidak valid." }, 400);
+    }
+    const rawWa = body.whatsappTarget;
+    const hasValue = rawWa.trim().length > 0 || /[\r\n,]/.test(rawWa);
+    if (hasValue) {
+      if (!isValidWhatsappTarget(rawWa)) {
+        return jsonResponse({ error: "Target nomor atau ID grup WhatsApp tidak valid." }, 400);
+      }
+      whatsappTarget = rawWa.trim();
+    }
+  }
+
+  if (body.notifyWhatsapp !== undefined && typeof body.notifyWhatsapp !== "boolean") {
+    return jsonResponse({ error: "Format opsi notifikasi WhatsApp tidak valid." }, 400);
+  }
+  const notifyWhatsapp = body.notifyWhatsapp !== false;
+
+  const { data: createdId, error } = await resolved.supabase.rpc("service_request_create", {
     p_input: {
       target_workspace_id: targetWorkspaceId,
       source_workspace_id: sourceWorkspaceId,
@@ -184,10 +271,13 @@ export async function POST(request: Request) {
       description,
       due_date: dueDate,
       brief_url: briefUrl,
+      sop_checklist: sopChecklist,
+      max_revisions: maxRevisions,
+      whatsapp_target: whatsappTarget,
     },
   });
 
-  if (error || !id) {
+  if (error || !createdId) {
     if (error?.code === "42501") {
       return jsonResponse({ error: error.message || "Akses ditolak." }, 403);
     }
@@ -197,5 +287,71 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "Request lintas divisi gagal disimpan." }, 500);
   }
 
-  return jsonResponse({ id }, 201);
+  const fonnteConfigured = Boolean(process.env.FONNTE_TOKEN?.trim());
+  let waNotification: FeedFanoutResult = {
+    channel: "WHATSAPP",
+    target: whatsappTarget || "belum-diatur",
+    status: "SKIPPED",
+    detail: !notifyWhatsapp
+      ? "Notifikasi WhatsApp dinonaktifkan untuk request ini."
+      : "FONNTE_TOKEN belum dikonfigurasi.",
+  };
+
+  if (notifyWhatsapp && (fonnteConfigured || Boolean(whatsappTarget))) {
+    try {
+      const { data: ctx } = await resolved.supabase.rpc("service_request_notify_context", {
+        p_request_id: createdId,
+      });
+
+      if (ctx) {
+        const baseAppUrl = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://ilits-2028.vercel.app").replace(
+          /\/+$/,
+          "",
+        );
+        const actorName = ctx.requester_name || (resolved.user.email ?? "panitia").split("@")[0];
+        const message = formatRequestWaNotification({
+          eventLabel: "Request Baru Masuk",
+          ctx,
+          actorName,
+          appUrl: `${baseAppUrl}/workspace/requests`,
+        });
+
+        waNotification = await sendWhatsappNotification(message, ctx.whatsapp_target ?? undefined);
+
+        if (waNotification.status !== "SKIPPED" || fonnteConfigured) {
+          const recordRes = await resolved.supabase.rpc("service_request_record_wa", {
+            p_request_id: createdId,
+            p_status: waNotification.status,
+            p_detail: `${waNotification.target}: ${waNotification.detail}`,
+          });
+          if (recordRes.error) {
+            console.error("[requests] gagal mencatat log WA Fonnte saat pembuatan", {
+              requestId: createdId,
+              code: recordRes.error.code,
+            });
+          }
+        }
+      } else {
+        waNotification = {
+          channel: "WHATSAPP",
+          target: whatsappTarget || "belum-diatur",
+          status: "SKIPPED",
+          detail: "Konteks notifikasi request tidak tersedia.",
+        };
+      }
+    } catch (waError) {
+      console.error("[requests] error mengirim notifikasi WA Fonnte saat pembuatan", {
+        requestId: createdId,
+        message: waError instanceof Error ? waError.message : "unknown",
+      });
+      waNotification = {
+        channel: "WHATSAPP",
+        target: whatsappTarget || "belum-diatur",
+        status: "FAILED",
+        detail: "Gagal memproses notifikasi WhatsApp.",
+      };
+    }
+  }
+
+  return jsonResponse({ id: createdId, waNotification }, 201);
 }

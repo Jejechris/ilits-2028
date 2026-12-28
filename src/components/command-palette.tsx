@@ -18,7 +18,7 @@ type WorkspaceNavScope = {
   hasFinance: boolean;
 };
 
-const RESERVED_WORKSPACE_SEGMENTS = new Set(["announcements", "requests"]);
+const RESERVED_WORKSPACE_SEGMENTS = new Set(["announcements", "requests", "meetings", "timeline", "reports"]);
 
 function readWorkspaceNavScope(): WorkspaceNavScope {
   if (typeof document === "undefined") return { personal: false, hasMembers: false, hasFinance: false };
@@ -48,6 +48,24 @@ function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope
       label: "Request Lintas Divisi",
       hint: "Ajukan & pantau permintaan kerja antar divisi",
       href: "/workspace/requests",
+    },
+    {
+      id: "meetings-qr",
+      label: "Rapat QR & Notulensi",
+      hint: "Presensi kode 6-digit, QR rapat & tindak lanjut",
+      href: "/workspace/meetings",
+    },
+    {
+      id: "command-timeline",
+      label: "Timeline & Radar Beban",
+      hint: "Deteksi bentrok pekan, radar beban divisi & peta Forda",
+      href: "/workspace/timeline",
+    },
+    {
+      id: "performance-reports",
+      label: "Laporan Kinerja",
+      hint: "Scorecard data riil SLA, rapat, Forda & ekspor CSV/JSON",
+      href: "/workspace/reports",
     },
   ];
 

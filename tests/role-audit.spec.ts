@@ -214,8 +214,8 @@ async function movePointerOffRailAndAssertCollapsed(page: Page, label: string): 
     .toBeLessThan(100);
 }
 
-test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render, isolasi Keuangan, fixed sidebar scroll, dan halaman Pengumuman/Request", async ({ browser }) => {
-  test.setTimeout(180_000);
+test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render, isolasi Keuangan, fixed sidebar scroll, dan halaman lintas divisi", async ({ browser }) => {
+  test.setTimeout(210_000);
   const db = new Client({ connectionString: DATABASE, statement_timeout: 10_000 });
   await db.connect();
 
@@ -471,6 +471,15 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               transaction_id: txSponsor,
             }),
           ]);
+          await db.query("select public.meeting_create($1)", [
+            JSON.stringify({
+              workspace_id: workspace,
+              title: "DEMO Rapat Pleno Audit",
+              agenda: "Verifikasi kesiapan pos, rapat QR, dan laporan kinerja.",
+              location: "Ruang Pleno SCC ITS",
+              starts_at: "2027-01-14T19:00",
+            }),
+          ]);
           await db.query("commit");
 
           // Setujui pemasukan sponsor & DP venue lewat admin kedua (maker-checker) agar grafik kas & saldo terisi
@@ -694,7 +703,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             await page.unroute(`**/workspace/${workspace}/finance*view=laporan*`, delayHandler);
           }
 
-          // 8 & 9. Halaman Pengumuman Global & Request Lintas Divisi untuk PO (0 error, 0 failed request, 0px overflow)
+          // 8–12. Halaman Lintas Divisi untuk PO (0 error, 0 failed request, 0px overflow)
           const announcementsPo = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
             await page.goto("/workspace/announcements");
           });
@@ -705,6 +714,22 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           });
           allResults.push(requestsPo);
 
+          const meetingsPo = await auditStep(page, actor.key, "meetings", /Rapat QR & Notulensi/, async () => {
+            await page.goto("/workspace/meetings");
+          });
+          allResults.push(meetingsPo);
+
+          const timelinePo = await auditStep(page, actor.key, "timeline", /Timeline & Radar Beban/, async () => {
+            await page.goto("/workspace/timeline");
+          });
+          allResults.push(timelinePo);
+
+          const reportsPo = await auditStep(page, actor.key, "reports", /Laporan Kinerja/, async () => {
+            await page.goto("/workspace/reports");
+          });
+          allResults.push(reportsPo);
+          await expect(page.getByText("Kesehatan Kas & Realisasi Anggaran")).toBeVisible();
+
           // Pratinjau Mode Baca Offline PWA (snapshot Event Hub sudah tersimpan di localStorage) & tampilan mobile 390px
           await page.goto("/offline.html", { waitUntil: "networkidle" });
           await page.waitForTimeout(200);
@@ -714,7 +739,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.goto(`/workspace/${workspace}`, { waitUntil: "networkidle" });
           await page.screenshot({ path: "test-results/layout/preview-12-mobile-overview.png", fullPage: true, timeout: 8000 });
         } else if (actor.key === "STAFF") {
-          // 8 & 9. Halaman Pengumuman Global & Request Lintas Divisi untuk Staff biasa (0 error, 0 failed request, 0px overflow)
+          // 8–12. Halaman Lintas Divisi untuk Staff biasa (0 error, 0 failed request, 0px overflow, & isolasi Keuangan)
           const announcementsStaff = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
             await page.goto("/workspace/announcements");
           });
@@ -724,6 +749,22 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             await page.goto("/workspace/requests");
           });
           allResults.push(requestsStaff);
+
+          const meetingsStaff = await auditStep(page, actor.key, "meetings", /Rapat QR & Notulensi/, async () => {
+            await page.goto("/workspace/meetings");
+          });
+          allResults.push(meetingsStaff);
+
+          const timelineStaff = await auditStep(page, actor.key, "timeline", /Timeline & Radar Beban/, async () => {
+            await page.goto("/workspace/timeline");
+          });
+          allResults.push(timelineStaff);
+
+          const reportsStaff = await auditStep(page, actor.key, "reports", /Laporan Kinerja/, async () => {
+            await page.goto("/workspace/reports");
+          });
+          allResults.push(reportsStaff);
+          await expect(page.getByText("Kesehatan Kas & Realisasi Anggaran")).toHaveCount(0);
         }
       } finally {
         await context.close();

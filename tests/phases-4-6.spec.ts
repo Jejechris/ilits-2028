@@ -955,3 +955,429 @@ test("Request Lintas Divisi: isolasi approval eksklusif ke pimpinan divisi tujua
   ])) as string;
   expect(cancelledStatus).toBe("CANCELLED");
 });
+
+test("Request SOP Checklist & Batas Revisi: menyimpan checklist SOP dan menolak putaran revisi ke-3 saat batas maksimal 2x tercapai", async () => {
+  const db = new Client({ connectionString, statement_timeout: 7000 });
+  await db.connect();
+
+  const execWs = randomUUID();
+  const divKreatif = randomUUID();
+  const divAcara = randomUUID();
+  const subEventAcara = randomUUID();
+  const po = randomUUID();
+  const kadivKreatif = randomUUID();
+  const staffAcara = randomUUID();
+
+  try {
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Org SOP', 'ORGANISASI', 'EXECUTIVE', null)",
+      [execWs],
+    );
+    await db.query(
+      `insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id)
+       values
+         ($1, 'DEMO Divisi Kreatif SOP', 'ORGANISASI', 'DIVISION', $3),
+         ($2, 'DEMO Divisi Acara SOP', 'ORGANISASI', 'DIVISION', $3)`,
+      [divKreatif, divAcara, execWs],
+    );
+    await db.query(
+      "insert into public.event_sub_events (id, workspace_id, name) values ($1, $2, 'DEMO Safari Faculty')",
+      [subEventAcara, divAcara],
+    );
+    for (const id of [po, kadivKreatif, staffAcara]) {
+      await db.query(
+        "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+        [id, `demo_sop_${id}@student.its.ac.id`],
+      );
+    }
+    await db.query(
+      `insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
+       values
+         ($1, $4, 'ADMIN', 'PO', null),
+         ($2, $5, 'ADMIN', 'KADIV', null),
+         ($3, $6, 'MEMBER', 'STAFF', $7)`,
+      [execWs, divKreatif, divAcara, po, kadivKreatif, staffAcara, subEventAcara],
+    );
+  } finally {
+    await db.end();
+  }
+
+  const checklist = [
+    { key: "size_ratio", label: "Ukuran 4:5 Feed & 9:16 Story", checked: true, required: true },
+    { key: "copy_final", label: "Copywriting final bebas typo", checked: true, required: true },
+  ];
+
+  const reqId = (await asUser(staffAcara, "select public.service_request_create($1) as result", [
+    JSON.stringify({
+      target_workspace_id: divKreatif,
+      source_workspace_id: divAcara,
+      category: "DESAIN",
+      priority: "HIGH",
+      title: "DEMO Poster SOP Batas Revisi",
+      description: "Butuh desain poster utama sesuai checklist SOP Kreatif.",
+      due_date: "2027-01-25",
+      sop_checklist: checklist,
+      max_revisions: 2,
+    }),
+  ])) as string;
+  expect(reqId).toBeTruthy();
+
+  // Kadiv Kreatif approve -> start
+  expect(
+    await asUser(kadivKreatif, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      reqId,
+      "APPROVE",
+      "Checklist SOP lengkap, siap masuk sprint.",
+      null,
+    ]),
+  ).toBe("APPROVED");
+
+  expect(
+    await asUser(kadivKreatif, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      reqId,
+      "START",
+      "Draf desain pertama dikerjakan.",
+      null,
+    ]),
+  ).toBe("IN_PROGRESS");
+
+  // Putaran revisi #1 -> RESUBMIT
+  expect(
+    await asUser(staffAcara, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      reqId,
+      "REQUEST_REVISION",
+      "Revisi #1: perbesar logo ITS di pojok kanan atas.",
+      null,
+    ]),
+  ).toBe("REVISION_REQUESTED");
+
+  expect(
+    await asUser(kadivKreatif, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      reqId,
+      "RESUBMIT",
+      "Logo ITS sudah diperbesar pada draf v2.",
+      "https://www.canva.com/design/DAGDemoSopV2/view",
+    ]),
+  ).toBe("IN_PROGRESS");
+
+  // Putaran revisi #2 -> RESUBMIT
+  expect(
+    await asUser(staffAcara, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      reqId,
+      "REQUEST_REVISION",
+      "Revisi #2: perbaiki typo tanggal pelaksanaan.",
+      null,
+    ]),
+  ).toBe("REVISION_REQUESTED");
+
+  expect(
+    await asUser(kadivKreatif, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      reqId,
+      "RESUBMIT",
+      "Typo tanggal sudah diperbaiki pada draf v3.",
+      "https://www.canva.com/design/DAGDemoSopV3/view",
+    ]),
+  ).toBe("IN_PROGRESS");
+
+  // Percobaan putaran revisi #3 WAJIB DITOLAK karena batas maksimal 2x sudah tercapai
+  await expect(
+    asUser(staffAcara, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      reqId,
+      "REQUEST_REVISION",
+      "Revisi #3: ingin ganti warna latar total.",
+      null,
+    ]),
+  ).rejects.toThrow(/batas maksimal putaran revisi/i);
+
+  const list = (await asUser(staffAcara, "select public.service_requests_list('mine', null, null) as result", [])) as {
+    requests: Array<{
+      id: string;
+      revision_count: number;
+      max_revisions: number;
+      can_request_revision: boolean;
+      sop_checklist: Array<{ key: string; checked: boolean }>;
+    }>;
+  };
+  const updatedReq = list.requests.find((r) => r.id === reqId);
+  expect(updatedReq).toMatchObject({
+    id: reqId,
+    revision_count: 2,
+    max_revisions: 2,
+    can_request_revision: false,
+  });
+  expect(updatedReq?.sop_checklist).toHaveLength(2);
+});
+
+test("Absensi Rapat QR/6-Digit & Notulensi: check-in Staff sukses, mutasi notulensi Staff ditolak 42501, PO menutup presensi dan menolak check-in susulan", async () => {
+  const { workspace, admin, kadiv, expert, staff } = await setup();
+
+  // Kadiv membuat sesi rapat baru dan mendapatkan kode presensi 6 karakter
+  const created = (await asUser(kadiv, "select public.meeting_create($1) as result", [
+    JSON.stringify({
+      workspace_id: workspace,
+      title: "DEMO Rapat Koordinasi Mingguan",
+      agenda: "Sinkronisasi rundown dan kebutuhan logistik pos.",
+      location: "Ruang Rapat SCC Lt. 2",
+      starts_at: "2027-01-12T19:00",
+    }),
+  ])) as { id: string; checkin_code: string };
+
+  expect(created.id).toBeTruthy();
+  expect(created.checkin_code).toMatch(/^[A-Z0-9]{6}$/);
+
+  // Staff biasa berhasil check-in dengan kode 6 karakter
+  const checkinResult = (await asUser(staff, "select public.meeting_checkin($1, $2) as result", [
+    created.checkin_code,
+    "Hadir tepat waktu dari sub-event A",
+  ])) as { meeting_id: string; title: string; checked_in_at: string };
+
+  expect(checkinResult.meeting_id).toBe(created.id);
+  expect(checkinResult.title).toBe("DEMO Rapat Koordinasi Mingguan");
+  expect(checkinResult.checked_in_at).toBeTruthy();
+
+  // Daftar rapat bagi Staff menandai checked_in_by_me=true dan menyembunyikan checkin_code
+  const staffMeetings = (await asUser(staff, "select public.meetings_list(20) as result", [])) as {
+    meetings: Array<{
+      id: string;
+      checkin_code: string | null;
+      can_manage: boolean;
+      checked_in_by_me: boolean;
+      attendance_count: number;
+    }>;
+  };
+  expect(staffMeetings.meetings.find((m) => m.id === created.id)).toMatchObject({
+    id: created.id,
+    checkin_code: null,
+    can_manage: false,
+    checked_in_by_me: true,
+    attendance_count: 2,
+  });
+
+  // Staff biasa WAJIB ditolak (42501) saat mencoba mengubah notulensi atau menutup presensi
+  await expect(
+    asUser(staff, "select public.meeting_update($1, $2) as result", [
+      created.id,
+      JSON.stringify({ minutes_md: "DEMO Ubah ilegal oleh Staff" }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // PO berhasil memperbarui notulensi & action items serta menutup presensi (checkin_open: false)
+  const updatedId = (await asUser(admin, "select public.meeting_update($1, $2) as result", [
+    created.id,
+    JSON.stringify({
+      minutes_md: "## Keputusan Rapat\n- Rundown dikunci H-7.\n- Kestari meneruskan surat HMTC.",
+      action_items: [
+        { id: "act-1", text: "Kirim surat peminjaman gedung ke Dirmawa", owner: "Kestari", done: true },
+        { id: "act-2", text: "Finalisasi denah pos registrasi", owner: "Perkap", done: false },
+      ],
+      checkin_open: false,
+    }),
+  ])) as string;
+  expect(updatedId).toBe(created.id);
+
+  // Check-in setelah sesi presensi ditutup WAJIB DITOLAK
+  await expect(
+    asUser(expert, "select public.meeting_checkin($1, $2) as result", [
+      created.checkin_code,
+      "Terlambat mencoba presensi",
+    ]),
+  ).rejects.toThrow(/sudah ditutup/i);
+});
+
+test("Command Timeline & Laporan Kinerja: agregasi radar beban lintas divisi dan isolasi blok Keuangan bagi Staff", async () => {
+  const db = new Client({ connectionString, statement_timeout: 7000 });
+  await db.connect();
+
+  const execWs = randomUUID();
+  const divWs = randomUUID();
+  const subEventDiv = randomUUID();
+  const po = randomUUID();
+  const bph = randomUUID();
+  const staff = randomUUID();
+
+  try {
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Org Report', 'ORGANISASI', 'EXECUTIVE', null)",
+      [execWs],
+    );
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Divisi Ops Report', 'ORGANISASI', 'DIVISION', $2)",
+      [divWs, execWs],
+    );
+    await db.query(
+      "insert into public.event_sub_events (id, workspace_id, name, event_date) values ($1, $2, 'DEMO Expo Kampus', '2027-01-15')",
+      [subEventDiv, divWs],
+    );
+    for (const id of [po, bph, staff]) {
+      await db.query(
+        "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+        [id, `demo_rpt_${id}@student.its.ac.id`],
+      );
+    }
+    await db.query(
+      `insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
+       values
+         ($1, $3, 'ADMIN', 'PO', null),
+         ($1, $4, 'ADMIN', 'BPH', null),
+         ($2, $5, 'MEMBER', 'STAFF', $6)`,
+      [execWs, divWs, po, bph, staff, subEventDiv],
+    );
+  } finally {
+    await db.end();
+  }
+
+  // Seed data operasional & keuangan nyata untuk diuji oleh org_command_timeline dan org_performance_report
+  await asUser(po, "select public.ops_save($1, 'FORDA', $2) as result", [
+    divWs,
+    JSON.stringify({
+      action: "SAVE",
+      region_name: "DEMO Forda Surabaya",
+      province_code: "JATIM",
+      coordinator: "DEMO Bima",
+      school_permit_status: "APPROVED",
+      target_participants: 200,
+      confirmed_participants: 150,
+      subsidy_status: "DISBURSED",
+    }),
+  ]);
+  await asUser(po, "select public.ops_save($1, 'PERMIT', $2) as result", [
+    divWs,
+    JSON.stringify({
+      action: "SAVE",
+      sub_event_id: subEventDiv,
+      unit_name: "DEMO HMTC ITS",
+      title: "DEMO Izin Auditorium",
+      pic_name: "DEMO Nadia",
+      stage: "DIRMAWA",
+      target_date: "2027-01-16",
+    }),
+  ]);
+  await asUser(po, "select public.ops_save($1, 'SPONSOR', $2) as result", [
+    divWs,
+    JSON.stringify({
+      action: "SAVE",
+      sponsor_name: "DEMO PT Mitra Utama",
+      obligation: "Logo panggung & mention MC",
+      pic_name: "DEMO Rara",
+      due_date: "2027-01-17",
+      status: "PROSES",
+    }),
+  ]);
+  await asUser(po, "select public.service_request_create($1) as result", [
+    JSON.stringify({
+      target_workspace_id: divWs,
+      source_workspace_id: execWs,
+      category: "LOGISTIK",
+      priority: "HIGH",
+      title: "DEMO Tenda & Sound System",
+      description: "Siapkan tenda registrasi dan sound system lapangan.",
+      due_date: "2027-01-18",
+    }),
+  ]);
+  await asUser(po, "select public.meeting_create($1) as result", [
+    JSON.stringify({
+      workspace_id: execWs,
+      title: "DEMO Rapat Pleno Laporan",
+      starts_at: "2027-01-10T19:00",
+    }),
+  ]);
+
+  const incomeCat = (await asUser(po, "select public.finance_write($1, $2, $3, $4) as result", [
+    execWs,
+    "CATEGORY_CREATE",
+    JSON.stringify({ name: "DEMO Pemasukan Sponsor", kind: "INCOME" }),
+    randomUUID(),
+  ])) as string;
+  const expenseCat = (await asUser(po, "select public.finance_write($1, $2, $3, $4) as result", [
+    execWs,
+    "CATEGORY_CREATE",
+    JSON.stringify({ name: "DEMO Belanja Produksi", kind: "EXPENSE" }),
+    randomUUID(),
+  ])) as string;
+  const incomeTx = (await asUser(po, "select public.finance_write($1, $2, $3, $4) as result", [
+    execWs,
+    "TRANSACTION_SUBMIT",
+    JSON.stringify({ category: incomeCat, amount: "10000000", day: "2026-12-22", note: "DEMO Sponsor Masuk" }),
+    randomUUID(),
+  ])) as string;
+  await asUser(bph, "select public.finance_write($1, $2, $3, $4) as result", [
+    execWs,
+    "APPROVE",
+    JSON.stringify({ id: incomeTx }),
+    randomUUID(),
+  ]);
+  await asUser(po, "select public.finance_write($1, $2, $3, $4) as result", [
+    execWs,
+    "BUDGET_CREATE",
+    JSON.stringify({
+      name: "DEMO RAB Produksi",
+      category: expenseCat,
+      start: "2026-12-01",
+      end: "2027-02-01",
+      amount: "5000000",
+    }),
+    randomUUID(),
+  ]);
+
+  // 1. Verifikasi org_command_timeline() untuk PO
+  const timeline = (await asUser(po, "select public.org_command_timeline() as result", [])) as {
+    is_executive: boolean;
+    units_workload: Array<{ id: string; pending_requests: number; pending_permits: number; pending_sponsors: number; load_score: number }>;
+    timeline_items: Array<{ kind: string; target_date: string }>;
+    forda_regions: Array<{ region_name: string; province_code: string | null }>;
+  };
+  expect(timeline.is_executive).toBe(true);
+  expect(timeline.units_workload.find((u) => u.id === divWs)).toMatchObject({
+    id: divWs,
+    pending_requests: 1,
+    pending_permits: 1,
+    pending_sponsors: 1,
+  });
+  expect(timeline.timeline_items.map((item) => item.kind)).toEqual(
+    expect.arrayContaining(["EVENT", "PERMIT", "SPONSOR", "REQUEST"]),
+  );
+  expect(timeline.forda_regions).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ region_name: "DEMO Forda Surabaya", province_code: "JATIM" }),
+    ]),
+  );
+
+  // 2. PO menerima org_performance_report() lengkap dengan can_see_finance: true dan blok finance terisi
+  const poReport = (await asUser(po, "select public.org_performance_report() as result", [])) as {
+    can_see_finance: boolean;
+    finance: {
+      total_income: string;
+      total_balance: string;
+      budgets_total_amount: string;
+    } | null;
+    requests: { total: number };
+    meetings: { total_meetings: number };
+    forda: { total_regions: number; permitted_regions: number };
+    permits: { total: number };
+    sponsors: { total: number };
+  };
+  expect(poReport.can_see_finance).toBe(true);
+  expect(poReport.finance).not.toBeNull();
+  expect(poReport.finance).toMatchObject({
+    total_income: "10000000",
+    total_balance: "10000000",
+    budgets_total_amount: "5000000",
+  });
+  expect(poReport.requests.total).toBeGreaterThanOrEqual(1);
+  expect(poReport.meetings.total_meetings).toBeGreaterThanOrEqual(1);
+  expect(poReport.forda).toMatchObject({ total_regions: 1, permitted_regions: 1 });
+  expect(poReport.permits.total).toBe(1);
+  expect(poReport.sponsors.total).toBe(1);
+
+  // 3. Staff WAJIB menerima can_see_finance: false dan finance: null (isolasi total data kas)
+  const staffReport = (await asUser(staff, "select public.org_performance_report() as result", [])) as {
+    can_see_finance: boolean;
+    finance: unknown;
+    events: { total_sub_events: number };
+    forda: { total_regions: number };
+  };
+  expect(staffReport.can_see_finance).toBe(false);
+  expect(staffReport.finance).toBeNull();
+  expect(staffReport.events.total_sub_events).toBe(1);
+  expect(staffReport.forda.total_regions).toBe(1);
+});

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { IndonesiaFordaMap } from "@/components/indonesia-forda-map";
 import { buildHandoffFilename, buildHandoffMarkdown } from "@/modules/ops/handoff-export";
+import { INDONESIA_ZONES, resolveIndonesiaZone } from "@/modules/ops/indonesia-regions";
 import {
   computeOpsMetrics,
   deliverableStatusLabels,
@@ -78,6 +80,7 @@ export function OpsClient({
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   // Filter state
+  const [selectedMapRegionId, setSelectedMapRegionId] = useState<string | null>(null);
   const [permitFilter, setPermitFilter] = useState<PermitStage | "ALL">("ALL");
   const [sponsorFilter, setSponsorFilter] = useState<DeliverableStatus | "ALL">("ALL");
 
@@ -85,6 +88,7 @@ export function OpsClient({
   const [fordaFormOpen, setFordaFormOpen] = useState(false);
   const [fordaId, setFordaId] = useState<string | null>(null);
   const [regionName, setRegionName] = useState("");
+  const [provinceCode, setProvinceCode] = useState("");
   const [coordinator, setCoordinator] = useState("");
   const [schoolPermit, setSchoolPermit] = useState<FordaPermitStatus>("NOT_STARTED");
   const [targetParticipants, setTargetParticipants] = useState("100");
@@ -145,6 +149,35 @@ export function OpsClient({
     }
     return counts;
   }, [overview.sponsors]);
+
+  const selectedMapRegion = useMemo(
+    () => (selectedMapRegionId ? overview.forda.find((item) => item.id === selectedMapRegionId) ?? null : null),
+    [overview.forda, selectedMapRegionId],
+  );
+
+  const selectedMapZone = useMemo(
+    () => (selectedMapRegion ? resolveIndonesiaZone(selectedMapRegion.province_code, selectedMapRegion.region_name) : null),
+    [selectedMapRegion],
+  );
+
+  const visibleForda = useMemo(() => {
+    if (!selectedMapRegion) return overview.forda;
+    if (!selectedMapZone) return [selectedMapRegion];
+    const inZone = overview.forda.filter((item) => {
+      const z = resolveIndonesiaZone(item.province_code, item.region_name);
+      return z?.code === selectedMapZone.code;
+    });
+    return inZone.sort((a, b) => {
+      if (a.id === selectedMapRegion.id) return -1;
+      if (b.id === selectedMapRegion.id) return 1;
+      return 0;
+    });
+  }, [overview.forda, selectedMapRegion, selectedMapZone]);
+
+  const autoDetectedZone = useMemo(
+    () => (!provinceCode && regionName.trim() ? resolveIndonesiaZone(null, regionName) : null),
+    [provinceCode, regionName],
+  );
 
   const filteredPermits = useMemo(
     () => (permitFilter === "ALL" ? overview.permits : overview.permits.filter((item) => item.stage === permitFilter)),
@@ -270,6 +303,7 @@ export function OpsClient({
   function resetFordaForm() {
     setFordaId(null);
     setRegionName("");
+    setProvinceCode("");
     setCoordinator("");
     setSchoolPermit("NOT_STARTED");
     setTargetParticipants("100");
@@ -282,6 +316,7 @@ export function OpsClient({
   function startEditForda(item: FordaRegion) {
     setFordaId(item.id);
     setRegionName(item.region_name);
+    setProvinceCode(item.province_code ?? "");
     setCoordinator(item.coordinator);
     setSchoolPermit(item.school_permit_status);
     setTargetParticipants(String(item.target_participants));
@@ -304,6 +339,7 @@ export function OpsClient({
         action: "SAVE",
         id: fordaId,
         region_name: regionName.trim(),
+        province_code: provinceCode || null,
         coordinator: coordinator.trim(),
         school_permit_status: schoolPermit,
         target_participants: targetParticipants.trim() || "0",
@@ -584,6 +620,27 @@ export function OpsClient({
                   <input id="forda-region" required maxLength={120} value={regionName} onChange={(e) => setRegionName(e.target.value)} placeholder="Mis. Forda Malang Raya" />
                 </div>
                 <div className="field">
+                  <label htmlFor="forda-province">Wilayah / Korwil Peta Indonesia (opsional)</label>
+                  <select
+                    id="forda-province"
+                    value={provinceCode}
+                    onChange={(e) => setProvinceCode(e.target.value)}
+                  >
+                    <option value="">Otomatis deteksi dari nama daerah</option>
+                    {INDONESIA_ZONES.map((zone) => (
+                      <option key={zone.code} value={zone.code}>
+                        {zone.label} ({zone.code})
+                      </option>
+                    ))}
+                  </select>
+                  {!provinceCode && regionName.trim() && (
+                    <span className="field-hint">
+                      Deteksi peta:{" "}
+                      {autoDetectedZone ? autoDetectedZone.label : "Belum terdeteksi — pilih korwil manual bila perlu"}
+                    </span>
+                  )}
+                </div>
+                <div className="field">
                   <label htmlFor="forda-coord">Koordinator / PIC daerah</label>
                   <input id="forda-coord" required maxLength={120} value={coordinator} onChange={(e) => setCoordinator(e.target.value)} placeholder="Nama PIC Forda" />
                 </div>
@@ -631,6 +688,32 @@ export function OpsClient({
             </form>
           )}
 
+          <IndonesiaFordaMap
+            regions={overview.forda}
+            selectedRegionId={selectedMapRegionId}
+            onSelectRegion={(region) => setSelectedMapRegionId(region?.id ?? null)}
+          />
+
+          {selectedMapRegion && (
+            <div className="ops-map-filter-bar" role="status">
+              <div className="ops-map-filter-copy">
+                <strong>
+                  Sorotan peta: {selectedMapZone ? selectedMapZone.label : selectedMapRegion.region_name}
+                </strong>
+                <span>
+                  Menampilkan {visibleForda.length} dari {overview.forda.length} daerah · Disorot: {selectedMapRegion.region_name}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="secondary ops-btn-sm"
+                onClick={() => setSelectedMapRegionId(null)}
+              >
+                Tampilkan semua daerah
+              </button>
+            </div>
+          )}
+
           {overview.forda.length === 0 ? (
             <div className="ops-empty">
               <strong>Belum ada data Forda / daerah tercatat</strong>
@@ -643,15 +726,28 @@ export function OpsClient({
             </div>
           ) : (
             <ul className="ops-list">
-              {overview.forda.map((item) => {
+              {visibleForda.map((item) => {
                 const ratio = item.target_participants > 0
                   ? Math.min(100, Math.round((item.confirmed_participants / item.target_participants) * 100))
                   : 0;
+                const resolvedZone = resolveIndonesiaZone(item.province_code, item.region_name);
+                const isHighlighted = selectedMapRegionId === item.id;
                 return (
-                  <li key={item.id} className="ops-card">
+                  <li
+                    key={item.id}
+                    className={isHighlighted ? "ops-card ops-card-highlighted" : "ops-card"}
+                  >
                     <div className="ops-card-head">
                       <div>
-                        <h3>{item.region_name}</h3>
+                        <div className="ops-title-row">
+                          <h3>{item.region_name}</h3>
+                          {resolvedZone && (
+                            <span className="ops-pill ops-pill-zone">{resolvedZone.shortLabel}</span>
+                          )}
+                          {isHighlighted && (
+                            <span className="ops-pill ops-pill-selected">Dipilih dari peta</span>
+                          )}
+                        </div>
                         <p className="field-hint">PIC: {item.coordinator}</p>
                       </div>
                       <div className="ops-badges">
@@ -699,6 +795,7 @@ export function OpsClient({
                                   action: "SAVE",
                                   id: item.id,
                                   region_name: item.region_name,
+                                  province_code: item.province_code ?? null,
                                   coordinator: item.coordinator,
                                   school_permit_status: "APPROVED",
                                   target_participants: item.target_participants,
@@ -725,9 +822,12 @@ export function OpsClient({
                             type="button"
                             className="plain-button team-danger ops-btn-sm"
                             disabled={busyKey !== null}
-                            onClick={() =>
-                              saveEntity("FORDA", { action: "DELETE", id: item.id }, `forda-del-${item.id}`, `${item.region_name} dihapus.`)
-                            }
+                            onClick={async () => {
+                              const ok = await saveEntity("FORDA", { action: "DELETE", id: item.id }, `forda-del-${item.id}`, `${item.region_name} dihapus.`);
+                              if (ok && selectedMapRegionId === item.id) {
+                                setSelectedMapRegionId(null);
+                              }
+                            }}
                           >
                             Hapus
                           </button>
@@ -1270,6 +1370,22 @@ export function OpsClient({
                     {handoff.ops.forda.length} Forda · {handoff.ops.permits.length} izin · {handoff.ops.sponsors.length} sponsor
                   </strong>
                   <small>{handoff.feed.total_items} pengumuman · {handoff.feed.total_acks} konfirmasi pos</small>
+                </div>
+                <div className="ops-handoff-tile">
+                  <span>Request lintas divisi</span>
+                  <strong>
+                    {handoff.requests_summary?.completed_incoming ?? 0}/{handoff.requests_summary?.total_incoming ?? 0} selesai
+                  </strong>
+                  <small>
+                    {handoff.requests_summary?.total_incoming ?? 0} masuk · {handoff.requests_summary?.revised_incoming ?? 0} revisi
+                  </small>
+                </div>
+                <div className="ops-handoff-tile">
+                  <span>Rapat &amp; kehadiran</span>
+                  <strong>{handoff.meetings_summary?.total_meetings ?? 0} sesi rapat</strong>
+                  <small>
+                    {(handoff.meetings_summary?.total_attendances ?? 0).toLocaleString("id-ID")} total kehadiran tercatat
+                  </small>
                 </div>
               </div>
 

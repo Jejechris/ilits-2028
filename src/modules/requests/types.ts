@@ -16,6 +16,7 @@ export type RequestStatus =
   | "PENDING"
   | "APPROVED"
   | "IN_PROGRESS"
+  | "REVISION_REQUESTED"
   | "COMPLETED"
   | "REJECTED"
   | "CANCELLED";
@@ -24,6 +25,8 @@ export type RequestAction =
   | "APPROVE"
   | "REJECT"
   | "START"
+  | "REQUEST_REVISION"
+  | "RESUBMIT"
   | "COMPLETE"
   | "CANCEL"
   | "COMMENT";
@@ -33,9 +36,34 @@ export type RequestEventType =
   | "APPROVED"
   | "REJECTED"
   | "STARTED"
+  | "REVISION_REQUESTED"
+  | "RESUBMITTED"
   | "COMPLETED"
   | "CANCELLED"
-  | "COMMENT";
+  | "COMMENT"
+  | "NOTIFIED_WA";
+
+export type SlaState = "OVERDUE" | "DUE_SOON" | "ON_TRACK" | "DONE" | "NONE";
+
+export interface SopChecklistItem {
+  key: string;
+  label: string;
+  checked: boolean;
+  required?: boolean;
+  detail?: string;
+}
+
+export interface SopCategoryTemplate {
+  minLeadDays: number;
+  defaultMaxRevisions: number;
+  summary: string;
+  checklist: Array<{
+    key: string;
+    label: string;
+    required: boolean;
+    placeholder?: string;
+  }>;
+}
 
 export interface OrgDirectoryUnit {
   id: string;
@@ -74,6 +102,11 @@ export interface ServiceRequestItem {
   due_date: string | null;
   brief_url: string | null;
   deliverable_url: string | null;
+  sop_checklist?: SopChecklistItem[];
+  revision_count?: number;
+  max_revisions?: number;
+  whatsapp_target?: string | null;
+  sla_state?: SlaState;
   status: RequestStatus;
   decided_by: string | null;
   decided_by_name: string | null;
@@ -83,6 +116,8 @@ export interface ServiceRequestItem {
   updated_at: string;
   can_approve: boolean;
   can_work: boolean;
+  can_request_revision?: boolean;
+  can_resubmit?: boolean;
   can_cancel: boolean;
   can_comment: boolean;
   events: RequestEventItem[];
@@ -94,6 +129,7 @@ export interface ServiceRequestsCounts {
   inbox: number;
   inbox_pending: number;
   all_org: number;
+  sla_alert?: number;
 }
 
 export interface ServiceRequestsListResponse {
@@ -107,6 +143,22 @@ export interface ServiceRequestsListResponse {
   }>;
   counts: ServiceRequestsCounts;
   requests: ServiceRequestItem[];
+}
+
+export interface RequestNotifyContext {
+  id: string;
+  title: string;
+  category: RequestCategory;
+  priority: RequestPriority;
+  status: RequestStatus;
+  due_date: string | null;
+  deliverable_url: string | null;
+  whatsapp_target: string | null;
+  revision_count: number;
+  max_revisions: number;
+  source_name: string | null;
+  target_name: string;
+  requester_name: string;
 }
 
 export const requestCategories: RequestCategory[] = [
@@ -144,6 +196,7 @@ export const requestStatuses: RequestStatus[] = [
   "PENDING",
   "APPROVED",
   "IN_PROGRESS",
+  "REVISION_REQUESTED",
   "COMPLETED",
   "REJECTED",
   "CANCELLED",
@@ -153,6 +206,7 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
   PENDING: "Menunggu Approval",
   APPROVED: "Disetujui Divisi",
   IN_PROGRESS: "Sedang Dikerjakan",
+  REVISION_REQUESTED: "Perlu Revisi",
   COMPLETED: "Selesai",
   REJECTED: "Ditolak",
   CANCELLED: "Dibatalkan",
@@ -163,9 +217,99 @@ export const requestEventLabels: Record<RequestEventType, string> = {
   APPROVED: "Disetujui divisi tujuan",
   REJECTED: "Ditolak divisi tujuan",
   STARTED: "Mulai dikerjakan",
+  REVISION_REQUESTED: "Diminta revisi (SOP)",
+  RESUBMITTED: "Hasil revisi dikirim ulang",
   COMPLETED: "Selesai & diserahkan",
   CANCELLED: "Dibatalkan pemohon",
   COMMENT: "Catatan diskusi",
+  NOTIFIED_WA: "Notifikasi WA Fonnte",
+};
+
+export const slaStateLabels: Record<SlaState, string> = {
+  OVERDUE: "Lewat SLA",
+  DUE_SOON: "Mendekati Tenggat (H-2)",
+  ON_TRACK: "Sesuai SLA",
+  DONE: "Tuntas",
+  NONE: "Tanpa Tenggat",
+};
+
+/** Template SOP & checklist wajib per kategori request (siap disesuaikan dengan SOP resmi ILITS 2028). */
+export const sopTemplatesByCategory: Record<RequestCategory, SopCategoryTemplate> = {
+  DESAIN: {
+    minLeadDays: 7,
+    defaultMaxRevisions: 2,
+    summary: "Aturan SOP Kreatif: ajukan minimal H-7 sebelum tayang, lengkapi rasio/ukuran, teks final, dan logo wajib. Maksimal 2× putaran revisi.",
+    checklist: [
+      { key: "size_ratio", label: "Ukuran / rasio kanvas sudah jelas (mis. 4:5 Feed, 9:16 Story, A3 Cetak)", required: true, placeholder: "Mis. 1080x1350 (4:5) & 1080x1920 (9:16)" },
+      { key: "copy_final", label: "Teks / copywriting wajib sudah final dan bebas typo", required: true },
+      { key: "logos_ready", label: "Daftar logo wajib (ITS, ILITS 2028, sponsor/HMD) sudah ditentukan", required: true },
+      { key: "lead_h7", label: "Pengajuan mematuhi batas H-7 SOP atau menyertakan alasan mendesak", required: false },
+    ],
+  },
+  PUBLIKASI: {
+    minLeadDays: 5,
+    defaultMaxRevisions: 2,
+    summary: "Aturan SOP Publikasi: ajukan minimal H-5 sebelum jadwal unggah beserta caption final, kanal target, dan waktu tayang.",
+    checklist: [
+      { key: "channel_target", label: "Kanal publikasi jelas (IG Feed/Reels, TikTok, LinkedIn, OA)", required: true, placeholder: "Mis. IG Feed + Story @inilhoits" },
+      { key: "caption_final", label: "Draf caption, tagar resmi, dan akun mention sudah lengkap", required: true },
+      { key: "schedule_slot", label: "Tanggal & jam tayang WIB sudah disepakati", required: true },
+    ],
+  },
+  SURAT: {
+    minLeadDays: 5,
+    defaultMaxRevisions: 2,
+    summary: "Aturan SOP Kestari: ajukan minimal H-5 dengan nama instansi tujuan, nomor surat rujukan/kode kegiatan, dan tanggal pemakaian.",
+    checklist: [
+      { key: "institution", label: "Nama instansi / pejabat tujuan & jabatan penerima lengkap", required: true, placeholder: "Mis. Kepala SMA Negeri 5 Surabaya" },
+      { key: "ref_number", label: "Nomor surat rujukan / kode agenda & perihal surat jelas", required: true },
+      { key: "usage_date", label: "Tanggal pemakaian / tenggat tanda tangan PO & Dirmawa tercantum", required: true },
+    ],
+  },
+  LOGISTIK: {
+    minLeadDays: 5,
+    defaultMaxRevisions: 2,
+    summary: "Aturan SOP Perlengkapan: cantumkan daftar barang/jumlah pasti, lokasi pengantaran, dan jam loading/bongkar.",
+    checklist: [
+      { key: "item_qty", label: "Daftar barang, spesifikasi teknis, dan jumlah unit sudah pasti", required: true },
+      { key: "venue_time", label: "Lokasi gedung/pos & jam loading/pengembalian jelas", required: true },
+    ],
+  },
+  DANUS: {
+    minLeadDays: 7,
+    defaultMaxRevisions: 2,
+    summary: "Aturan SOP Danus & Sponsor: sertakan rincian paket/benefit, nilai target, serta bukti pendukung Drive/Canva.",
+    checklist: [
+      { key: "benefit_spec", label: "Rincian kewajiban / benefit sponsor atau produk danus lengkap", required: true },
+      { key: "approval_pic", label: "PIC divisi pemohon dan target waktu realisasi sudah jelas", required: true },
+    ],
+  },
+  ACARA: {
+    minLeadDays: 5,
+    defaultMaxRevisions: 2,
+    summary: "Aturan SOP Acara: lampirkan keterkaitan rundown, durasi slot, serta kebutuhan teknis panggung/MC/LO.",
+    checklist: [
+      { key: "rundown_slot", label: "Slot rundown & estimasi durasi segmen sudah tercantum", required: true },
+      { key: "tech_needs", label: "Kebutuhan kru/MC/LO atau perlengkapan teknis jelas", required: true },
+    ],
+  },
+  IT: {
+    minLeadDays: 5,
+    defaultMaxRevisions: 2,
+    summary: "Aturan SOP IT Dev: jelaskan alur fitur/halaman, data yang tampil, serta batas waktu rilis.",
+    checklist: [
+      { key: "feature_scope", label: "Alur pengguna & cakupan perubahan halaman/data tertulis jelas", required: true },
+      { key: "asset_copy", label: "Teks, tautan, atau aset visual pendukung sudah tersedia", required: true },
+    ],
+  },
+  LAINNYA: {
+    minLeadDays: 3,
+    defaultMaxRevisions: 2,
+    summary: "Sertakan spesifikasi kebutuhan, tenggat waktu realistis, dan referensi pendukung agar mudah ditinjau divisi tujuan.",
+    checklist: [
+      { key: "clear_scope", label: "Tujuan, output yang diharapkan, dan PIC koordinasi sudah jelas", required: true },
+    ],
+  },
 };
 
 const REFERENCE_URL_PATTERN = /^https:\/\/(drive\.google\.com|docs\.google\.com|www\.canva\.com|canva\.com)\//i;
@@ -185,4 +329,53 @@ export function isValidIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
   const parsed = new Date(`${trimmed}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(trimmed);
+}
+
+/** Menghitung status SLA request secara deterministik berbasis tanggal WIB (YYYY-MM-DD). */
+export function computeSlaState(
+  status: RequestStatus,
+  dueDate: string | null,
+  todayIso: string,
+): SlaState {
+  if (status === "COMPLETED" || status === "REJECTED" || status === "CANCELLED") return "DONE";
+  if (!dueDate || !isValidIsoDate(dueDate)) return "NONE";
+  const dueMs = Date.parse(`${dueDate}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+  const diffDays = Math.floor((dueMs - todayMs) / 86_400_000);
+  if (diffDays < 0) return "OVERDUE";
+  if (diffDays <= 2) return "DUE_SOON";
+  return "ON_TRACK";
+}
+
+/** Format pesan notifikasi WA Fonnte searah (tanpa menu bot dua arah) saat status request berubah. */
+export function formatRequestWaNotification(input: {
+  eventLabel: string;
+  ctx: RequestNotifyContext;
+  actorName: string;
+  note?: string | null;
+  appUrl: string;
+}): string {
+  const flow = input.ctx.source_name
+    ? `${input.ctx.source_name} -> ${input.ctx.target_name}`
+    : input.ctx.target_name;
+  const lines = [
+    `[REQUEST ILITS 2028 · ${input.eventLabel.toUpperCase()}]`,
+    `Judul: ${input.ctx.title}`,
+    `Alur: ${flow} (${requestCategoryLabels[input.ctx.category]})`,
+    `Status: ${requestStatusLabels[input.ctx.status]} · Prioritas: ${requestPriorityLabels[input.ctx.priority]}`,
+  ];
+  if (input.ctx.due_date) {
+    lines.push(`Tenggat: ${input.ctx.due_date}`);
+  }
+  if (input.ctx.status === "REVISION_REQUESTED") {
+    lines.push(`Putaran revisi: ${input.ctx.revision_count}/${input.ctx.max_revisions}`);
+  }
+  if (input.note?.trim()) {
+    lines.push(`Catatan (${input.actorName}): ${input.note.trim()}`);
+  }
+  if (input.ctx.deliverable_url) {
+    lines.push(`Hasil kerja: ${input.ctx.deliverable_url}`);
+  }
+  lines.push(`Tindak lanjuti di web: ${input.appUrl}`);
+  return lines.join("\n");
 }

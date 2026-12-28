@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { RouteLink } from "@/components/route-link";
 import { requireItsSession } from "@/modules/access/server";
-import type { ServiceRequestsListResponse } from "@/modules/requests/types";
+import {
+  requestCategories,
+  type RequestCategory,
+  type ServiceRequestsListResponse,
+} from "@/modules/requests/types";
 import { RequestsClient } from "./requests-client";
 import "./requests.css";
 
@@ -22,23 +26,42 @@ const EMPTY_DATA: ServiceRequestsListResponse = {
     inbox: 0,
     inbox_pending: 0,
     all_org: 0,
+    sla_alert: 0,
   },
   requests: [],
 };
 
+function firstQueryValue(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
 export default async function WorkspaceRequestsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string | string[] }>;
+  searchParams: Promise<{
+    from?: string | string[];
+    title?: string | string[];
+    desc?: string | string[];
+    cat?: string | string[];
+  }>;
 }) {
   const [{ supabase, user }, resolvedParams] = await Promise.all([
     requireItsSession(),
     searchParams,
   ]);
 
-  const rawFrom = Array.isArray(resolvedParams.from) ? resolvedParams.from[0] : resolvedParams.from;
-  const initialSourceWorkspaceId =
-    typeof rawFrom === "string" && UUID_PATTERN.test(rawFrom.trim()) ? rawFrom.trim() : "";
+  const rawFrom = firstQueryValue(resolvedParams.from);
+  const initialSourceWorkspaceId = UUID_PATTERN.test(rawFrom) ? rawFrom : "";
+  const initialTitle = firstQueryValue(resolvedParams.title).slice(0, 140);
+  const initialDescription = firstQueryValue(resolvedParams.desc).slice(0, 3000);
+  const rawCat = firstQueryValue(resolvedParams.cat).toUpperCase();
+  const initialCategory: RequestCategory | null = requestCategories.includes(rawCat as RequestCategory)
+    ? (rawCat as RequestCategory)
+    : null;
+
+  const fonnteConfigured = Boolean(process.env.FONNTE_TOKEN?.trim());
+  const fonnteDefaultTargetSet = Boolean(process.env.FONNTE_DEFAULT_TARGET?.trim());
 
   const { data, error } = await supabase.rpc("service_requests_list", {
     p_scope: "all",
@@ -66,7 +89,7 @@ export default async function WorkspaceRequestsPage({
             </svg>
             <span>Kembali ke Workspace</span>
           </RouteLink>
-          <span className="requests-hero-badge">Kerangka Lintas Unit · SOP Ready</span>
+          <span className="requests-hero-badge">Kerangka Lintas Unit · SOP &amp; SLA Ready</span>
         </div>
 
         <div className="requests-hero-main">
@@ -74,7 +97,7 @@ export default async function WorkspaceRequestsPage({
             <h1>Request Lintas Divisi</h1>
             <p className="requests-hero-desc">
               Ajukan kebutuhan desain, publikasi, surat, logistik, dana usaha, dukungan acara, hingga IT antar-unit
-              dalam satu alur teraudit. Persetujuan sepenuhnya menjadi wewenang pimpinan divisi atau sub-divisi tujuan.
+              dengan checklist SOP wajib, pantauan SLA otomatis, batas revisi terukur, dan notifikasi WA searah.
             </p>
           </div>
           <nav className="requests-hero-nav" aria-label="Tautan cepat pusat organisasi">
@@ -94,6 +117,11 @@ export default async function WorkspaceRequestsPage({
           currentUserId={user.id}
           initialData={initialData}
           initialSourceWorkspaceId={initialSourceWorkspaceId}
+          initialTitle={initialTitle}
+          initialDescription={initialDescription}
+          initialCategory={initialCategory}
+          fonnteConfigured={fonnteConfigured}
+          fonnteDefaultTargetSet={fonnteDefaultTargetSet}
         />
       )}
     </main>

@@ -5,7 +5,9 @@ import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/typ
 import type { FeedItem, FeedKind, GlobalFeedResponse } from "@/modules/feed/types";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 import type { HandoffSnapshot, OpsEntity, OpsOverview } from "@/modules/ops/types";
-import type { OrgDirectoryUnit, ServiceRequestsListResponse } from "@/modules/requests/types";
+import type { MeetingsListResponse } from "@/modules/meetings/types";
+import type { OrgDirectoryUnit, RequestNotifyContext, ServiceRequestsListResponse } from "@/modules/requests/types";
+import type { CommandTimelineResponse, OrgPerformanceReport } from "@/modules/timeline/types";
 
 export interface WorkspaceHighlights {
   latest_global_announcement: {
@@ -205,12 +207,44 @@ export interface Database {
         Returns: ServiceRequestsListResponse;
       };
       service_request_create: {
-        Args: { p_input: Record<string, string | null> };
+        Args: { p_input: Record<string, unknown> };
         Returns: string;
       };
       service_request_transition: {
         Args: { p_request_id: string; p_action: string; p_note?: string | null; p_deliverable_url?: string | null };
         Returns: string;
+      };
+      service_request_notify_context: {
+        Args: { p_request_id: string };
+        Returns: RequestNotifyContext | null;
+      };
+      service_request_record_wa: {
+        Args: { p_request_id: string; p_status: string; p_detail: string };
+        Returns: undefined;
+      };
+      meetings_list: {
+        Args: { p_limit?: number };
+        Returns: MeetingsListResponse;
+      };
+      meeting_create: {
+        Args: { p_input: Record<string, unknown> };
+        Returns: { id: string; checkin_code: string };
+      };
+      meeting_checkin: {
+        Args: { p_code: string; p_note?: string | null };
+        Returns: { meeting_id: string; title: string; checked_in_at: string };
+      };
+      meeting_update: {
+        Args: { p_meeting_id: string; p_input: Record<string, unknown> };
+        Returns: string;
+      };
+      org_command_timeline: {
+        Args: Record<never, never>;
+        Returns: CommandTimelineResponse;
+      };
+      org_performance_report: {
+        Args: Record<never, never>;
+        Returns: OrgPerformanceReport;
       };
       ops_overview: { Args: { p_workspace: string }; Returns: OpsOverview };
       ops_save: {
