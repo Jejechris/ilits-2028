@@ -1,3 +1,5 @@
+import type { OrgUnitType, Position } from "@/modules/access/policy";
+
 export type FeedKind =
   | "STATUS_UPDATE"
   | "DELAY_ALERT"
@@ -27,6 +29,9 @@ export interface FeedAcknowledgement {
 export interface FeedItem {
   id: string;
   workspace_id: string;
+  workspace_name?: string | null;
+  unit_type?: OrgUnitType | null;
+  is_global?: boolean;
   sub_event_id: string | null;
   sub_event: string | null;
   kind: FeedKind;
@@ -36,6 +41,18 @@ export interface FeedItem {
   created_at: string;
   deliveries: FeedDelivery[];
   acknowledgements?: FeedAcknowledgement[];
+}
+
+export interface GlobalFeedResponse {
+  can_post_global: boolean;
+  executive_workspaces: Array<{ id: string; name: string }>;
+  postable_workspaces: Array<{
+    id: string;
+    name: string;
+    unit_type: OrgUnitType | null;
+    position: Position;
+  }>;
+  items: FeedItem[];
 }
 
 export interface FeedFanoutResult {

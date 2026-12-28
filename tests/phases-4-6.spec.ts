@@ -617,3 +617,341 @@ test("Tautan kas sponsor (isolasi STAFF_AHLI & STAFF) dan ringkasan eksekutif li
     ]);
   }
 });
+
+test("Pengumuman Pusat Global: hanya PO/BPH yang dapat menerbitkan, terbaca & terkonfirmasi hingga Staff Sub-Divisi", async () => {
+  const db = new Client({ connectionString, statement_timeout: 7000 });
+  await db.connect();
+
+  const execWs = randomUUID();
+  const divWs = randomUUID();
+  const subDivWs = randomUUID();
+  const subDivEvent = randomUUID();
+  const po = randomUUID();
+  const kadiv = randomUUID();
+  const staffAhli = randomUUID();
+  const subDivStaff = randomUUID();
+
+  try {
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Org Global', 'ORGANISASI', 'EXECUTIVE', null)",
+      [execWs],
+    );
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Divisi Operasional', 'ORGANISASI', 'DIVISION', $2)",
+      [divWs, execWs],
+    );
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Sub-Divisi Registrasi', 'ORGANISASI', 'SUB_DIVISION', $2)",
+      [subDivWs, divWs],
+    );
+    await db.query(
+      "insert into public.event_sub_events (id, workspace_id, name) values ($1, $2, 'DEMO Sesi Registrasi')",
+      [subDivEvent, subDivWs],
+    );
+    for (const id of [po, kadiv, staffAhli, subDivStaff]) {
+      await db.query(
+        "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+        [id, `demo_global_${id}@student.its.ac.id`],
+      );
+    }
+    await db.query(
+      `insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
+       values
+         ($1, $4, 'ADMIN', 'PO', null),
+         ($2, $5, 'ADMIN', 'KADIV', null),
+         ($2, $6, 'MEMBER', 'STAFF_AHLI', null),
+         ($3, $7, 'MEMBER', 'STAFF', $8)`,
+      [execWs, divWs, subDivWs, po, kadiv, staffAhli, subDivStaff, subDivEvent],
+    );
+  } finally {
+    await db.end();
+  }
+
+  // 1. PO menerbitkan pengumuman global pada workspace EXECUTIVE
+  const globalItemId = (await asUser(po, "select public.feed_create($1, $2, $3) as result", [
+    execWs,
+    JSON.stringify({
+      kind: "ANNOUNCEMENT",
+      title: "DEMO Pengumuman Pusat PO",
+      body: "Seluruh panitia wajib melakukan briefing akbar pukul 07.00 WIB.",
+      is_global: true,
+    }),
+    randomUUID(),
+  ])) as string;
+  expect(globalItemId).toBeTruthy();
+
+  // 2. Non-PO/BPH (Kadiv & Staff Ahli di Divisi) WAJIB ditolak (42501) saat mencoba mengirim is_global: true
+  await expect(
+    asUser(kadiv, "select public.feed_create($1, $2, $3) as result", [
+      divWs,
+      JSON.stringify({
+        kind: "ANNOUNCEMENT",
+        title: "DEMO Ilegal Global Kadiv",
+        body: "Tidak boleh diterbitkan Kadiv.",
+        is_global: true,
+      }),
+      randomUUID(),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  await expect(
+    asUser(staffAhli, "select public.feed_create($1, $2, $3) as result", [
+      divWs,
+      JSON.stringify({
+        kind: "ANNOUNCEMENT",
+        title: "DEMO Ilegal Global Staff Ahli",
+        body: "Tidak boleh diterbitkan Staff Ahli.",
+        is_global: true,
+      }),
+      randomUUID(),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // 3. STAFF biasa di SUB_DIVISION tidak punya akses ke workspace EXECUTIVE, tetapi dapat melihat pengumuman global
+  //    melalui feed_global_list() maupun feed_list(subDivWs), dan berhasil konfirmasi via feed_acknowledge_global()
+  const execCtxForStaff = await asUser(subDivStaff, "select public.workspace_context($1) as result", [execWs]);
+  expect(execCtxForStaff).toBeNull();
+
+  const globalFeed = (await asUser(subDivStaff, "select public.feed_global_list(30) as result", [])) as {
+    can_post_global: boolean;
+    items: Array<{ id: string; is_global: boolean; title: string }>;
+  };
+  expect(globalFeed.can_post_global).toBe(false);
+  expect(globalFeed.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: globalItemId,
+        is_global: true,
+        title: "DEMO Pengumuman Pusat PO",
+      }),
+    ]),
+  );
+
+  const subDivFeed = (await asUser(subDivStaff, "select public.feed_list($1, null, 30) as result", [subDivWs])) as Array<{
+    id: string;
+    is_global: boolean;
+    title: string;
+  }>;
+  expect(subDivFeed).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: globalItemId,
+        is_global: true,
+        title: "DEMO Pengumuman Pusat PO",
+      }),
+    ]),
+  );
+
+  const ackResult = (await asUser(subDivStaff, "select public.feed_acknowledge_global($1, $2) as result", [
+    globalItemId,
+    "Pos Registrasi",
+  ])) as { feed_item_id: string; user_id: string; pos_label: string | null };
+  expect(ackResult).toMatchObject({
+    feed_item_id: globalItemId,
+    user_id: subDivStaff,
+    pos_label: "Pos Registrasi",
+  });
+
+  const globalFeedAfterAck = (await asUser(subDivStaff, "select public.feed_global_list(30) as result", [])) as {
+    items: Array<{
+      id: string;
+      acknowledgements: Array<{ user_id: string; pos_label: string | null }>;
+    }>;
+  };
+  const ackedItem = globalFeedAfterAck.items.find((item) => item.id === globalItemId);
+  expect(ackedItem?.acknowledgements).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        user_id: subDivStaff,
+        pos_label: "Pos Registrasi",
+      }),
+    ]),
+  );
+});
+
+test("Request Lintas Divisi: isolasi approval eksklusif ke pimpinan divisi tujuan (PO & divisi lain ditolak 42501)", async () => {
+  const db = new Client({ connectionString, statement_timeout: 7000 });
+  await db.connect();
+
+  const execWs = randomUUID();
+  const divKreatif = randomUUID();
+  const divAcara = randomUUID();
+  const subEventAcara = randomUUID();
+  const po = randomUUID();
+  const kadivKreatif = randomUUID();
+  const kadivAcara = randomUUID();
+  const staffAcara = randomUUID();
+
+  try {
+    await db.query(
+      "insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id) values ($1, 'DEMO Org Request', 'ORGANISASI', 'EXECUTIVE', null)",
+      [execWs],
+    );
+    await db.query(
+      `insert into public.workspaces (id, name, kind, unit_type, parent_workspace_id)
+       values
+         ($1, 'DEMO Divisi Kreatif', 'ORGANISASI', 'DIVISION', $3),
+         ($2, 'DEMO Divisi Acara', 'ORGANISASI', 'DIVISION', $3)`,
+      [divKreatif, divAcara, execWs],
+    );
+    await db.query(
+      "insert into public.event_sub_events (id, workspace_id, name) values ($1, $2, 'DEMO Open Campus')",
+      [subEventAcara, divAcara],
+    );
+    for (const id of [po, kadivKreatif, kadivAcara, staffAcara]) {
+      await db.query(
+        "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+        [id, `demo_req_${id}@student.its.ac.id`],
+      );
+    }
+    await db.query(
+      `insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
+       values
+         ($1, $4, 'ADMIN', 'PO', null),
+         ($2, $5, 'ADMIN', 'KADIV', null),
+         ($3, $6, 'ADMIN', 'KADIV', null),
+         ($3, $7, 'MEMBER', 'STAFF', $8)`,
+      [execWs, divKreatif, divAcara, po, kadivKreatif, kadivAcara, staffAcara, subEventAcara],
+    );
+  } finally {
+    await db.end();
+  }
+
+  // 1. PO membuat request desain poster ke Divisi Kreatif
+  const poReqId = (await asUser(po, "select public.service_request_create($1) as result", [
+    JSON.stringify({
+      target_workspace_id: divKreatif,
+      source_workspace_id: execWs,
+      category: "DESAIN",
+      priority: "HIGH",
+      title: "DEMO Poster & Logo Safari Faculty",
+      description: "Mohon siapkan poster 4:5 dan variasi logo monokrom untuk Safari Faculty.",
+      due_date: "2027-01-20",
+      brief_url: "https://drive.google.com/drive/folders/1DemoBriefSafari01",
+    }),
+  ])) as string;
+  expect(poReqId).toBeTruthy();
+
+  // 2. PO mencoba APPROVE request yang ditujukan ke Divisi Kreatif -> WAJIB DITOLAK (42501)
+  await expect(
+    asUser(po, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      poReqId,
+      "APPROVE",
+      "PO mencoba menyetujui langsung",
+      null,
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // Pastikan daftar pantauan PO menandai is_executive=true namun can_approve=false untuk request ke Kreatif
+  const poList = (await asUser(po, "select public.service_requests_list('all', null, null) as result", [])) as {
+    is_executive: boolean;
+    requests: Array<{ id: string; can_approve: boolean; can_cancel: boolean }>;
+  };
+  expect(poList.is_executive).toBe(true);
+  expect(poList.requests.find((r) => r.id === poReqId)).toMatchObject({
+    id: poReqId,
+    can_approve: false,
+    can_cancel: true,
+  });
+
+  // 3. Kadiv dari divisi lain (Divisi Acara) mencoba APPROVE -> WAJIB DITOLAK (42501)
+  await expect(
+    asUser(kadivAcara, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      poReqId,
+      "APPROVE",
+      "Kadiv divisi lain mencoba approve",
+      null,
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // 4. Kadiv Kreatif berhasil APPROVE -> START -> COMPLETE dengan tautan Canva valid
+  const approvedStatus = (await asUser(kadivKreatif, "select public.service_request_transition($1, $2, $3, $4) as result", [
+    poReqId,
+    "APPROVE",
+    "Siap dijadwalkan sprint desain minggu ini.",
+    null,
+  ])) as string;
+  expect(approvedStatus).toBe("APPROVED");
+
+  const startedStatus = (await asUser(kadivKreatif, "select public.service_request_transition($1, $2, $3, $4) as result", [
+    poReqId,
+    "START",
+    "Mulai pengerjaan layout poster.",
+    null,
+  ])) as string;
+  expect(startedStatus).toBe("IN_PROGRESS");
+
+  const canvaUrl = "https://www.canva.com/design/DAGDemoSafariPoster/view";
+  const completedStatus = (await asUser(kadivKreatif, "select public.service_request_transition($1, $2, $3, $4) as result", [
+    poReqId,
+    "COMPLETE",
+    "Final poster dan logo sudah siap di Canva.",
+    canvaUrl,
+  ])) as string;
+  expect(completedStatus).toBe("COMPLETED");
+
+  const kreatifInbox = (await asUser(kadivKreatif, "select public.service_requests_list('inbox', null, $1) as result", [
+    divKreatif,
+  ])) as {
+    requests: Array<{
+      id: string;
+      status: string;
+      deliverable_url: string | null;
+      events: Array<{ event_type: string }>;
+    }>;
+  };
+  const finishedReq = kreatifInbox.requests.find((r) => r.id === poReqId);
+  expect(finishedReq).toMatchObject({
+    id: poReqId,
+    status: "COMPLETED",
+    deliverable_url: canvaUrl,
+  });
+  expect(finishedReq?.events.map((ev) => ev.event_type)).toEqual([
+    "CREATED",
+    "APPROVED",
+    "STARTED",
+    "COMPLETED",
+  ]);
+
+  // 5. Staff Acara membuat request ke Divisi Kreatif dan berhasil CANCEL saat masih PENDING;
+  //    namun ditolak (42501) saat mencoba APPROVE request milik orang lain
+  const otherPendingReqId = (await asUser(kadivAcara, "select public.service_request_create($1) as result", [
+    JSON.stringify({
+      target_workspace_id: divKreatif,
+      source_workspace_id: divAcara,
+      category: "PUBLIKASI",
+      priority: "NORMAL",
+      title: "DEMO Feed Pengumuman Rundown",
+      description: "Butuh template slide Instagram untuk pengumuman rundown utama.",
+    }),
+  ])) as string;
+
+  await expect(
+    asUser(staffAcara, "select public.service_request_transition($1, $2, $3, $4) as result", [
+      otherPendingReqId,
+      "APPROVE",
+      "Staff mencoba approve request orang lain",
+      null,
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  const staffReqId = (await asUser(staffAcara, "select public.service_request_create($1) as result", [
+    JSON.stringify({
+      target_workspace_id: divKreatif,
+      source_workspace_id: divAcara,
+      category: "DESAIN",
+      priority: "LOW",
+      title: "DEMO Signage Meja Registrasi",
+      description: "Mohon bantu desain papan nama meja registrasi ukuran A4.",
+    }),
+  ])) as string;
+  expect(staffReqId).toBeTruthy();
+
+  const cancelledStatus = (await asUser(staffAcara, "select public.service_request_transition($1, $2, $3, $4) as result", [
+    staffReqId,
+    "CANCEL",
+    "Digabung ke request paket utama.",
+    null,
+  ])) as string;
+  expect(cancelledStatus).toBe("CANCELLED");
+});

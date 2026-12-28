@@ -5,7 +5,14 @@ import { supabaseServerFetch } from "@/lib/supabase/fetch";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname === "/api/workspaces" || pathname.startsWith("/api/workspaces/")) {
+  if (
+    pathname === "/api/workspaces"
+    || pathname.startsWith("/api/workspaces/")
+    || pathname === "/api/announcements"
+    || pathname.startsWith("/api/announcements/")
+    || pathname === "/api/requests"
+    || pathname.startsWith("/api/requests/")
+  ) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store");
     return response;
@@ -33,4 +40,12 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/workspace/:path*", "/api/workspaces/:path*", "/setup-password"] };
+export const config = {
+  matcher: [
+    "/workspace/:path*",
+    "/api/workspaces/:path*",
+    "/api/announcements/:path*",
+    "/api/requests/:path*",
+    "/setup-password",
+  ],
+};

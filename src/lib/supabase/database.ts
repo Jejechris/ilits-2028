@@ -2,9 +2,26 @@ import type { Membership, OrganizationPosition, OrgUnitType, Position, Workspace
 import type { WorkspaceInvite } from "@/modules/access/roster-csv";
 import type { DocResource } from "@/modules/docs/types";
 import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/types";
-import type { FeedItem } from "@/modules/feed/types";
+import type { FeedItem, FeedKind, GlobalFeedResponse } from "@/modules/feed/types";
 import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 import type { HandoffSnapshot, OpsEntity, OpsOverview } from "@/modules/ops/types";
+import type { OrgDirectoryUnit, ServiceRequestsListResponse } from "@/modules/requests/types";
+
+export interface WorkspaceHighlights {
+  latest_global_announcement: {
+    id: string;
+    title: string;
+    kind: FeedKind;
+    author: string;
+    created_at: string;
+    ack_count: number;
+    acknowledged_by_me: boolean;
+  } | null;
+  global_announcements_count: number;
+  requests_mine_active: number;
+  requests_inbox_pending: number;
+  requests_org_active: number;
+}
 
 export interface ProfileSummary {
   id: string;
@@ -143,6 +160,7 @@ export interface Database {
         Args: Record<never, never>;
         Returns: {
           profile: ProfileSummary;
+          highlights?: WorkspaceHighlights;
           workspaces: AccessibleWorkspaceItem[];
         };
       };
@@ -161,7 +179,8 @@ export interface Database {
       docs_list: { Args: { p_workspace: string; p_sub_event?: string | null }; Returns: DocResource[] };
       docs_save: { Args: { p_workspace: string; p_input: Record<string, string | null> }; Returns: string };
       feed_list: { Args: { p_workspace: string; p_sub_event?: string | null; p_limit?: number }; Returns: FeedItem[] };
-      feed_create: { Args: { p_workspace: string; p_input: Record<string, string | null>; p_request: string }; Returns: string };
+      feed_global_list: { Args: { p_limit?: number }; Returns: GlobalFeedResponse };
+      feed_create: { Args: { p_workspace: string; p_input: Record<string, string | boolean | null>; p_request: string }; Returns: string };
       feed_record_delivery: {
         Args: {
           p_workspace: string; p_item: string; p_channel: string;
@@ -172,6 +191,26 @@ export interface Database {
       feed_acknowledge: {
         Args: { p_workspace: string; p_item: string; p_pos_label?: string | null };
         Returns: { feed_item_id: string; user_id: string; pos_label: string | null; acknowledged_at: string };
+      };
+      feed_acknowledge_global: {
+        Args: { p_item: string; p_pos_label?: string | null };
+        Returns: { feed_item_id: string; user_id: string; pos_label: string | null; acknowledged_at: string };
+      };
+      org_directory_units: {
+        Args: Record<never, never>;
+        Returns: OrgDirectoryUnit[];
+      };
+      service_requests_list: {
+        Args: { p_scope?: string; p_status?: string | null; p_target_workspace?: string | null };
+        Returns: ServiceRequestsListResponse;
+      };
+      service_request_create: {
+        Args: { p_input: Record<string, string | null> };
+        Returns: string;
+      };
+      service_request_transition: {
+        Args: { p_request_id: string; p_action: string; p_note?: string | null; p_deliverable_url?: string | null };
+        Returns: string;
       };
       ops_overview: { Args: { p_workspace: string }; Returns: OpsOverview };
       ops_save: {

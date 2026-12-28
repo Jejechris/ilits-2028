@@ -116,6 +116,13 @@ async function auditStep(
     }
   };
   const onDone = (req: unknown) => pending.delete(req);
+  const onRequestFailed = (req: { method: () => string; url: () => string; failure: () => { errorText?: string } | null }) => {
+    pending.delete(req);
+    const reason = req.failure()?.errorText ?? "failed";
+    if (reason !== "net::ERR_ABORTED") {
+      httpErrors.push(`FAILED(${reason}) ${req.method()} ${req.url()}`);
+    }
+  };
   const onResponse = (res: { status: () => number; url: () => string; request: () => { method: () => string } }) => {
     if (res.status() >= 400) {
       httpErrors.push(`${res.status()} ${res.request().method()} ${res.url()}`);
@@ -126,7 +133,7 @@ async function auditStep(
   page.on("pageerror", onPageError);
   page.on("request", onRequest);
   page.on("requestfinished", onDone);
-  page.on("requestfailed", onDone);
+  page.on("requestfailed", onRequestFailed);
   page.on("response", onResponse);
 
   const started = Date.now();
@@ -191,7 +198,7 @@ async function auditStep(
     page.off("pageerror", onPageError);
     page.off("request", onRequest);
     page.off("requestfinished", onDone);
-    page.off("requestfailed", onDone);
+    page.off("requestfailed", onRequestFailed);
     page.off("response", onResponse);
   }
 }
@@ -207,8 +214,8 @@ async function movePointerOffRailAndAssertCollapsed(page: Page, label: string): 
     .toBeLessThan(100);
 }
 
-test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render, isolasi Keuangan, dan sidebar hover shift 0px", async ({ browser }) => {
-  test.setTimeout(150_000);
+test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render, isolasi Keuangan, fixed sidebar scroll, dan halaman Pengumuman/Request", async ({ browser }) => {
+  test.setTimeout(180_000);
   const db = new Client({ connectionString: DATABASE, statement_timeout: 10_000 });
   await db.connect();
 
@@ -406,6 +413,28 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             }),
             randomUUID(),
           ]);
+          await db.query("select public.feed_create($1, $2, $3)", [
+            workspace,
+            JSON.stringify({
+              kind: "ANNOUNCEMENT",
+              title: "DEMO Pengumuman Pusat Audit",
+              body: "Pengumuman global resmi seluruh panitia ILITS 2028 untuk verifikasi halaman pusat.",
+              is_global: true,
+            }),
+            randomUUID(),
+          ]);
+          await db.query("select public.service_request_create($1)", [
+            JSON.stringify({
+              target_workspace_id: workspace,
+              source_workspace_id: workspace,
+              category: "DESAIN",
+              priority: "HIGH",
+              title: "DEMO Poster & Logo Safari Faculty",
+              description: "Uji tampilan antrean request lintas divisi untuk PO dan Staff.",
+              due_date: "2027-01-20",
+              brief_url: "https://drive.google.com/drive/folders/1DemoAuditBrief01",
+            }),
+          ]);
           await db.query("select public.ops_save($1, 'FORDA', $2)", [
             workspace,
             JSON.stringify({
@@ -497,6 +526,49 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           expect(maxDeltaY).toBeLessThanOrEqual(0.5);
           await page.mouse.move(700, 100);
           await page.waitForTimeout(300);
+
+          // Bukti mekanis Fixed Sidebar Scroll: pada desktop 1366x900, aside.workspace-rail tetap terkunci saat halaman discroll
+          await page.setViewportSize({ width: 1366, height: 900 });
+          await page.waitForTimeout(150);
+          let openedDetailsCount = 0;
+          const closedSummaries = page.locator("main details:not([open]) > summary");
+          while (
+            openedDetailsCount < 8
+            && (await page.evaluate(() => document.documentElement.scrollHeight < window.innerHeight + 450))
+            && (await closedSummaries.count()) > 0
+          ) {
+            await closedSummaries.first().click();
+            openedDetailsCount++;
+            await page.waitForTimeout(80);
+          }
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.waitForTimeout(100);
+          const railBeforeScroll = await page.locator("aside.workspace-rail").boundingBox();
+          expect(railBeforeScroll).not.toBeNull();
+          const scrolledY = await page.evaluate(() => {
+            window.scrollTo(0, 400);
+            return window.scrollY;
+          });
+          await page.waitForTimeout(150);
+          const railAfterScroll = await page.locator("aside.workspace-rail").boundingBox();
+          expect(railAfterScroll).not.toBeNull();
+          const scrollDeltaY = Math.abs((railAfterScroll?.y ?? -1) - (railBeforeScroll?.y ?? -1));
+          console.log("[sidebar-scroll-proof]", JSON.stringify({
+            beforeY: railBeforeScroll?.y,
+            afterY: railAfterScroll?.y,
+            scrolledY,
+            scrollDeltaY,
+          }));
+          expect(scrolledY).toBeGreaterThan(100);
+          expect(scrollDeltaY).toBeLessThanOrEqual(1.5);
+          await page.evaluate(() => {
+            window.scrollTo(0, 0);
+            for (const el of document.querySelectorAll("main details[open]")) {
+              el.removeAttribute("open");
+            }
+          });
+          await page.setViewportSize({ width: 1366, height: 850 });
+          await page.waitForTimeout(120);
         }
 
         const rail = page.getByRole("navigation", { name: "Workspace organisasi" });
@@ -622,6 +694,17 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             await page.unroute(`**/workspace/${workspace}/finance*view=laporan*`, delayHandler);
           }
 
+          // 8 & 9. Halaman Pengumuman Global & Request Lintas Divisi untuk PO (0 error, 0 failed request, 0px overflow)
+          const announcementsPo = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
+            await page.goto("/workspace/announcements");
+          });
+          allResults.push(announcementsPo);
+
+          const requestsPo = await auditStep(page, actor.key, "requests", /Request Lintas Divisi/, async () => {
+            await page.goto("/workspace/requests");
+          });
+          allResults.push(requestsPo);
+
           // Pratinjau Mode Baca Offline PWA (snapshot Event Hub sudah tersimpan di localStorage) & tampilan mobile 390px
           await page.goto("/offline.html", { waitUntil: "networkidle" });
           await page.waitForTimeout(200);
@@ -630,6 +713,17 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.setViewportSize({ width: 390, height: 850 });
           await page.goto(`/workspace/${workspace}`, { waitUntil: "networkidle" });
           await page.screenshot({ path: "test-results/layout/preview-12-mobile-overview.png", fullPage: true, timeout: 8000 });
+        } else if (actor.key === "STAFF") {
+          // 8 & 9. Halaman Pengumuman Global & Request Lintas Divisi untuk Staff biasa (0 error, 0 failed request, 0px overflow)
+          const announcementsStaff = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
+            await page.goto("/workspace/announcements");
+          });
+          allResults.push(announcementsStaff);
+
+          const requestsStaff = await auditStep(page, actor.key, "requests", /Request Lintas Divisi/, async () => {
+            await page.goto("/workspace/requests");
+          });
+          allResults.push(requestsStaff);
         }
       } finally {
         await context.close();

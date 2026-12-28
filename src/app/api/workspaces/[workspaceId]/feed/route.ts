@@ -60,6 +60,7 @@ export async function POST(
     title?: string;
     body?: string;
     subEventId?: string | null;
+    isGlobal?: unknown;
     channels?: string[];
     whatsappTarget?: unknown;
     telegramChatId?: unknown;
@@ -70,10 +71,16 @@ export async function POST(
     return jsonResponse({ error: "Format permintaan tidak valid." }, 400);
   }
 
+  if (body.isGlobal !== undefined && typeof body.isGlobal !== "boolean") {
+    return jsonResponse({ error: "Format opsi pengumuman pusat tidak valid." }, 400);
+  }
+
   const kind = body.kind as FeedKind;
   const title = (body.title ?? "").trim();
   const messageBody = (body.body ?? "").trim();
-  const subEventId = body.subEventId?.trim() || null;
+  const isGlobal = Boolean(body.isGlobal);
+  // Pengumuman pusat berlaku untuk seluruh panitia sehingga tidak dikunci ke satu sub-event.
+  const subEventId = isGlobal ? null : (body.subEventId?.trim() || null);
 
   if (!feedKinds.includes(kind)) {
     return jsonResponse({ error: "Jenis pengumuman tidak valid." }, 400);
@@ -139,6 +146,7 @@ export async function POST(
         title,
         body: messageBody,
         sub_event_id: subEventId,
+        is_global: isGlobal,
       },
       p_request: requestId,
     }),
@@ -169,13 +177,15 @@ export async function POST(
     const baseAppUrl = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://ilits-2028.vercel.app").replace(/\/+$/, "");
 
     const text = formatFeedNotification({
-      workspaceName: workspaceContext.name,
+      workspaceName: isGlobal ? "Pengumuman Pusat ILITS 2028" : workspaceContext.name,
       subEventName,
       kind,
       title,
       body: messageBody,
       author: workspaceContext.user_full_name?.trim() || (user.email ?? "panitia").split("@")[0],
-      appUrl: `${baseAppUrl}/workspace/${workspaceId}/feed`,
+      appUrl: isGlobal
+        ? `${baseAppUrl}/workspace/announcements`
+        : `${baseAppUrl}/workspace/${workspaceId}/feed`,
     });
 
     deliveries = await dispatchFeedFanout({

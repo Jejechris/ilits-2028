@@ -31,6 +31,10 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...props}><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /><path d="m9 14 2 2 4-4" /></svg>;
     case "copilot":
       return <svg {...props}><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" /></svg>;
+    case "requests":
+      return <svg {...props}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M8 9h8M8 13h5" /></svg>;
+    case "global-feed":
+      return <svg {...props}><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" /><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" /><circle cx="12" cy="12" r="2" /><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" /><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" /></svg>;
     default:
       return <svg {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
   }
@@ -51,42 +55,63 @@ export function WorkspaceNav({ workspace, personal, admin, finance }: {
     : pathname === `${base}/ops` ? "ops"
     : pathname === `${base}/copilot` ? "copilot"
     : "home";
+  const isRequests = pathname === "/workspace/requests" || Boolean(pathname?.startsWith("/workspace/requests/"));
+  const isAnnouncements = pathname === "/workspace/announcements" || Boolean(pathname?.startsWith("/workspace/announcements/"));
 
   return (
-    <nav className="rail-nav" aria-label={personal ? "Workspace personal" : "Workspace organisasi"}>
-      {!personal && <>
-        <RouteLink href={base} aria-current={active === "home" ? "page" : undefined}>
-          <NavIcon name="home" /><span className="rail-label">Ringkasan</span>
+    <div className="rail-nav-stack">
+      <nav className="rail-nav" aria-label={personal ? "Workspace personal" : "Workspace organisasi"}>
+        {!personal && <>
+          <RouteLink href={base} aria-current={active === "home" ? "page" : undefined}>
+            <NavIcon name="home" /><span className="rail-label">Ringkasan</span>
+          </RouteLink>
+          <RouteLink href={`${base}#sub-event`} aria-current={active === "events" ? "location" : undefined}>
+            <NavIcon name="events" /><span className="rail-label">Sub-event</span>
+          </RouteLink>
+        </>}
+        {finance && (
+          <RouteLink href={`${base}/finance`} aria-current={active === "finance" ? "page" : undefined}>
+            <NavIcon name="finance" /><span className="rail-label">Keuangan</span>
+          </RouteLink>
+        )}
+        {!personal && <>
+          <RouteLink href={`${base}/docs`} aria-current={active === "docs" ? "page" : undefined}>
+            <NavIcon name="docs" /><span className="rail-label">Dokumen</span>
+          </RouteLink>
+          <RouteLink href={`${base}/feed`} aria-current={active === "feed" ? "page" : undefined}>
+            <NavIcon name="feed" /><span className="rail-label">Pengumuman</span>
+          </RouteLink>
+          <RouteLink href={`${base}/ops`} aria-current={active === "ops" ? "page" : undefined}>
+            <NavIcon name="ops" /><span className="rail-label">Koordinasi</span>
+          </RouteLink>
+          <RouteLink href={`${base}/copilot`} aria-current={active === "copilot" ? "page" : undefined}>
+            <NavIcon name="copilot" /><span className="rail-label">AI Copilot</span>
+          </RouteLink>
+        </>}
+        {admin && (
+          <RouteLink href={`${base}#anggota`}>
+            <NavIcon name="members" /><span className="rail-label">Anggota</span>
+          </RouteLink>
+        )}
+      </nav>
+
+      {/* Grup lintas-divisi terpisah agar selector navigasi unit tetap terisolasi dan stabil saat hover */}
+      <div className="rail-nav-divider" aria-hidden="true" />
+      <nav className="rail-nav rail-nav-global" aria-label="Menu lintas divisi">
+        <RouteLink
+          href={personal ? "/workspace/requests" : `/workspace/requests?from=${workspace}`}
+          aria-current={isRequests ? "page" : undefined}
+        >
+          <NavIcon name="requests" /><span className="rail-label">Request Divisi</span>
         </RouteLink>
-        <RouteLink href={`${base}#sub-event`} aria-current={active === "events" ? "location" : undefined}>
-          <NavIcon name="events" /><span className="rail-label">Sub-event</span>
+        <RouteLink
+          href="/workspace/announcements"
+          aria-current={isAnnouncements ? "page" : undefined}
+        >
+          <NavIcon name="global-feed" /><span className="rail-label">Pengumuman Pusat</span>
         </RouteLink>
-      </>}
-      {finance && (
-        <RouteLink href={`${base}/finance`} aria-current={active === "finance" ? "page" : undefined}>
-          <NavIcon name="finance" /><span className="rail-label">Keuangan</span>
-        </RouteLink>
-      )}
-      {!personal && <>
-        <RouteLink href={`${base}/docs`} aria-current={active === "docs" ? "page" : undefined}>
-          <NavIcon name="docs" /><span className="rail-label">Dokumen</span>
-        </RouteLink>
-        <RouteLink href={`${base}/feed`} aria-current={active === "feed" ? "page" : undefined}>
-          <NavIcon name="feed" /><span className="rail-label">Pengumuman</span>
-        </RouteLink>
-        <RouteLink href={`${base}/ops`} aria-current={active === "ops" ? "page" : undefined}>
-          <NavIcon name="ops" /><span className="rail-label">Koordinasi</span>
-        </RouteLink>
-        <RouteLink href={`${base}/copilot`} aria-current={active === "copilot" ? "page" : undefined}>
-          <NavIcon name="copilot" /><span className="rail-label">AI Copilot</span>
-        </RouteLink>
-      </>}
-      {admin && (
-        <RouteLink href={`${base}#anggota`}>
-          <NavIcon name="members" /><span className="rail-label">Anggota</span>
-        </RouteLink>
-      )}
-      <RailPinButton />
-    </nav>
+        <RailPinButton />
+      </nav>
+    </div>
   );
 }

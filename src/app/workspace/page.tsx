@@ -1,12 +1,53 @@
 import { RouteLink } from "@/components/route-link";
-import type { AccessibleWorkspaceItem } from "@/lib/supabase/database";
-import { can, positionLabels } from "@/modules/access/policy";
+import type { AccessibleWorkspaceItem, WorkspaceHighlights } from "@/lib/supabase/database";
+import { can, orgUnitShortLabels, positionLabels, type Position } from "@/modules/access/policy";
 import { requireItsSession } from "@/modules/access/server";
+import { feedKindLabels } from "@/modules/feed/types";
 import { rupiah, sumDecimalStrings } from "@/modules/finance/types";
 import { NameForm, UnitWorkspaceForm } from "./workspace-forms";
 
+const POSITION_RANK: Record<Position, number> = {
+  PO: 1,
+  BPH: 2,
+  KADIV: 3,
+  WAKADIV: 4,
+  KASUBDIV: 5,
+  WAKASUBDIV: 6,
+  STAFF_AHLI: 7,
+  STAFF: 8,
+  OWNER: 9,
+};
+
 function getPendingCount(item: AccessibleWorkspaceItem): number {
   return (item.can_access_finance ? item.pending_finance_count : 0) + item.pending_progress_count;
+}
+
+/** Memilih unit organisasi utama panitia (prioritas keanggotaan langsung, lalu jabatan tertinggi). */
+function pickPrimaryOrgWorkspace(items: AccessibleWorkspaceItem[]): AccessibleWorkspaceItem | null {
+  if (items.length === 0) return null;
+  return [...items].sort((a, b) => {
+    if (a.inherited !== b.inherited) return a.inherited ? 1 : -1;
+    const rankDiff = POSITION_RANK[a.position] - POSITION_RANK[b.position];
+    if (rankDiff !== 0) return rankDiff;
+    return a.name.localeCompare(b.name, "id");
+  })[0] ?? null;
+}
+
+/** Memformat stempel waktu pengumuman dalam WIB secara ringkas dan stabil. */
+function formatAnnouncementTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return `${new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(date)} WIB`;
+  } catch {
+    return "";
+  }
 }
 
 function OrgMetrics({ item }: { item: AccessibleWorkspaceItem }) {
@@ -142,6 +183,13 @@ export default async function WorkspacePage() {
   const { data, error } = await supabase.rpc("workspace_list_accessible");
 
   const profile = data?.profile ?? null;
+  const highlights: WorkspaceHighlights = data?.highlights ?? {
+    latest_global_announcement: null,
+    global_announcements_count: 0,
+    requests_mine_active: 0,
+    requests_inbox_pending: 0,
+    requests_org_active: 0,
+  };
   const workspaces = (data?.workspaces ?? []).filter((item) =>
     can(
       {
@@ -158,6 +206,12 @@ export default async function WorkspacePage() {
   const orgWorkspaces = workspaces.filter((item) => item.kind === "ORGANISASI");
   const personalWorkspaces = workspaces.filter((item) => item.kind === "PERSONAL");
   const hasPersonal = personalWorkspaces.length > 0;
+
+  const primaryOrg = pickPrimaryOrgWorkspace(orgWorkspaces);
+  const isExecutiveUser = orgWorkspaces.some((w) => w.position === "PO" || w.position === "BPH");
+  const isStaffFocused = orgWorkspaces.length > 0 && orgWorkspaces.every(
+    (w) => w.position === "STAFF" || w.position === "STAFF_AHLI",
+  );
 
   const canSeeOrgFinance = orgWorkspaces.some((w) => w.can_access_finance);
   const financeOrgCount = orgWorkspaces.filter((w) => w.can_access_finance).length;
@@ -217,25 +271,94 @@ export default async function WorkspacePage() {
     }
   }
 
+  const latestAnnouncement = highlights.latest_global_announcement;
+  const needsAck = Boolean(latestAnnouncement && !latestAnnouncement.acknowledged_by_me);
+  const inboxPending = highlights.requests_inbox_pending;
+  const mineActive = highlights.requests_mine_active;
+  const orgActive = highlights.requests_org_active;
+  const hasNoExecutiveUnit = orgWorkspaces.length > 0 && executiveNodes.length === 0;
+  const showUnitSpotlight = !error && Boolean(primaryOrg) && (isStaffFocused || hasNoExecutiveUnit);
+
+  const heroRoleSummary = primaryOrg
+    ? isExecutiveUser
+      ? `Mengawasi ${orgWorkspaces.length} unit organisasi · ${totalSubEvents} sub-event aktif. Pantau pengumuman pusat, antrean persetujuan, dan kesiapan seluruh divisi.`
+      : isStaffFocused
+        ? `Bertugas aktif di ${primaryOrg.name}${primaryOrg.parent_name ? ` · Divisi ${primaryOrg.parent_name}` : ""}. Cek arahan pengumuman pusat, progres pos lapangan, atau ajukan request ke divisi lain.`
+        : `Mengelola ${primaryOrg.name}${orgWorkspaces.length > 1 ? ` dan ${orgWorkspaces.length - 1} unit terkait` : ""} · ${totalSubEvents} sub-event. Pantau pengumuman pusat, persetujuan divisi, dan progres operasional.`
+    : "Pilih workspace untuk membuka sub-event, koordinasi unit, atau catatan kas.";
+
   return (
     <main id="konten" className="workspace page-surface" tabIndex={-1}>
-      <header className="page-heading">
-        <h1>Workspace panitia</h1>
-        {profile && (
-          <p className="workspace-welcome">
-            {profile.full_name ? (
-              <>
-                Halo, <strong>{profile.full_name}</strong>{" "}
-                <span className="workspace-username">@{profile.username}</span>
-              </>
-            ) : (
-              <>
-                Masuk sebagai <span className="workspace-username">@{profile.username}</span>
-              </>
+      <header className="hub-hero">
+        <div className="hub-hero-main">
+          <div className="hub-hero-eyebrow">
+            <span className="hub-hero-kicker">
+              <span className="hub-hero-dot" data-alert={needsAck || inboxPending > 0 ? "true" : "false"} aria-hidden="true" />
+              Mission Control · ILITS 2028
+            </span>
+            {primaryOrg && (
+              <span className="hub-hero-role">
+                {positionLabels[primaryOrg.position]}
+                {primaryOrg.unit_type ? ` · ${orgUnitShortLabels[primaryOrg.unit_type]}` : ""}
+              </span>
             )}
-          </p>
-        )}
-        <p className="description">Pilih workspace untuk membuka sub-event, koordinasi unit, atau catatan kas.</p>
+          </div>
+
+          <h1>Workspace panitia</h1>
+
+          {profile && (
+            <p className="hub-hero-greeting">
+              {profile.full_name ? (
+                <>
+                  Halo, <strong>{profile.full_name}</strong>{" "}
+                  <span className="hub-hero-username">@{profile.username}</span>
+                </>
+              ) : (
+                <>
+                  Masuk sebagai <span className="hub-hero-username">@{profile.username}</span>
+                </>
+              )}
+            </p>
+          )}
+          <p className="hub-hero-summary">{heroRoleSummary}</p>
+        </div>
+
+        <div className="hub-hero-actions">
+          <div className="hub-hero-btn-group">
+            <RouteLink href="/workspace/announcements" className="hub-hero-btn hub-hero-btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" />
+                <circle cx="12" cy="12" r="2" />
+                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" />
+                <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
+              </svg>
+              <span>Pengumuman Pusat</span>
+              {needsAck && <span className="hub-hero-pill-alert">Baru</span>}
+            </RouteLink>
+            <RouteLink href="/workspace/requests" className="hub-hero-btn hub-hero-btn-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                <path d="M8 9h8M8 13h5" />
+              </svg>
+              <span>Request Divisi</span>
+              {inboxPending > 0 && <span className="hub-hero-pill-count">{inboxPending}</span>}
+            </RouteLink>
+          </div>
+          {!error && orgWorkspaces.length > 0 && (
+            <p className="hub-hero-telemetry">
+              <span>{orgWorkspaces.length} unit aktif</span>
+              <span aria-hidden="true">·</span>
+              <span>{highlights.global_announcements_count} pengumuman pusat</span>
+              {inboxPending > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="hub-hero-telemetry-amber">{inboxPending} request menunggu</span>
+                </>
+              )}
+            </p>
+          )}
+        </div>
       </header>
 
       {!error && profile && !profile.password_configured && (
@@ -247,6 +370,153 @@ export default async function WorkspacePage() {
             Atur nama &amp; password
           </RouteLink>
         </aside>
+      )}
+
+      {!error && orgWorkspaces.length > 0 && (
+        <section aria-label="Sorotan langsung lintas divisi" className="hub-highlight-strip">
+          <article className="hub-highlight-card hub-highlight-announce" data-urgent={needsAck ? "true" : "false"}>
+            <div className="hub-highlight-head">
+              <span className="hub-highlight-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+                  <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" />
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" />
+                  <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
+                </svg>
+                Pengumuman Pusat Terbaru
+              </span>
+              {latestAnnouncement ? (
+                needsAck ? (
+                  <span className="hub-badge hub-badge-amber">Perlu konfirmasi</span>
+                ) : (
+                  <span className="hub-badge hub-badge-emerald">Sudah dikonfirmasi</span>
+                )
+              ) : (
+                <span className="hub-badge hub-badge-neutral">Kanal Pusat</span>
+              )}
+            </div>
+
+            {latestAnnouncement ? (
+              <div className="hub-highlight-body">
+                <div className="hub-announce-meta-top">
+                  <span className="hub-kind-tag">{feedKindLabels[latestAnnouncement.kind]}</span>
+                  {formatAnnouncementTime(latestAnnouncement.created_at) && (
+                    <time className="hub-announce-time" dateTime={latestAnnouncement.created_at}>
+                      {formatAnnouncementTime(latestAnnouncement.created_at)}
+                    </time>
+                  )}
+                </div>
+                <h2 className="hub-highlight-title">{latestAnnouncement.title}</h2>
+                <p className="hub-announce-author">
+                  Oleh <strong>{latestAnnouncement.author}</strong>
+                  <span aria-hidden="true"> · </span>
+                  <span className="hub-tabular">{latestAnnouncement.ack_count} konfirmasi baca</span>
+                </p>
+              </div>
+            ) : (
+              <div className="hub-highlight-body">
+                <h2 className="hub-highlight-title hub-highlight-empty-title">Belum ada pengumuman pusat</h2>
+                <p className="hub-highlight-desc">
+                  Arahan resmi dari PO dan BPH untuk seluruh panitia akan muncul langsung di panel ini.
+                </p>
+              </div>
+            )}
+
+            <div className="hub-highlight-foot">
+              <span className="hub-highlight-foot-meta">
+                {highlights.global_announcements_count > 0
+                  ? `${highlights.global_announcements_count} pengumuman pusat aktif`
+                  : "Pantau arahan resmi satu pintu"}
+              </span>
+              <RouteLink href="/workspace/announcements" className="hub-highlight-cta">
+                {needsAck ? "Buka & konfirmasi" : "Buka Pengumuman"}
+                <span aria-hidden="true">→</span>
+              </RouteLink>
+            </div>
+          </article>
+
+          <article className="hub-highlight-card hub-highlight-requests" data-has-inbox={inboxPending > 0 ? "true" : "false"}>
+            <div className="hub-highlight-head">
+              <span className="hub-highlight-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  <path d="M8 9h8M8 13h5" />
+                </svg>
+                Request Lintas Divisi
+              </span>
+              {inboxPending > 0 ? (
+                <span className="hub-badge hub-badge-amber">{inboxPending} perlu persetujuan divisi</span>
+              ) : mineActive > 0 ? (
+                <span className="hub-badge hub-badge-emerald">{mineActive} request aktif</span>
+              ) : (
+                <span className="hub-badge hub-badge-neutral">Antrean bersih</span>
+              )}
+            </div>
+
+            <div className={isExecutiveUser ? "hub-request-kpis hub-request-kpis-3" : "hub-request-kpis"}>
+              <div className="hub-request-kpi" data-highlight={inboxPending > 0 ? "amber" : undefined}>
+                <strong className="hub-request-kpi-value">{inboxPending}</strong>
+                <span className="hub-request-kpi-label">Menunggu approval divisi</span>
+              </div>
+              <div className="hub-request-kpi">
+                <strong className="hub-request-kpi-value">{mineActive}</strong>
+                <span className="hub-request-kpi-label">Request aktif saya</span>
+              </div>
+              {isExecutiveUser && (
+                <div className="hub-request-kpi">
+                  <strong className="hub-request-kpi-value">{orgActive}</strong>
+                  <span className="hub-request-kpi-label">Aktif se-organisasi</span>
+                </div>
+              )}
+            </div>
+
+            <div className="hub-highlight-foot">
+              <span className="hub-highlight-foot-meta">
+                {inboxPending > 0
+                  ? "Segera tinjau permintaan masuk untuk unitmu"
+                  : "Ajukan desain, publikasi, surat, logistik, atau dukungan acara"}
+              </span>
+              <RouteLink href="/workspace/requests" className="hub-highlight-cta">
+                {inboxPending > 0 ? "Tinjau persetujuan" : "Buka Request"}
+                <span aria-hidden="true">→</span>
+              </RouteLink>
+            </div>
+          </article>
+        </section>
+      )}
+
+      {showUnitSpotlight && primaryOrg && (
+        <section className="hub-unit-spotlight" aria-label="Fokus penugasan unit aktif">
+          <div className="hub-spotlight-copy">
+            <div className="hub-spotlight-eyebrow">
+              <span className="unit-pill" data-unit={primaryOrg.unit_type ?? "SUB_DIVISION"}>
+                {primaryOrg.unit_type ? orgUnitShortLabels[primaryOrg.unit_type] : "Unit Aktif"}
+              </span>
+              {primaryOrg.parent_name && (
+                <span className="unit-parent-note">Divisi {primaryOrg.parent_name}</span>
+              )}
+              <span className="role-label">{positionLabels[primaryOrg.position]}</span>
+            </div>
+            <h2>Fokus kerja di {primaryOrg.name}</h2>
+            <p>
+              {isStaffFocused
+                ? "Semua tugas lapangan, pos, dokumen, dan pengumuman unitmu terkumpul di sini. Butuh dukungan desain, surat, atau logistik dari divisi lain? Kirim langsung lewat Request Divisi."
+                : "Kelola koordinasi sub-event unitmu, periksa antrean persetujuan request masuk, dan pantau kesiapan pos anggota dari satu tempat."}
+            </p>
+          </div>
+          <div className="hub-spotlight-actions">
+            <RouteLink href={`/workspace/${primaryOrg.workspace_id}`} className="primary hub-spotlight-btn">
+              Buka unit aktif
+            </RouteLink>
+            <RouteLink href={`/workspace/${primaryOrg.workspace_id}/docs`} className="secondary hub-spotlight-btn">
+              Dokumen unit
+            </RouteLink>
+            <RouteLink href={`/workspace/requests?from=${primaryOrg.workspace_id}`} className="secondary hub-spotlight-btn">
+              + Buat Request Divisi
+            </RouteLink>
+          </div>
+        </section>
       )}
 
       {!error && orgWorkspaces.length > 0 && (
@@ -316,6 +586,11 @@ export default async function WorkspacePage() {
         <div className="workspace-hub-sections">
           {orgWorkspaces.length > 0 && (
             <section className="workspace-tree" aria-label="Struktur hierarki workspace organisasi">
+              <div className="hub-section-header">
+                <h2>{isExecutiveUser ? "Struktur organisasi & unit" : "Unit penugasan kamu"}</h2>
+                <span className="section-count">{orgWorkspaces.length}</span>
+              </div>
+
               {executiveNodes.map((exec) => {
                 const childDivisions = divisionsByExec.get(exec.workspace_id) ?? [];
                 const pendingCount = getPendingCount(exec);
@@ -384,6 +659,10 @@ export default async function WorkspacePage() {
 
           {personalWorkspaces.length > 0 && (
             <section className="workspace-personal-section" aria-label="Workspace personal aktif">
+              <div className="hub-section-header">
+                <h2>Workspace personal</h2>
+                <span className="section-count">{personalWorkspaces.length}</span>
+              </div>
               <ul className="workspace-list">
                 {personalWorkspaces.map((item) => (
                   <li key={item.workspace_id} className="workspace-list-item">

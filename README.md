@@ -97,6 +97,25 @@ Halaman `/workspace/[workspaceId]/feed` menjadi satu sumber kebenaran untuk peng
 
 - Variabel opsional: `FONNTE_TOKEN`, `FONNTE_DEFAULT_TARGET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
 
+## Pengumuman Pusat Global (`/workspace/announcements`)
+
+Halaman `/workspace/announcements` menyatukan pengumuman pusat organisasi dan pengumuman unit yang dapat diakses panitia dalam satu papan terpadu:
+
+- **Hak Terbit Eksekutif:** Hanya `PO` dan `BPH` pada workspace `EXECUTIVE` yang dapat menerbitkan pengumuman pusat (`is_global = true`). Percobaan penerbitan global oleh jabatan non-eksekutif ditolak di level database (`42501`).
+- **Jangkauan Seluruh Panitia & Konfirmasi Cepat:** Pengumuman pusat otomatis tampil bagi seluruh panitia pada organisasi yang sama—termasuk `STAFF` di `SUB_DIVISION` yang terisolasi dari workspace `EXECUTIVE`—baik di `/workspace/announcements` maupun `/workspace/[workspaceId]/feed`, lengkap dengan tombol konfirmasi terima satu klik (`feed_acknowledge_global`).
+
+## Request Lintas Divisi (`/workspace/requests`)
+
+Halaman `/workspace/requests` menyediakan kerangka kerja permintaan lintas unit siap-SOP (desain, publikasi, surat/perizinan, logistik, dana usaha, dukungan acara, website/IT, dan kebutuhan lainnya) beserta tautan brief dan hasil kerja Google Drive/Docs/Canva:
+
+- **Pengajuan Terbuka dalam Organisasi:** Seluruh anggota organisasi (`PO` s.d. `STAFF`) dapat mengirim request ke Divisi atau Sub-Divisi mana pun di organisasi yang sama melalui `POST /api/requests` (`service_request_create`).
+- **Isolasi Approval Eksklusif Divisi Tujuan:** Keputusan `Setujui` (`APPROVE`) dan `Tolak` (`REJECT` dengan alasan wajib) melalui `PATCH /api/requests/[requestId]` (`service_request_transition`) dibatasi ketat di level database (`42501`) hanya untuk pimpinan langsung divisi/sub-divisi tujuan terkait (`KADIV`, `WAKADIV`, `KASUBDIV`, `WAKASUBDIV`, atau `KADIV`/`WAKADIV` divisi induk untuk Sub-Divisi). `PO` dan `BPH` memiliki tab **Pantauan Semua Divisi** secara read-only + komentar diskusi tanpa dapat menyetujui request atas nama divisi lain.
+- **Alur Eksekusi & Jejak Audit:** Anggota unit tujuan (`STAFF_AHLI` ke atas) memproses request dari `APPROVED` → `IN_PROGRESS` (`Mulai Kerjakan`) → `COMPLETED` (`Tandai Selesai` + tautan hasil kerja), pemohon dapat membatalkan request yang masih `PENDING`, dan setiap transisi beserta diskusi tersimpan di jejak audit kronologis.
+
+## Navigasi Fixed Sidebar Desktop
+
+Rel navigasi samping (`aside.workspace-rail`) pada tampilan desktop terkunci tetap di tepi kiri viewport saat halaman workspace detail digulir, mendukung *hover-expand* tanpa pergeseran vertikal tautan, serta menyediakan tombol sematkan (*pin*) dan pencarian cepat **Command Palette** (`Ctrl+K`).
+
 ## Koordinasi Lintas Divisi & Paket Estafet ILITS 2029
 
 Halaman `/workspace/[workspaceId]/ops` menyatukan tiga tracker operasional kunci ILITS beserta memori institusional akhir periode:

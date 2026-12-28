@@ -45,6 +45,7 @@ export function FeedClient({
   initialItems,
   subEvents,
   canPost,
+  canPostGlobal = false,
   canAck,
   whatsappConfigured,
   telegramConfigured,
@@ -54,6 +55,7 @@ export function FeedClient({
   initialItems: FeedItem[];
   subEvents: Array<{ id: string; name: string }>;
   canPost: boolean;
+  canPostGlobal?: boolean;
   canAck: boolean;
   whatsappConfigured: boolean;
   telegramConfigured: boolean;
@@ -63,6 +65,7 @@ export function FeedClient({
   const [filterMode, setFilterMode] = useState<"ALL" | "URGENT">("ALL");
   const [kind, setKind] = useState<FeedKind>("ANNOUNCEMENT");
   const [subEventId, setSubEventId] = useState("");
+  const [isGlobal, setIsGlobal] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [sendWhatsapp, setSendWhatsapp] = useState(false);
@@ -206,7 +209,8 @@ export function FeedClient({
           kind,
           title,
           body,
-          subEventId: subEventId || null,
+          subEventId: isGlobal ? null : (subEventId || null),
+          isGlobal: canPostGlobal ? isGlobal : false,
           channels,
           whatsappTarget: whatsappTarget.trim() || undefined,
           telegramChatId: telegramChatId.trim() || undefined,
@@ -229,6 +233,7 @@ export function FeedClient({
           .join(", ");
         setKind("ANNOUNCEMENT");
         setSubEventId("");
+        setIsGlobal(false);
         setTitle("");
         setBody("");
         setSendWhatsapp(false);
@@ -379,14 +384,43 @@ export function FeedClient({
                   </div>
                   <div className="field">
                     <label htmlFor="feed-sub-event">Sub-event (opsional)</label>
-                    <select id="feed-sub-event" value={subEventId} onChange={(e) => setSubEventId(e.target.value)}>
-                      <option value="">Seluruh workspace</option>
-                      {subEvents.map((event) => (
+                    <select
+                      id="feed-sub-event"
+                      value={isGlobal ? "" : subEventId}
+                      disabled={isGlobal}
+                      onChange={(e) => setSubEventId(e.target.value)}
+                    >
+                      <option value="">
+                        {isGlobal ? "Berlaku untuk seluruh panitia (Pusat)" : "Seluruh workspace"}
+                      </option>
+                      {!isGlobal && subEvents.map((event) => (
                         <option key={event.id} value={event.id}>{event.name}</option>
                       ))}
                     </select>
                   </div>
                 </div>
+
+                {canPostGlobal && (
+                  <div className={isGlobal ? "feed-global-toggle feed-global-toggle-active" : "feed-global-toggle"}>
+                    <label className="feed-check">
+                      <input
+                        type="checkbox"
+                        checked={isGlobal}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setIsGlobal(checked);
+                          if (checked) setSubEventId("");
+                        }}
+                      />
+                      <span>Siarkan ke seluruh panitia (Pengumuman Pusat)</span>
+                    </label>
+                    <p className="field-hint">
+                      {isGlobal
+                        ? "Pengumuman pusat tampil untuk seluruh divisi, sub-divisi, dan Staff di papan Pengumuman Panitia."
+                        : "Centang bila pengumuman ini perlu dibaca seluruh panitia ILITS 2028 lintas divisi."}
+                    </p>
+                  </div>
+                )}
 
                 <div className="field">
                   <label htmlFor="feed-title">Judul</label>
@@ -551,14 +585,25 @@ export function FeedClient({
               const acks = item.acknowledgements ?? [];
               const myAck = acks.find((ack) => ack.user_id === currentUserId);
               const isEmergency = isEmergencyKind(item.kind);
+              const isGlobalItem = Boolean(item.is_global);
               const isAcking = ackingIds.has(item.id);
+              const itemClass = [
+                "feed-item",
+                isGlobalItem ? "feed-item-global" : "",
+                isEmergency ? "feed-item-urgent" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
 
               return (
                 <li
                   key={item.id}
-                  className={isEmergency ? "feed-item feed-item-urgent" : "feed-item"}
+                  className={itemClass}
                 >
                   <div className="feed-item-meta">
+                    {isGlobalItem && (
+                      <span className="feed-global-badge">Pusat · Semua Panitia</span>
+                    )}
                     <span className={`feed-badge feed-badge-${item.kind.toLowerCase()}`}>
                       {feedKindLabels[item.kind]}
                     </span>

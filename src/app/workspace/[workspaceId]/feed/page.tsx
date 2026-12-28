@@ -12,7 +12,7 @@ export default async function FeedPage({ params }: { params: Promise<{ workspace
   if (!UUID_PATTERN.test(workspaceId)) notFound();
 
   const { supabase } = await requireItsSession();
-  const [{ user, membership, name }, feedResult, subEventsResult] = await Promise.all([
+  const [{ user, membership, name, context }, feedResult, subEventsResult] = await Promise.all([
     requireWorkspace(workspaceId),
     supabase.rpc("feed_list", { p_workspace: workspaceId, p_limit: 30 }),
     supabase.from("event_sub_events").select("id, name").eq("workspace_id", workspaceId).order("name"),
@@ -21,6 +21,9 @@ export default async function FeedPage({ params }: { params: Promise<{ workspace
   if (!can(membership, workspaceId, "feed.read")) redirect(`/workspace/${workspaceId}`);
 
   const canPost = can(membership, workspaceId, "feed.post");
+  const canPostGlobal =
+    context.unit_type === "EXECUTIVE"
+    && (membership.position === "PO" || membership.position === "BPH");
   const canAck = can(membership, workspaceId, "feed.ack");
 
   const whatsappConfigured = Boolean(process.env.FONNTE_TOKEN?.trim());
@@ -43,6 +46,7 @@ export default async function FeedPage({ params }: { params: Promise<{ workspace
           initialItems={feedResult.data ?? []}
           subEvents={subEventsResult.data ?? []}
           canPost={canPost}
+          canPostGlobal={canPostGlobal}
           canAck={canAck}
           whatsappConfigured={whatsappConfigured}
           telegramConfigured={telegramConfigured}

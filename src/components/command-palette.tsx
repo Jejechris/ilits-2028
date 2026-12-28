@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { RouteLink } from "@/components/route-link";
 
 export type CommandItem = {
   id: string;
@@ -17,6 +18,8 @@ type WorkspaceNavScope = {
   hasFinance: boolean;
 };
 
+const RESERVED_WORKSPACE_SEGMENTS = new Set(["announcements", "requests"]);
+
 function readWorkspaceNavScope(): WorkspaceNavScope {
   if (typeof document === "undefined") return { personal: false, hasMembers: false, hasFinance: false };
   const nav = document.querySelector("nav.rail-nav");
@@ -30,13 +33,34 @@ function readWorkspaceNavScope(): WorkspaceNavScope {
 
 function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope): CommandItem[] {
   const match = pathname?.match(/^\/workspace\/([^/]+)/);
-  const base = match ? `/workspace/${match[1]}` : null;
+  const segment = match?.[1] ?? null;
+  const base = segment && !RESERVED_WORKSPACE_SEGMENTS.has(segment) ? `/workspace/${segment}` : null;
+
+  const globalItems: CommandItem[] = [
+    {
+      id: "global-announcements",
+      label: "Pengumuman Pusat",
+      hint: "Arahan resmi PO & BPH untuk seluruh panitia",
+      href: "/workspace/announcements",
+    },
+    {
+      id: "cross-requests",
+      label: "Request Lintas Divisi",
+      hint: "Ajukan & pantau permintaan kerja antar divisi",
+      href: "/workspace/requests",
+    },
+  ];
+
   if (!base) {
-    return [{ id: "all", label: "Semua workspace", hint: "Daftar organisasi & personal", href: "/workspace" }];
+    return [
+      { id: "all", label: "Semua workspace", hint: "Daftar organisasi & personal", href: "/workspace" },
+      ...globalItems,
+    ];
   }
   if (scope.personal) {
     return [
       { id: "finance", label: "Keuangan", hint: "Saldo, ledger & catatan kas pribadi", href: `${base}/finance` },
+      ...globalItems,
       { id: "all", label: "Semua workspace", hint: "Pindah workspace lain", href: "/workspace" },
     ];
   }
@@ -63,8 +87,63 @@ function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope
     ...(scope.hasMembers
       ? [{ id: "members", label: "Anggota", hint: "Roster & role akses workspace", href: `${base}#anggota` }]
       : []),
+    ...globalItems,
     { id: "all", label: "Semua workspace", hint: "Pindah workspace lain", href: "/workspace" },
   ];
+}
+
+/**
+ * Navigasi global ringkas pada topbar untuk berpindah antara Hub Workspace,
+ * Pengumuman Pusat, dan Request Lintas Divisi menggunakan RouteLink (prefetch={false}).
+ */
+export function TopbarNav() {
+  const pathname = usePathname();
+  const isAnnouncements = pathname === "/workspace/announcements" || Boolean(pathname?.startsWith("/workspace/announcements/"));
+  const isRequests = pathname === "/workspace/requests" || Boolean(pathname?.startsWith("/workspace/requests/"));
+  const isWorkspace = !isAnnouncements && !isRequests && Boolean(pathname?.startsWith("/workspace"));
+
+  return (
+    <nav className="topbar-nav" aria-label="Navigasi utama">
+      <RouteLink
+        href="/workspace"
+        className="topbar-nav-link"
+        aria-current={isWorkspace ? "page" : undefined}
+      >
+        <svg className="topbar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        <span>Workspace</span>
+      </RouteLink>
+      <RouteLink
+        href="/workspace/announcements"
+        className="topbar-nav-link"
+        aria-current={isAnnouncements ? "page" : undefined}
+      >
+        <svg className="topbar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+          <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" />
+          <circle cx="12" cy="12" r="2" />
+          <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" />
+          <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
+        </svg>
+        <span>Pengumuman</span>
+      </RouteLink>
+      <RouteLink
+        href="/workspace/requests"
+        className="topbar-nav-link"
+        aria-current={isRequests ? "page" : undefined}
+      >
+        <svg className="topbar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M7 17 17 7" />
+          <path d="M7 7h10v10" />
+        </svg>
+        <span>Request</span>
+      </RouteLink>
+    </nav>
+  );
 }
 
 export function CommandPalette({ items }: { items?: CommandItem[] }) {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
-import { CommandPalette } from "@/components/command-palette";
+import { CommandPalette, TopbarNav } from "@/components/command-palette";
 import { LogoutForm, PwaRegister } from "@/components/pwa-register";
 import { RouteLink } from "@/components/route-link";
 import { logout } from "./actions";
@@ -17,6 +17,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
             <span className="header-sep" aria-hidden="true">/</span>
             <span className="header-context">Operasional Panitia</span>
           </div>
+          <TopbarNav />
           <div className="app-top-right">
             <CommandPalette />
             <span className="header-status-chip"><span className="status-dot" aria-hidden="true" />ITS Terverifikasi</span>

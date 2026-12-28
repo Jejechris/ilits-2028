@@ -77,6 +77,29 @@ export const requireWorkspace = cache(async (workspaceId: string): Promise<Resol
   };
 });
 
+export type ApiSessionResult =
+  | {
+      ok: true;
+      supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
+      user: SessionActor;
+    }
+  | { ok: false; status: 401 | 503; error: string };
+
+/**
+ * Helper sesi ITS untuk API lintas workspace (`/api/announcements`, `/api/requests`).
+ */
+export async function resolveApiSession(): Promise<ApiSessionResult> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return { ok: false, status: 503, error: "Supabase belum dikonfigurasi." };
+  }
+  const user = await resolveSessionActor(supabase);
+  if (!user) {
+    return { ok: false, status: 401, error: "Sesi ITS terverifikasi diperlukan." };
+  }
+  return { ok: true, supabase, user };
+}
+
 export type ApiWorkspaceResult =
   | {
       ok: true;
