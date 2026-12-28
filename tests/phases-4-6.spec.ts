@@ -1421,11 +1421,11 @@ test("Notulensi Oprec Staff & Penilaian Kinerja Staff: blokir total Staff biasa,
     await db.query(
       `insert into public.workspace_members (workspace_id, user_id, role, position, sub_event_id)
        values
-         ($1, $4, 'ADMIN', 'PO', null),
-         ($3, $5, 'MEMBER', 'KASUBDIV', null),
-         ($3, $6, 'MEMBER', 'STAFF_AHLI', null),
-         ($3, $7, 'MEMBER', 'STAFF', $8)`,
-      [execWs, divWs, subDivWs, po, kasubdiv, staffAhli, staff, subEvent],
+         ($1, $3, 'ADMIN', 'PO', null),
+         ($2, $4, 'MEMBER', 'KASUBDIV', null),
+         ($2, $5, 'MEMBER', 'STAFF_AHLI', null),
+         ($2, $6, 'MEMBER', 'STAFF', $7)`,
+      [execWs, subDivWs, po, kasubdiv, staffAhli, staff, subEvent],
     );
   } finally {
     await db.end();
