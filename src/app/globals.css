@@ -135,10 +135,6 @@
   55% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 /* Lapisan tekstur kertas halus tetap di viewport (pointer-events: none, nol repaint scroll) */
 .paper-grain {
   position: fixed;
@@ -794,7 +790,6 @@ input:disabled, select:disabled, textarea:disabled { background: #ebe7df; color:
 
 /* Reduced motion: matikan gerak posisi/skala namun pertahankan transisi warna/opasitas lembut */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
