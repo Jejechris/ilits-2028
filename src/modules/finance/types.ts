@@ -106,8 +106,13 @@ export const actionLabels: Record<FinanceAction | "PERSONAL_RECORD", string> = {
 
 const digits = new Intl.NumberFormat("id-ID");
 export function rupiah(value: string): string {
-  const [integer, fraction] = value.split(".");
-  return `Rp ${digits.format(BigInt(integer))}${fraction ? "," + fraction.padEnd(2, "0") : ""}`;
+  const trimmed = value.trim();
+  const negative = trimmed.startsWith("-");
+  const unsigned = negative ? trimmed.slice(1) : trimmed;
+  const [integer, fraction] = unsigned.split(".");
+  const whole = integer ? BigInt(integer) : BigInt(0);
+  const formatted = `Rp\u00A0${digits.format(whole)}${fraction ? "," + fraction.padEnd(2, "0") : ""}`;
+  return negative && (whole > BigInt(0) || Boolean(fraction && /[1-9]/.test(fraction))) ? `-${formatted}` : formatted;
 }
 
 const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
@@ -115,8 +120,131 @@ export function calendarDay(value: string): string {
   return date.format(new Date(value));
 }
 
+export type PurchaseCategory =
+  | "PKP_OFFLINE_UNDER_10M"
+  | "PKP_OFFLINE_OVER_10M"
+  | "NON_PKP"
+  | "VENDOR"
+  | "INTERNAL_OPERATIONAL";
+
+export type DisbursementMethod = "PENGAJUAN_DANA" | "REIMBURSE" | "DP_PELUNASAN";
+
+export type DisbursementStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "VERIFIED"
+  | "DISBURSED"
+  | "SPJ_SUBMITTED"
+  | "SETTLED"
+  | "REJECTED";
+
+export interface FundDisbursementItem {
+  id: string;
+  workspace_id: string;
+  budget_id: string | null;
+  budget_name: string | null;
+  sub_event_label: string;
+  item_name: string;
+  purchase_category: PurchaseCategory;
+  disbursement_method: DisbursementMethod;
+  planned_rab_amount: string;
+  requested_amount: string;
+  realized_amount: string;
+  variance_amount: string;
+  needed_on_date: string | null;
+  spj_due_date: string | null;
+  mou_drive_url: string | null;
+  spj_folder_drive_url: string | null;
+  documents_verified: boolean;
+  status: DisbursementStatus;
+  submission_code: string;
+  notes: string | null;
+  requested_by: string;
+  requester_name: string;
+  verified_by: string | null;
+  verifier_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DisbursementSubEventSummary {
+  sub_event_label: string;
+  item_count: number;
+  planned_rab: string;
+  requested: string;
+  realized: string;
+  variance: string;
+}
+
+export interface DisbursementSummary {
+  total_count: number;
+  active_count: number;
+  pending_spj_count: number;
+  settled_count: number;
+  total_planned_rab: string;
+  total_requested: string;
+  total_realized: string;
+  variance_rab_vs_realized: string;
+  by_sub_event: DisbursementSubEventSummary[];
+}
+
+export interface DisbursementListResponse {
+  can_verify: boolean;
+  summary: DisbursementSummary;
+  items: FundDisbursementItem[];
+}
+
+export const purchaseCategories: readonly PurchaseCategory[] = [
+  "PKP_OFFLINE_UNDER_10M",
+  "PKP_OFFLINE_OVER_10M",
+  "NON_PKP",
+  "VENDOR",
+  "INTERNAL_OPERATIONAL",
+];
+
+export const purchaseCategoryLabels: Record<PurchaseCategory, string> = {
+  PKP_OFFLINE_UNDER_10M: "PKP Offline (< Rp10 Jt)",
+  PKP_OFFLINE_OVER_10M: "PKP Offline (≥ Rp10 Jt)",
+  NON_PKP: "Non-PKP / UMKM",
+  VENDOR: "Vendor / Kontrak MoU",
+  INTERNAL_OPERATIONAL: "Operasional Internal",
+};
+
+export const disbursementMethods: readonly DisbursementMethod[] = [
+  "PENGAJUAN_DANA",
+  "REIMBURSE",
+  "DP_PELUNASAN",
+];
+
+export const disbursementMethodLabels: Record<DisbursementMethod, string> = {
+  PENGAJUAN_DANA: "Pengajuan Dana Awal",
+  REIMBURSE: "Reimburse Nota",
+  DP_PELUNASAN: "DP & Pelunasan",
+};
+
+export const disbursementStatuses: readonly DisbursementStatus[] = [
+  "DRAFT",
+  "SUBMITTED",
+  "VERIFIED",
+  "DISBURSED",
+  "SPJ_SUBMITTED",
+  "SETTLED",
+  "REJECTED",
+];
+
+export const disbursementStatusLabels: Record<DisbursementStatus, string> = {
+  DRAFT: "Draf",
+  SUBMITTED: "Diajukan ke Sekbend",
+  VERIFIED: "Terverifikasi",
+  DISBURSED: "Dana Turun",
+  SPJ_SUBMITTED: "SPJ Diunggah",
+  SETTLED: "SPJ Tuntas",
+  REJECTED: "Ditolak",
+};
+
 // Validasi tautan bukti nota agar penyimpanan file tetap berada di Google Drive/Docs.
 const GOOGLE_RECEIPT_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
+const FINANCE_DOC_HOSTS = new Set(["drive.google.com", "docs.google.com", "www.canva.com", "canva.com"]);
 const UNSAFE_URL_CHAR_RE = /[\s|<>"']/;
 
 export function isGoogleReceiptUrl(raw: string): boolean {
@@ -136,6 +264,36 @@ export function isGoogleReceiptUrl(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Validasi tautan berkas keuangan (MoU / Folder SPJ) ke domain Google Drive, Docs, atau Canva. */
+export function isValidFinanceDocUrl(raw: string): boolean {
+  if (/[\r\n]/.test(raw)) return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.length > 500 || UNSAFE_URL_CHAR_RE.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      FINANCE_DOC_HOSTS.has(host) &&
+      trimmed.toLowerCase().startsWith(`https://${host}/`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Menghitung selisih RAB Pesimis dikurangi Realisasi secara presisi berbasis BigInt (sen). */
+export function computeRabVariance(plannedRab: string, realized: string): string {
+  const negRealized = realized.trim().startsWith("-")
+    ? realized.trim().slice(1)
+    : `-${realized.trim()}`;
+  return sumDecimalStrings([plannedRab, negRealized]);
 }
 
 // Penjumlahan nominal desimal hingga 2 angka di belakang koma secara presisi menggunakan BigInt (sen).

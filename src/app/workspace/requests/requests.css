@@ -1645,3 +1645,272 @@
     animation: none;
   }
 }
+
+/* ==========================================================================
+   Migrasi 28: Preset Matriks SOP, Kalkulator SLA Hari Kerja, & Persuratan/SPK
+   ========================================================================== */
+.req-letter-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  border-color: #c3d5f2;
+  background: var(--info-surface);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.req-letter-quick-btn[data-active="true"] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fffdfa;
+}
+
+.req-letter-quick-btn[data-active="true"] .req-sla-quick-count {
+  background: rgba(255, 253, 250, .24);
+  color: #fffdfa;
+}
+
+.req-preset-box,
+.req-sla-calc-box,
+.req-letter-box {
+  display: grid;
+  gap: .75rem;
+  margin: 0;
+  padding: 1rem 1.05rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  min-width: 0;
+}
+
+.req-sla-calc-box {
+  border-left: 4px solid var(--brand);
+  background: #f4f7fc;
+}
+
+.req-letter-box {
+  border-left: 4px solid var(--accent);
+  background: #fdf9f5;
+}
+
+.req-preset-grid {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.req-preset-chip {
+  display: grid;
+  gap: .18rem;
+  padding: .62rem .75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color var(--motion-state), background-color var(--motion-state), transform var(--motion-press), box-shadow var(--motion-state);
+}
+
+.req-preset-chip strong {
+  font-size: .82rem;
+  font-weight: 720;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.req-preset-chip span {
+  font-size: .75rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.req-preset-chip[data-active="true"] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fffdfa;
+  box-shadow: var(--elevation-sm);
+}
+
+.req-preset-chip[data-active="true"] strong,
+.req-preset-chip[data-active="true"] span {
+  color: #fffdfa;
+}
+
+.req-preset-chip:active {
+  transform: scale(.97);
+}
+
+.req-sla-calc-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  min-width: 0;
+}
+
+.req-sla-weekend-check {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.req-sla-weekend-check input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--brand);
+}
+
+.req-sla-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  padding: .45rem .75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #b9cef2;
+  background: var(--surface);
+  font-size: .84rem;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.req-spk-subgrid {
+  display: grid;
+  gap: .75rem;
+  padding-top: .75rem;
+  border-top: 1px dashed var(--line);
+}
+
+.req-kind-pill,
+.req-business-sla-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .2rem .62rem;
+  border-radius: 9999px;
+  font-size: .75rem;
+  font-weight: 680;
+  line-height: 1.3;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.req-kind-pill {
+  border: 1px solid #c3d5f2;
+  background: var(--info-surface);
+  color: var(--brand);
+}
+
+.req-kind-pill[data-kind="SPK_PANITIA"],
+.req-kind-pill[data-kind="PERSURATAN_BIROKRASI"] {
+  border-color: #e7b8a6;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.req-business-sla-pill {
+  border: 1px solid #cfd9e9;
+  background: #f4f7fc;
+  color: var(--navy);
+}
+
+.req-letter-card {
+  display: grid;
+  gap: .7rem;
+  padding: .85rem .95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #e7cbbd;
+  border-left: 3px solid var(--accent);
+  background: #fdf9f5;
+  min-width: 0;
+}
+
+.req-letter-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem .75rem;
+}
+
+.req-letter-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+
+.req-letter-step {
+  display: inline-flex;
+  align-items: center;
+  padding: .16rem .55rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 680;
+}
+
+.req-letter-step[data-passed="true"] {
+  border-color: #a9d5c5;
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.req-letter-step[data-active="true"] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fffdfa;
+}
+
+.req-letter-meta-grid {
+  display: grid;
+  gap: .55rem .9rem;
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.req-letter-meta-grid > div {
+  display: grid;
+  gap: .12rem;
+  min-width: 0;
+}
+
+.req-letter-meta-full {
+  grid-column: 1 / -1;
+}
+
+.req-letter-meta-grid dt {
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+
+.req-letter-meta-grid dd {
+  margin: 0;
+  font-size: .86rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .req-preset-chip:hover:not([data-active="true"]) {
+    border-color: var(--brand);
+    background: var(--info-surface);
+    transform: translateY(-1px);
+  }
+  .req-letter-quick-btn:hover:not([data-active="true"]) {
+    border-color: var(--brand);
+    background: #d9e7fc;
+  }
+}

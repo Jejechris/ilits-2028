@@ -7,23 +7,33 @@ import {
   computeSlaState,
   isValidIsoDate,
   isValidReferenceUrl,
+  letterStageLabels,
+  letterStages,
   requestCategories,
   requestCategoryLabels,
   requestEventLabels,
+  requestKindLabels,
+  requestKinds,
   requestPriorities,
   requestPriorityLabels,
   requestStatuses,
   requestStatusLabels,
   slaStateLabels,
+  sopPresetTemplates,
   sopTemplatesByCategory,
+  subtractBusinessDays,
+  type LetterStage,
   type OrgDirectoryUnit,
   type RequestAction,
   type RequestCategory,
+  type RequestKind,
   type RequestPriority,
   type ServiceRequestItem,
   type ServiceRequestsListResponse,
   type SlaState,
   type SopChecklistItem,
+  type SopPresetTemplate,
+  type SpkDetails,
 } from "@/modules/requests/types";
 
 type RequestScope = "mine" | "inbox" | "all";
@@ -38,6 +48,13 @@ interface CardDraft {
   confirmCancel: boolean;
   showCompleteForm: boolean;
   showRevisionForm: boolean;
+  showLetterForm: boolean;
+  letterNumber: string;
+  recipientName: string;
+  letterStage: LetterStage;
+  draftDocUrl: string;
+  signedDocUrl: string;
+  letterNote: string;
 }
 
 const EMPTY_DRAFT: CardDraft = {
@@ -50,6 +67,13 @@ const EMPTY_DRAFT: CardDraft = {
   confirmCancel: false,
   showCompleteForm: false,
   showRevisionForm: false,
+  showLetterForm: false,
+  letterNumber: "",
+  recipientName: "",
+  letterStage: "DRAFT",
+  draftDocUrl: "",
+  signedDocUrl: "",
+  letterNote: "",
 };
 
 const CLIENT_WA_TARGET_PATTERN = /^(?:\+?[0-9 -]{8,20}|[0-9-]{8,30}@g\.us)$/;
@@ -113,6 +137,24 @@ function formatDueDate(isoDate: string): string {
   } catch {
     return isoDate;
   }
+}
+
+function formatDueDateWithDay(isoDate: string): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${isoDate}T00:00:00Z`));
+  } catch {
+    return isoDate;
+  }
+}
+
+function isLetterOrSpkKind(kind: RequestKind | undefined): boolean {
+  return kind === "SPK_PANITIA" || kind === "PERSURATAN_BIROKRASI";
 }
 
 function formatUnitOptionLabel(unit: OrgDirectoryUnit): string {
@@ -209,6 +251,7 @@ export function RequestsClient({
   const [activeTab, setActiveTab] = useState<RequestScope>(() => resolveInitialTab(initialData));
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [targetFilter, setTargetFilter] = useState<string>("");
+  const [kindFilter, setKindFilter] = useState<string>("");
   const [slaOnly, setSlaOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [globalNotice, setGlobalNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -216,15 +259,32 @@ export function RequestsClient({
   // Form Buat Request Baru
   const defaultSourceId = pickInitialSourceId(initialData.my_workspaces, initialSourceWorkspaceId);
   const [composerOpen, setComposerOpen] = useState<boolean>(hasMeetingPrefill);
+  const [activePresetKey, setActivePresetKey] = useState<string>("");
   const [targetWorkspaceId, setTargetWorkspaceId] = useState<string>(() =>
     pickInitialTargetId(initialData.units, defaultSourceId),
   );
   const [sourceWorkspaceId, setSourceWorkspaceId] = useState<string>(defaultSourceId);
   const [category, setCategory] = useState<RequestCategory>(startingCategory);
+  const [requestKind, setRequestKind] = useState<RequestKind>(
+    startingCategory === "SURAT" ? "PERSURATAN_BIROKRASI" : startingCategory === "DESAIN" ? "BRIEF_DESAIN" : "GENERAL",
+  );
   const [priority, setPriority] = useState<RequestPriority>("NORMAL");
   const [title, setTitle] = useState<string>(initialTitle);
   const [description, setDescription] = useState<string>(initialDescription);
   const [dueDate, setDueDate] = useState("");
+  const [targetEventDate, setTargetEventDate] = useState("");
+  const [leadTimeBusinessDays, setLeadTimeBusinessDays] = useState<string>("10");
+  const [excludeWeekends, setExcludeWeekends] = useState<boolean>(true);
+  const [letterNumber, setLetterNumber] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [letterStage, setLetterStage] = useState<LetterStage>("DRAFT");
+  const [draftDocUrl, setDraftDocUrl] = useState("");
+  const [signedDocUrl, setSignedDocUrl] = useState("");
+  const [spkNrp, setSpkNrp] = useState("");
+  const [spkDepartment, setSpkDepartment] = useState("");
+  const [spkEventName, setSpkEventName] = useState("");
+  const [spkEventTime, setSpkEventTime] = useState("");
+  const [spkExcuseReason, setSpkExcuseReason] = useState("");
   const [briefUrl, setBriefUrl] = useState("");
   const [sopChecklist, setSopChecklist] = useState<SopChecklistItem[]>(() =>
     buildChecklistForCategory(startingCategory),
@@ -275,6 +335,16 @@ export function RequestsClient({
   );
 
   const slaAlertCount = data.counts.sla_alert ?? 0;
+  const persuratanSpkCount = data.counts.persuratan_spk ?? 0;
+
+  const computedDeadlinePreview = useMemo(() => {
+    const cleanTarget = targetEventDate.trim();
+    const cleanLead = leadTimeBusinessDays.trim();
+    if (!cleanTarget || !/^\d{1,3}$/.test(cleanLead)) return null;
+    const days = Number(cleanLead);
+    if (days < 0 || days > 120) return null;
+    return subtractBusinessDays(cleanTarget, days, excludeWeekends);
+  }, [targetEventDate, leadTimeBusinessDays, excludeWeekends]);
 
   // Jika data saat ini berasal dari SSR `scope=all`, saring di sisi klien agar sesuai tab awal tanpa fetch ganda saat mount.
   const visibleRequests = useMemo(() => {
@@ -285,13 +355,21 @@ export function RequestsClient({
       }
       if (statusFilter && req.status !== statusFilter) return false;
       if (targetFilter && req.target_workspace_id !== targetFilter) return false;
+      if (kindFilter) {
+        const currentKind = req.request_kind ?? "GENERAL";
+        if (kindFilter === "PERSURATAN_SPK") {
+          if (!isLetterOrSpkKind(currentKind)) return false;
+        } else if (currentKind !== kindFilter) {
+          return false;
+        }
+      }
       if (slaOnly) {
         const sla = resolveSlaState(req, todayIso);
         if (sla !== "OVERDUE" && sla !== "DUE_SOON") return false;
       }
       return true;
     });
-  }, [data.requests, loadedScope, activeTab, currentUserId, memberUnitIds, statusFilter, targetFilter, slaOnly, todayIso]);
+  }, [data.requests, loadedScope, activeTab, currentUserId, memberUnitIds, statusFilter, targetFilter, kindFilter, slaOnly, todayIso]);
 
   function getDraft(requestId: string): CardDraft {
     return drafts[requestId] ?? EMPTY_DRAFT;
@@ -304,10 +382,61 @@ export function RequestsClient({
     }));
   }
 
+  function openLetterDrawer(req: ServiceRequestItem) {
+    const existing = getDraft(req.id);
+    if (existing.showLetterForm) {
+      updateDraft(req.id, { showLetterForm: false });
+      return;
+    }
+    updateDraft(req.id, {
+      showLetterForm: true,
+      letterNumber: req.letter_number ?? "",
+      recipientName: req.recipient_name ?? "",
+      letterStage: req.letter_stage ?? "DRAFT",
+      draftDocUrl: req.draft_doc_url ?? "",
+      signedDocUrl: req.signed_doc_url ?? "",
+      letterNote: "",
+    });
+  }
+
+  function applySopPreset(preset: SopPresetTemplate) {
+    setActivePresetKey(preset.key);
+    setCategory(preset.category);
+    setRequestKind(preset.requestKind);
+    setPriority(preset.defaultPriority);
+    setLeadTimeBusinessDays(String(preset.leadTimeBusinessDays));
+    setExcludeWeekends(preset.excludeWeekends);
+    setSopChecklist(buildChecklistForCategory(preset.category));
+    setMaxRevisions(sopTemplatesByCategory[preset.category].defaultMaxRevisions);
+    if (!title.trim()) {
+      setTitle(preset.suggestedTitle);
+    }
+    if (!description.trim()) {
+      setDescription(preset.descriptionHint);
+    }
+    if (targetEventDate.trim()) {
+      const nextDeadline = subtractBusinessDays(
+        targetEventDate.trim(),
+        preset.leadTimeBusinessDays,
+        preset.excludeWeekends,
+      );
+      if (nextDeadline) setDueDate(nextDeadline);
+    }
+    setCreateError(null);
+  }
+
   function handleCategoryChange(nextCategory: RequestCategory) {
     setCategory(nextCategory);
+    setActivePresetKey("");
     setSopChecklist(buildChecklistForCategory(nextCategory));
     setMaxRevisions(sopTemplatesByCategory[nextCategory].defaultMaxRevisions);
+    if (nextCategory === "SURAT" && !isLetterOrSpkKind(requestKind)) {
+      setRequestKind("PERSURATAN_BIROKRASI");
+    } else if (nextCategory === "DESAIN" && requestKind === "GENERAL") {
+      setRequestKind("BRIEF_DESAIN");
+    } else if (nextCategory === "LOGISTIK" && requestKind === "GENERAL") {
+      setRequestKind("LOGISTIK_VENUE");
+    }
     setCreateError(null);
   }
 
@@ -331,6 +460,7 @@ export function RequestsClient({
     nextScope: RequestScope,
     nextStatus: string,
     nextTarget: string,
+    nextKind: string = kindFilter,
     options?: { silentError?: boolean },
   ): Promise<boolean> {
     setLoading(true);
@@ -338,6 +468,7 @@ export function RequestsClient({
       const params = new URLSearchParams({ scope: nextScope });
       if (nextStatus) params.set("status", nextStatus);
       if (nextTarget) params.set("targetWorkspace", nextTarget);
+      if (nextKind) params.set("requestKind", nextKind);
 
       const res = await fetch(`/api/requests?${params.toString()}`, { cache: "no-store" });
       const payload = (await res.json().catch(() => null)) as
@@ -374,24 +505,30 @@ export function RequestsClient({
     if (nextTab === "all" && !data.is_executive) return;
     setActiveTab(nextTab);
     setGlobalNotice(null);
-    void fetchRequests(nextTab, statusFilter, targetFilter);
+    void fetchRequests(nextTab, statusFilter, targetFilter, kindFilter);
   }
 
   function handleStatusFilterChange(nextStatus: string) {
     setStatusFilter(nextStatus);
-    void fetchRequests(activeTab, nextStatus, targetFilter);
+    void fetchRequests(activeTab, nextStatus, targetFilter, kindFilter);
   }
 
   function handleTargetFilterChange(nextTarget: string) {
     setTargetFilter(nextTarget);
-    void fetchRequests(activeTab, statusFilter, nextTarget);
+    void fetchRequests(activeTab, statusFilter, nextTarget, kindFilter);
+  }
+
+  function handleKindFilterChange(nextKind: string) {
+    setKindFilter(nextKind);
+    void fetchRequests(activeTab, statusFilter, targetFilter, nextKind);
   }
 
   function handleResetFilters() {
     setStatusFilter("");
     setTargetFilter("");
+    setKindFilter("");
     setSlaOnly(false);
-    void fetchRequests(activeTab, "", "");
+    void fetchRequests(activeTab, "", "", "");
   }
 
   async function handleCreateSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -402,7 +539,11 @@ export function RequestsClient({
     const cleanTitle = title.trim();
     const cleanDesc = description.trim();
     const cleanDue = dueDate.trim();
+    const cleanTargetEvent = targetEventDate.trim();
+    const cleanLeadRaw = leadTimeBusinessDays.trim();
     const cleanBrief = briefUrl.trim();
+    const cleanDraftDoc = draftDocUrl.trim();
+    const cleanSignedDoc = signedDocUrl.trim();
     const cleanWaTarget = whatsappTarget.trim();
 
     if (!targetWorkspaceId) {
@@ -430,9 +571,33 @@ export function RequestsClient({
       setCreateError("Format tenggat waktu harus tanggal yang valid (YYYY-MM-DD).");
       return;
     }
+    if (cleanTargetEvent && !isValidIsoDate(cleanTargetEvent)) {
+      setCreateError("Format tanggal target acara harus tanggal yang valid (YYYY-MM-DD).");
+      return;
+    }
+    let parsedLeadDays: number | null = null;
+    if (cleanLeadRaw) {
+      if (!/^\d{1,3}$/.test(cleanLeadRaw) || Number(cleanLeadRaw) > 120) {
+        setCreateError("Lead time hari kerja harus berupa angka bulat antara 0 dan 120.");
+        return;
+      }
+      parsedLeadDays = Number(cleanLeadRaw);
+    }
     if (cleanBrief && !isValidReferenceUrl(cleanBrief)) {
       setCreateError(
         "Tautan brief/referensi hanya menerima tautan HTTPS dari Google Drive, Google Docs, atau Canva.",
+      );
+      return;
+    }
+    if (cleanDraftDoc && !isValidReferenceUrl(cleanDraftDoc)) {
+      setCreateError(
+        "Tautan draf surat hanya menerima tautan HTTPS dari Google Drive, Google Docs, atau Canva.",
+      );
+      return;
+    }
+    if (cleanSignedDoc && !isValidReferenceUrl(cleanSignedDoc)) {
+      setCreateError(
+        "Tautan surat ACC/TTD hanya menerima tautan HTTPS dari Google Drive, Google Docs, atau Canva.",
       );
       return;
     }
@@ -442,6 +607,16 @@ export function RequestsClient({
       );
       return;
     }
+
+    const spkDetailsPayload: SpkDetails = requestKind === "SPK_PANITIA"
+      ? {
+          ...(spkNrp.trim() ? { nrp: spkNrp.trim() } : {}),
+          ...(spkDepartment.trim() ? { department: spkDepartment.trim() } : {}),
+          ...(spkEventName.trim() ? { event_name: spkEventName.trim() } : {}),
+          ...(spkEventTime.trim() ? { event_time: spkEventTime.trim() } : {}),
+          ...(spkExcuseReason.trim() ? { excuse_reason: spkExcuseReason.trim() } : {}),
+        }
+      : {};
 
     const preparedChecklist: SopChecklistItem[] = sopChecklist.map((item) => {
       const trimmedDetail = item.detail?.trim();
@@ -463,10 +638,20 @@ export function RequestsClient({
           targetWorkspaceId,
           sourceWorkspaceId: sourceWorkspaceId || null,
           category,
+          requestKind,
           priority,
           title: cleanTitle,
           description: cleanDesc,
-          dueDate: cleanDue || null,
+          dueDate: cleanDue || computedDeadlinePreview || null,
+          targetEventDate: cleanTargetEvent || null,
+          leadTimeBusinessDays: cleanTargetEvent ? parsedLeadDays : null,
+          excludeWeekends,
+          letterNumber: isLetterOrSpkKind(requestKind) ? (letterNumber.trim() || null) : null,
+          recipientName: isLetterOrSpkKind(requestKind) ? (recipientName.trim() || null) : null,
+          letterStage: isLetterOrSpkKind(requestKind) ? letterStage : null,
+          draftDocUrl: isLetterOrSpkKind(requestKind) ? (cleanDraftDoc || null) : null,
+          signedDocUrl: isLetterOrSpkKind(requestKind) ? (cleanSignedDoc || null) : null,
+          spkDetails: spkDetailsPayload,
           briefUrl: cleanBrief || null,
           sopChecklist: preparedChecklist,
           maxRevisions,
@@ -488,8 +673,23 @@ export function RequestsClient({
       setTitle("");
       setDescription("");
       setDueDate("");
+      setTargetEventDate("");
+      setLeadTimeBusinessDays("10");
+      setExcludeWeekends(true);
+      setActivePresetKey("");
+      setLetterNumber("");
+      setRecipientName("");
+      setLetterStage("DRAFT");
+      setDraftDocUrl("");
+      setSignedDocUrl("");
+      setSpkNrp("");
+      setSpkDepartment("");
+      setSpkEventName("");
+      setSpkEventTime("");
+      setSpkExcuseReason("");
       setBriefUrl("");
       setCategory("DESAIN");
+      setRequestKind("BRIEF_DESAIN");
       setPriority("NORMAL");
       setSopChecklist(buildChecklistForCategory("DESAIN"));
       setMaxRevisions(sopTemplatesByCategory.DESAIN.defaultMaxRevisions);
@@ -498,6 +698,7 @@ export function RequestsClient({
       setComposerOpen(false);
       setStatusFilter("");
       setTargetFilter("");
+      setKindFilter("");
       setSlaOnly(false);
 
       const nextScope: RequestScope = activeTab === "all" && data.is_executive ? "all" : "mine";
@@ -509,7 +710,7 @@ export function RequestsClient({
         kind: "success",
         text: `${baseSuccess}${formatWaFeedbackSuffix(payload.waNotification)}`,
       });
-      await fetchRequests(nextScope, "", "", { silentError: true });
+      await fetchRequests(nextScope, "", "", "", { silentError: true });
     } catch {
       setCreateError("Koneksi gagal saat mengirim request baru.");
     } finally {
@@ -520,7 +721,17 @@ export function RequestsClient({
   async function runTransition(
     req: ServiceRequestItem,
     action: RequestAction,
-    options?: { note?: string; deliverableUrl?: string },
+    options?: {
+      note?: string;
+      deliverableUrl?: string;
+      meta?: {
+        letterNumber?: string;
+        recipientName?: string;
+        letterStage?: LetterStage;
+        draftDocUrl?: string;
+        signedDocUrl?: string;
+      };
+    },
   ) {
     if (busyIds.has(req.id)) return;
     setCardNotice((prev) => {
@@ -531,6 +742,7 @@ export function RequestsClient({
 
     const cleanNote = (options?.note ?? "").trim();
     const cleanDeliverable = (options?.deliverableUrl ?? "").trim();
+    const meta = options?.meta;
 
     if (action === "REJECT" && !cleanNote) {
       setCardNotice((prev) => ({
@@ -566,6 +778,26 @@ export function RequestsClient({
       }));
       return;
     }
+    if (meta?.draftDocUrl?.trim() && !isValidReferenceUrl(meta.draftDocUrl.trim())) {
+      setCardNotice((prev) => ({
+        ...prev,
+        [req.id]: {
+          kind: "error",
+          text: "Tautan draf surat harus menggunakan HTTPS Google Drive, Google Docs, atau Canva.",
+        },
+      }));
+      return;
+    }
+    if (meta?.signedDocUrl?.trim() && !isValidReferenceUrl(meta.signedDocUrl.trim())) {
+      setCardNotice((prev) => ({
+        ...prev,
+        [req.id]: {
+          kind: "error",
+          text: "Tautan surat ACC/TTD harus menggunakan HTTPS Google Drive, Google Docs, atau Canva.",
+        },
+      }));
+      return;
+    }
 
     setBusyIds((prev) => {
       const next = new Set(prev);
@@ -582,6 +814,7 @@ export function RequestsClient({
           action,
           note: cleanNote || null,
           deliverableUrl: cleanDeliverable || null,
+          ...(meta ? { meta } : {}),
         }),
       });
       const payload = (await res.json().catch(() => ({}))) as {
@@ -607,6 +840,7 @@ export function RequestsClient({
         COMPLETE: "Request ditandai Selesai dan diserahkan ke pemohon.",
         CANCEL: "Request berhasil dibatalkan.",
         COMMENT: "Catatan diskusi berhasil ditambahkan.",
+        UPDATE_LETTER: "Metadata berkas surat / SPK berhasil diperbarui.",
       };
 
       const prevDraft = getDraft(req.id);
@@ -620,6 +854,8 @@ export function RequestsClient({
         confirmCancel: false,
         showCompleteForm: false,
         showRevisionForm: action === "REQUEST_REVISION" ? false : prevDraft.showRevisionForm,
+        showLetterForm: action === "UPDATE_LETTER" ? false : prevDraft.showLetterForm,
+        letterNote: action === "UPDATE_LETTER" ? "" : prevDraft.letterNote,
       });
 
       setCardNotice((prev) => ({
@@ -643,11 +879,11 @@ export function RequestsClient({
     }
 
     if (succeeded) {
-      await fetchRequests(activeTab, statusFilter, targetFilter, { silentError: true });
+      await fetchRequests(activeTab, statusFilter, targetFilter, kindFilter, { silentError: true });
     }
   }
 
-  const hasFilters = Boolean(statusFilter || targetFilter || slaOnly);
+  const hasFilters = Boolean(statusFilter || targetFilter || kindFilter || slaOnly);
   const canCreate = data.units.length > 0;
 
   return (
@@ -880,9 +1116,37 @@ export function RequestsClient({
                 )}
               </select>
             </div>
+            <div className="req-filter-item">
+              <label htmlFor="req-filter-kind" className="req-filter-label">
+                Jenis Request
+              </label>
+              <select
+                id="req-filter-kind"
+                value={kindFilter}
+                onChange={(e) => handleKindFilterChange(e.target.value)}
+              >
+                <option value="">Semua Jenis</option>
+                <option value="PERSURATAN_SPK">Persuratan &amp; SPK ({persuratanSpkCount})</option>
+                {requestKinds.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {requestKindLabels[kind]}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="req-filter-actions">
+            <button
+              type="button"
+              className="secondary req-btn-sm req-letter-quick-btn"
+              data-active={kindFilter === "PERSURATAN_SPK" ? "true" : "false"}
+              aria-pressed={kindFilter === "PERSURATAN_SPK"}
+              onClick={() => handleKindFilterChange(kindFilter === "PERSURATAN_SPK" ? "" : "PERSURATAN_SPK")}
+            >
+              <span>Persuratan &amp; SPK</span>
+              <span className="req-sla-quick-count">{persuratanSpkCount}</span>
+            </button>
             {slaAlertCount > 0 && (
               <button
                 type="button"
@@ -904,7 +1168,7 @@ export function RequestsClient({
               type="button"
               className="secondary req-btn-sm"
               disabled={loading}
-              onClick={() => void fetchRequests(activeTab, statusFilter, targetFilter)}
+              onClick={() => void fetchRequests(activeTab, statusFilter, targetFilter, kindFilter)}
             >
               {loading ? "Memuat..." : "Muat Ulang"}
             </button>
@@ -1020,6 +1284,31 @@ export function RequestsClient({
               </div>
             </div>
 
+            {/* Preset Matriks SOP Lintas Divisi ILITS (H-N Hari Kerja) */}
+            <fieldset className="req-preset-box">
+              <legend className="req-sop-legend">
+                Preset Matriks SOP Request Lintas Divisi (Otomatis H-N Hari Kerja)
+              </legend>
+              <p className="field-hint">
+                Pilih preset SOP divisi tujuan untuk langsung mengisi jenis request, kategori, dan standar lead time hari kerja.
+              </p>
+              <div className="req-preset-grid">
+                {sopPresetTemplates.map((preset) => (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    className="req-preset-chip"
+                    data-active={activePresetKey === preset.key ? "true" : "false"}
+                    aria-pressed={activePresetKey === preset.key}
+                    onClick={() => applySopPreset(preset)}
+                  >
+                    <strong>{preset.label}</strong>
+                    <span>{preset.unitHint}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
             <div className="req-form-grid-3">
               <div className="field">
                 <label htmlFor="req-category">Kategori</label>
@@ -1032,6 +1321,22 @@ export function RequestsClient({
                   {requestCategories.map((cat) => (
                     <option key={cat} value={cat}>
                       {requestCategoryLabels[cat]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="req-kind">Jenis Request</label>
+                <select
+                  id="req-kind"
+                  value={requestKind}
+                  onChange={(e) => setRequestKind(e.target.value as RequestKind)}
+                  required
+                >
+                  {requestKinds.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {requestKindLabels[kind]}
                     </option>
                   ))}
                 </select>
@@ -1052,17 +1357,235 @@ export function RequestsClient({
                   ))}
                 </select>
               </div>
-
-              <div className="field">
-                <label htmlFor="req-due-date">Tenggat Waktu (opsional)</label>
-                <input
-                  id="req-due-date"
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                />
-              </div>
             </div>
+
+            {/* Kalkulator SLA Hari Kerja Deterministik */}
+            <fieldset className="req-sla-calc-box">
+              <legend className="req-sop-legend">Kalkulator SLA Hari Kerja (Tenggat Mundur SOP)</legend>
+              <div className="req-form-grid-3">
+                <div className="field">
+                  <label htmlFor="req-target-event-date">Tanggal Target Acara / Tayang</label>
+                  <input
+                    id="req-target-event-date"
+                    type="date"
+                    value={targetEventDate}
+                    onChange={(e) => {
+                      const nextDate = e.target.value;
+                      setTargetEventDate(nextDate);
+                      if (nextDate && /^\d{1,3}$/.test(leadTimeBusinessDays.trim())) {
+                        const calc = subtractBusinessDays(nextDate, Number(leadTimeBusinessDays.trim()), excludeWeekends);
+                        if (calc) setDueDate(calc);
+                      }
+                    }}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="req-lead-days">Lead Time SOP (Hari)</label>
+                  <input
+                    id="req-lead-days"
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={leadTimeBusinessDays}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      setLeadTimeBusinessDays(nextVal);
+                      if (targetEventDate.trim() && /^\d{1,3}$/.test(nextVal.trim())) {
+                        const calc = subtractBusinessDays(targetEventDate.trim(), Number(nextVal.trim()), excludeWeekends);
+                        if (calc) setDueDate(calc);
+                      }
+                    }}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="req-due-date">Tenggat Pengajuan / SLA Final</label>
+                  <input
+                    id="req-due-date"
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="req-sla-calc-footer">
+                <label className="req-sla-weekend-check">
+                  <input
+                    type="checkbox"
+                    checked={excludeWeekends}
+                    onChange={(e) => {
+                      const nextExclude = e.target.checked;
+                      setExcludeWeekends(nextExclude);
+                      if (targetEventDate.trim() && /^\d{1,3}$/.test(leadTimeBusinessDays.trim())) {
+                        const calc = subtractBusinessDays(targetEventDate.trim(), Number(leadTimeBusinessDays.trim()), nextExclude);
+                        if (calc) setDueDate(calc);
+                      }
+                    }}
+                  />
+                  <span>Hitung hari kerja saja (kecualikan Sabtu &amp; Minggu)</span>
+                </label>
+
+                {computedDeadlinePreview ? (
+                  <div className="req-sla-preview" role="status">
+                    <span>
+                      Batas mundur SOP ({excludeWeekends ? "hari kerja" : "kalender"}):{" "}
+                      <strong>{formatDueDateWithDay(computedDeadlinePreview)}</strong>
+                    </span>
+                    {dueDate !== computedDeadlinePreview && (
+                      <button
+                        type="button"
+                        className="secondary req-btn-sm"
+                        onClick={() => setDueDate(computedDeadlinePreview)}
+                      >
+                        Terapkan ke Tenggat
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <span className="field-hint">
+                    Isi tanggal target acara untuk menghitung batas mundur H-{leadTimeBusinessDays || "0"} secara otomatis.
+                  </span>
+                )}
+              </div>
+            </fieldset>
+
+            {/* Metadata Persuratan Birokrasi & SPK Panitia */}
+            {isLetterOrSpkKind(requestKind) && (
+              <fieldset className="req-letter-box">
+                <legend className="req-sop-legend">
+                  Metadata {requestKind === "SPK_PANITIA" ? "SPK Panitia (Izin Kuliah / LKMM)" : "Persuratan Birokrasi"}
+                </legend>
+                <div className="req-form-grid-3">
+                  <div className="field">
+                    <label htmlFor="req-letter-number">Nomor Surat (opsional)</label>
+                    <input
+                      id="req-letter-number"
+                      type="text"
+                      value={letterNumber}
+                      onChange={(e) => setLetterNumber(e.target.value)}
+                      maxLength={120}
+                      placeholder="Mis. 042/A/ILITS-2028/I/2027"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="req-recipient-name">Penerima / Instansi Tujuan</label>
+                    <input
+                      id="req-recipient-name"
+                      type="text"
+                      value={recipientName}
+                      onChange={(e) => setRecipientName(e.target.value)}
+                      maxLength={160}
+                      placeholder="Mis. Kaprodi Teknik Informatika ITS / Dirmawa"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="req-letter-stage">Tahap Berkas Surat</label>
+                    <select
+                      id="req-letter-stage"
+                      value={letterStage}
+                      onChange={(e) => setLetterStage(e.target.value as LetterStage)}
+                    >
+                      {letterStages.map((stage) => (
+                        <option key={stage} value={stage}>
+                          {letterStageLabels[stage]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="req-form-grid-2">
+                  <div className="field">
+                    <label htmlFor="req-draft-doc-url">Tautan Draf Surat (Google Drive/Docs/Canva)</label>
+                    <input
+                      id="req-draft-doc-url"
+                      type="url"
+                      value={draftDocUrl}
+                      onChange={(e) => setDraftDocUrl(e.target.value)}
+                      maxLength={500}
+                      placeholder="https://docs.google.com/document/d/..."
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="req-signed-doc-url">Tautan Surat ACC / TTD (opsional)</label>
+                    <input
+                      id="req-signed-doc-url"
+                      type="url"
+                      value={signedDocUrl}
+                      onChange={(e) => setSignedDocUrl(e.target.value)}
+                      maxLength={500}
+                      placeholder="https://drive.google.com/file/d/..."
+                    />
+                  </div>
+                </div>
+
+                {requestKind === "SPK_PANITIA" && (
+                  <div className="req-spk-subgrid">
+                    <div className="req-form-grid-2">
+                      <div className="field">
+                        <label htmlFor="req-spk-nrp">NRP Panitia</label>
+                        <input
+                          id="req-spk-nrp"
+                          type="text"
+                          value={spkNrp}
+                          onChange={(e) => setSpkNrp(e.target.value)}
+                          maxLength={40}
+                          placeholder="Mis. 5025261001"
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="req-spk-dept">Departemen / Fakultas</label>
+                        <input
+                          id="req-spk-dept"
+                          type="text"
+                          value={spkDepartment}
+                          onChange={(e) => setSpkDepartment(e.target.value)}
+                          maxLength={120}
+                          placeholder="Mis. Teknik Informatika — FTEIC"
+                        />
+                      </div>
+                    </div>
+                    <div className="req-form-grid-2">
+                      <div className="field">
+                        <label htmlFor="req-spk-event">Nama Acara / Agenda Tugas</label>
+                        <input
+                          id="req-spk-event"
+                          type="text"
+                          value={spkEventName}
+                          onChange={(e) => setSpkEventName(e.target.value)}
+                          maxLength={160}
+                          placeholder="Mis. Gladi Bersih Central Event / Safari Faculty"
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="req-spk-time">Hari &amp; Jam Penugasan</label>
+                        <input
+                          id="req-spk-time"
+                          type="text"
+                          value={spkEventTime}
+                          onChange={(e) => setSpkEventTime(e.target.value)}
+                          maxLength={120}
+                          placeholder="Mis. Jumat, 15 Jan 2027 · 07.00–16.00 WIB"
+                        />
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="req-spk-reason">Alasan Izin Kuliah / LKMM</label>
+                      <input
+                        id="req-spk-reason"
+                        type="text"
+                        value={spkExcuseReason}
+                        onChange={(e) => setSpkExcuseReason(e.target.value)}
+                        maxLength={400}
+                        placeholder="Mis. Bertugas sebagai LO Utama Safari Faculty sehingga izin mata kuliah ..."
+                      />
+                    </div>
+                  </div>
+                )}
+              </fieldset>
+            )}
 
             {/* Kotak Panduan & Checklist SOP Dinamis per Kategori */}
             <fieldset className="req-sop-box">
@@ -1337,11 +1860,22 @@ export function RequestsClient({
                 req.deliverable_url && isValidReferenceUrl(req.deliverable_url)
                   ? req.deliverable_url
                   : null;
+              const safeDraftDocUrl =
+                req.draft_doc_url && isValidReferenceUrl(req.draft_doc_url) ? req.draft_doc_url : null;
+              const safeSignedDocUrl =
+                req.signed_doc_url && isValidReferenceUrl(req.signed_doc_url) ? req.signed_doc_url : null;
+              const reqKind = req.request_kind ?? "GENERAL";
+              const isLetterCard = isLetterOrSpkKind(reqKind);
+              const spk = req.spk_details ?? null;
+              const hasSpkValues = Boolean(
+                spk && (spk.nrp || spk.department || spk.event_name || spk.event_time || spk.excuse_reason),
+              );
               const hasActionControls = Boolean(
                 req.can_approve
                 || req.can_work
                 || req.can_request_revision
                 || req.can_resubmit
+                || req.can_update_letter
                 || req.can_cancel,
               );
 
@@ -1373,6 +1907,11 @@ export function RequestsClient({
                         Prioritas: {requestPriorityLabels[req.priority]}
                       </span>
                       <span className="req-cat-pill">{requestCategoryLabels[req.category]}</span>
+                      {reqKind !== "GENERAL" && (
+                        <span className="req-kind-pill" data-kind={reqKind}>
+                          {requestKindLabels[reqKind]}
+                        </span>
+                      )}
 
                       {req.due_date && (
                         <span
@@ -1381,6 +1920,16 @@ export function RequestsClient({
                           data-soon={slaState === "DUE_SOON" ? "true" : "false"}
                         >
                           Tenggat: {formatDueDate(req.due_date)}
+                        </span>
+                      )}
+
+                      {req.target_event_date && req.lead_time_business_days != null && (
+                        <span className="req-business-sla-pill">
+                          Acara {formatDueDate(req.target_event_date)} · H-{req.lead_time_business_days}{" "}
+                          {req.exclude_weekends !== false ? "HK" : "Kal"}
+                          {req.computed_request_deadline
+                            ? ` (Batas ${formatDueDate(req.computed_request_deadline)})`
+                            : ""}
                         </span>
                       )}
                     </div>
@@ -1402,6 +1951,99 @@ export function RequestsClient({
                       <h3 className="req-card-title">{req.title}</h3>
                       <p className="req-card-desc">{req.description}</p>
                     </div>
+
+                    {/* Metadata Persuratan Birokrasi / SPK Panitia */}
+                    {isLetterCard && (
+                      <div className="req-letter-card" aria-label="Status berkas persuratan dan SPK">
+                        <div className="req-letter-card-head">
+                          <span className="req-sop-card-title">
+                            {reqKind === "SPK_PANITIA" ? "Berkas SPK Panitia" : "Berkas Persuratan Birokrasi"}
+                          </span>
+                          <div className="req-letter-stepper" aria-label="Tahap surat">
+                            {letterStages.map((stage) => (
+                              <span
+                                key={stage}
+                                className="req-letter-step"
+                                data-active={(req.letter_stage ?? "DRAFT") === stage ? "true" : "false"}
+                                data-passed={
+                                  letterStages.indexOf(req.letter_stage ?? "DRAFT") > letterStages.indexOf(stage)
+                                    ? "true"
+                                    : "false"
+                                }
+                              >
+                                {letterStageLabels[stage]}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <dl className="req-letter-meta-grid">
+                          <div>
+                            <dt>Nomor Surat</dt>
+                            <dd><code>{req.letter_number ?? "Belum bernomor"}</code></dd>
+                          </div>
+                          <div>
+                            <dt>Penerima / Instansi</dt>
+                            <dd>{req.recipient_name ?? "Belum diisi"}</dd>
+                          </div>
+                          {hasSpkValues && spk?.nrp && (
+                            <div>
+                              <dt>NRP Panitia</dt>
+                              <dd><code>{spk.nrp}</code></dd>
+                            </div>
+                          )}
+                          {hasSpkValues && spk?.department && (
+                            <div>
+                              <dt>Departemen</dt>
+                              <dd>{spk.department}</dd>
+                            </div>
+                          )}
+                          {hasSpkValues && spk?.event_name && (
+                            <div>
+                              <dt>Acara / Penugasan</dt>
+                              <dd>{spk.event_name}</dd>
+                            </div>
+                          )}
+                          {hasSpkValues && spk?.event_time && (
+                            <div>
+                              <dt>Jadwal Tugas</dt>
+                              <dd>{spk.event_time}</dd>
+                            </div>
+                          )}
+                          {hasSpkValues && spk?.excuse_reason && (
+                            <div className="req-letter-meta-full">
+                              <dt>Alasan Izin Kuliah / LKMM</dt>
+                              <dd>{spk.excuse_reason}</dd>
+                            </div>
+                          )}
+                        </dl>
+
+                        {(safeDraftDocUrl || safeSignedDocUrl) && (
+                          <div className="req-links-row">
+                            {safeDraftDocUrl && (
+                              <a
+                                href={safeDraftDocUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="req-ext-link"
+                              >
+                                Draf Surat Drive/Docs ↗
+                              </a>
+                            )}
+                            {safeSignedDocUrl && (
+                              <a
+                                href={safeSignedDocUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="req-ext-link req-ext-link-deliverable"
+                              >
+                                ✓ Surat ACC / TTD ↗
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Ringkasan Checklist SOP */}
                     {checklistItems.length > 0 && (
@@ -1794,6 +2436,131 @@ export function RequestsClient({
                                     }
                                   >
                                     Batal
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {req.can_update_letter && (
+                          <div className="req-action-block">
+                            <div className="req-action-buttons">
+                              <button
+                                type="button"
+                                className="secondary req-btn-sm"
+                                disabled={isBusy}
+                                aria-expanded={draft.showLetterForm}
+                                onClick={() => openLetterDrawer(req)}
+                              >
+                                {draft.showLetterForm ? "Tutup Editor Surat/SPK" : "Perbarui Berkas Surat / SPK"}
+                              </button>
+                            </div>
+
+                            {draft.showLetterForm && (
+                              <div className="req-complete-drawer">
+                                <div className="req-form-grid-3">
+                                  <div className="field">
+                                    <label htmlFor={`req-upd-lnum-${req.id}`}>Nomor Surat</label>
+                                    <input
+                                      id={`req-upd-lnum-${req.id}`}
+                                      type="text"
+                                      value={draft.letterNumber}
+                                      onChange={(e) => updateDraft(req.id, { letterNumber: e.target.value })}
+                                      maxLength={120}
+                                      disabled={isBusy}
+                                      placeholder="042/A/ILITS-2028/I/2027"
+                                    />
+                                  </div>
+                                  <div className="field">
+                                    <label htmlFor={`req-upd-lrec-${req.id}`}>Penerima / Instansi</label>
+                                    <input
+                                      id={`req-upd-lrec-${req.id}`}
+                                      type="text"
+                                      value={draft.recipientName}
+                                      onChange={(e) => updateDraft(req.id, { recipientName: e.target.value })}
+                                      maxLength={160}
+                                      disabled={isBusy}
+                                    />
+                                  </div>
+                                  <div className="field">
+                                    <label htmlFor={`req-upd-lstage-${req.id}`}>Tahap Surat</label>
+                                    <select
+                                      id={`req-upd-lstage-${req.id}`}
+                                      value={draft.letterStage}
+                                      onChange={(e) =>
+                                        updateDraft(req.id, { letterStage: e.target.value as LetterStage })
+                                      }
+                                      disabled={isBusy}
+                                    >
+                                      {letterStages.map((stage) => (
+                                        <option key={stage} value={stage}>
+                                          {letterStageLabels[stage]}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                </div>
+
+                                <div className="req-form-grid-2">
+                                  <div className="field">
+                                    <label htmlFor={`req-upd-ldraft-${req.id}`}>Tautan Draf Surat</label>
+                                    <input
+                                      id={`req-upd-ldraft-${req.id}`}
+                                      type="url"
+                                      value={draft.draftDocUrl}
+                                      onChange={(e) => updateDraft(req.id, { draftDocUrl: e.target.value })}
+                                      maxLength={500}
+                                      disabled={isBusy}
+                                      placeholder="https://docs.google.com/document/d/..."
+                                    />
+                                  </div>
+                                  <div className="field">
+                                    <label htmlFor={`req-upd-lsigned-${req.id}`}>Tautan Surat ACC / TTD</label>
+                                    <input
+                                      id={`req-upd-lsigned-${req.id}`}
+                                      type="url"
+                                      value={draft.signedDocUrl}
+                                      onChange={(e) => updateDraft(req.id, { signedDocUrl: e.target.value })}
+                                      maxLength={500}
+                                      disabled={isBusy}
+                                      placeholder="https://drive.google.com/file/d/..."
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="field">
+                                  <label htmlFor={`req-upd-lnote-${req.id}`}>Catatan Pembaruan (opsional)</label>
+                                  <input
+                                    id={`req-upd-lnote-${req.id}`}
+                                    type="text"
+                                    value={draft.letterNote}
+                                    onChange={(e) => updateDraft(req.id, { letterNote: e.target.value })}
+                                    maxLength={1000}
+                                    disabled={isBusy}
+                                    placeholder="Mis. Surat sudah masuk Dirmawa / sudah ACC TTD PO."
+                                  />
+                                </div>
+
+                                <div className="req-action-buttons">
+                                  <button
+                                    type="button"
+                                    className="primary"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void runTransition(req, "UPDATE_LETTER", {
+                                        note: draft.letterNote,
+                                        meta: {
+                                          letterNumber: draft.letterNumber,
+                                          recipientName: draft.recipientName,
+                                          letterStage: draft.letterStage,
+                                          draftDocUrl: draft.draftDocUrl,
+                                          signedDocUrl: draft.signedDocUrl,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    {isBusy ? "Menyimpan..." : "Simpan Metadata Surat"}
                                   </button>
                                 </div>
                               </div>

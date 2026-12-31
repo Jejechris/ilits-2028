@@ -5,6 +5,8 @@ import type { FeedFanoutResult } from "@/modules/feed/types";
 import {
   formatRequestWaNotification,
   isValidReferenceUrl,
+  letterStages,
+  type LetterStage,
   type RequestAction,
 } from "@/modules/requests/types";
 
@@ -18,6 +20,7 @@ const VALID_ACTIONS: readonly RequestAction[] = [
   "COMPLETE",
   "CANCEL",
   "COMMENT",
+  "UPDATE_LETTER",
 ];
 const WA_EVENT_LABELS: Partial<Record<RequestAction, string>> = {
   APPROVE: "Disetujui Divisi",
@@ -103,11 +106,85 @@ export async function PATCH(
     }
   }
 
+  let meta: Record<string, string | null> | null = null;
+  if (body.meta !== undefined && body.meta !== null) {
+    if (!isPlainObject(body.meta)) {
+      return jsonResponse({ error: "Format metadata surat tidak valid." }, 400);
+    }
+    meta = {};
+    if ("letterNumber" in body.meta) {
+      const val = body.meta.letterNumber;
+      if (val !== null && val !== "" && typeof val !== "string") {
+        return jsonResponse({ error: "Format nomor surat tidak valid." }, 400);
+      }
+      const trimmed = typeof val === "string" ? val.trim() : "";
+      if (trimmed.length > 120) {
+        return jsonResponse({ error: "Nomor surat maksimal 120 karakter." }, 400);
+      }
+      meta.letter_number = trimmed || null;
+    }
+    if ("recipientName" in body.meta) {
+      const val = body.meta.recipientName;
+      if (val !== null && val !== "" && typeof val !== "string") {
+        return jsonResponse({ error: "Format nama penerima surat tidak valid." }, 400);
+      }
+      const trimmed = typeof val === "string" ? val.trim() : "";
+      if (trimmed.length > 160) {
+        return jsonResponse({ error: "Nama penerima surat maksimal 160 karakter." }, 400);
+      }
+      meta.recipient_name = trimmed || null;
+    }
+    if ("letterStage" in body.meta) {
+      const val = body.meta.letterStage;
+      if (val !== null && val !== "") {
+        if (typeof val !== "string" || !letterStages.includes(val.trim().toUpperCase() as LetterStage)) {
+          return jsonResponse({ error: "Tahap persuratan tidak valid." }, 400);
+        }
+        meta.letter_stage = val.trim().toUpperCase();
+      } else {
+        meta.letter_stage = null;
+      }
+    }
+    if ("draftDocUrl" in body.meta) {
+      const val = body.meta.draftDocUrl;
+      if (val !== null && val !== "" && typeof val !== "string") {
+        return jsonResponse({ error: "Format tautan draf surat tidak valid." }, 400);
+      }
+      const trimmed = typeof val === "string" ? val.trim() : "";
+      if (trimmed && (!isValidReferenceUrl(trimmed) || /[\s<>|"']/.test(trimmed))) {
+        return jsonResponse(
+          { error: "Tautan draf surat harus menggunakan domain drive.google.com, docs.google.com, atau canva.com." },
+          400,
+        );
+      }
+      meta.draft_doc_url = trimmed || null;
+    }
+    if ("signedDocUrl" in body.meta) {
+      const val = body.meta.signedDocUrl;
+      if (val !== null && val !== "" && typeof val !== "string") {
+        return jsonResponse({ error: "Format tautan surat ACC/TTD tidak valid." }, 400);
+      }
+      const trimmed = typeof val === "string" ? val.trim() : "";
+      if (trimmed && (!isValidReferenceUrl(trimmed) || /[\s<>|"']/.test(trimmed))) {
+        return jsonResponse(
+          { error: "Tautan surat ACC/TTD harus menggunakan domain drive.google.com, docs.google.com, atau canva.com." },
+          400,
+        );
+      }
+      meta.signed_doc_url = trimmed || null;
+    }
+  }
+
+  if (action === "UPDATE_LETTER" && (!meta || Object.keys(meta).length === 0)) {
+    return jsonResponse({ error: "Isi pembaruan berkas surat/SPK wajib diisi." }, 400);
+  }
+
   const { data: status, error } = await resolved.supabase.rpc("service_request_transition", {
     p_request_id: requestId,
     p_action: action,
     p_note: note,
     p_deliverable_url: deliverableUrl,
+    p_meta: meta,
   });
 
   if (error || !status) {

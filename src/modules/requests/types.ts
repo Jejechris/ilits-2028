@@ -10,6 +10,36 @@ export type RequestCategory =
   | "IT"
   | "LAINNYA";
 
+export type RequestKind =
+  | "GENERAL"
+  | "SPK_PANITIA"
+  | "PERSURATAN_BIROKRASI"
+  | "BRIEF_DESAIN"
+  | "LOGISTIK_VENUE";
+
+export type LetterStage = "DRAFT" | "SUBMITTED_BIROKRASI" | "ACC_TTD";
+
+export interface SpkDetails {
+  nrp?: string;
+  department?: string;
+  event_name?: string;
+  event_time?: string;
+  excuse_reason?: string;
+}
+
+export interface SopPresetTemplate {
+  key: string;
+  label: string;
+  unitHint: string;
+  category: RequestCategory;
+  requestKind: RequestKind;
+  leadTimeBusinessDays: number;
+  excludeWeekends: boolean;
+  defaultPriority: RequestPriority;
+  suggestedTitle: string;
+  descriptionHint: string;
+}
+
 export type RequestPriority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
 
 export type RequestStatus =
@@ -29,7 +59,8 @@ export type RequestAction =
   | "RESUBMIT"
   | "COMPLETE"
   | "CANCEL"
-  | "COMMENT";
+  | "COMMENT"
+  | "UPDATE_LETTER";
 
 export type RequestEventType =
   | "CREATED"
@@ -41,7 +72,8 @@ export type RequestEventType =
   | "COMPLETED"
   | "CANCELLED"
   | "COMMENT"
-  | "NOTIFIED_WA";
+  | "NOTIFIED_WA"
+  | "LETTER_UPDATED";
 
 export type SlaState = "OVERDUE" | "DUE_SOON" | "ON_TRACK" | "DONE" | "NONE";
 
@@ -96,10 +128,21 @@ export interface ServiceRequestItem {
   requester_name: string;
   requester_username: string;
   category: RequestCategory;
+  request_kind?: RequestKind;
   priority: RequestPriority;
   title: string;
   description: string;
   due_date: string | null;
+  target_event_date?: string | null;
+  lead_time_business_days?: number | null;
+  exclude_weekends?: boolean;
+  computed_request_deadline?: string | null;
+  letter_number?: string | null;
+  recipient_name?: string | null;
+  letter_stage?: LetterStage | null;
+  draft_doc_url?: string | null;
+  signed_doc_url?: string | null;
+  spk_details?: SpkDetails | null;
   brief_url: string | null;
   deliverable_url: string | null;
   sop_checklist?: SopChecklistItem[];
@@ -120,6 +163,7 @@ export interface ServiceRequestItem {
   can_resubmit?: boolean;
   can_cancel: boolean;
   can_comment: boolean;
+  can_update_letter?: boolean;
   events: RequestEventItem[];
 }
 
@@ -130,6 +174,7 @@ export interface ServiceRequestsCounts {
   inbox_pending: number;
   all_org: number;
   sla_alert?: number;
+  persuratan_spk?: number;
 }
 
 export interface ServiceRequestsListResponse {
@@ -183,6 +228,130 @@ export const requestCategoryLabels: Record<RequestCategory, string> = {
   LAINNYA: "Kebutuhan Lainnya",
 };
 
+export const requestKinds: RequestKind[] = [
+  "GENERAL",
+  "SPK_PANITIA",
+  "PERSURATAN_BIROKRASI",
+  "BRIEF_DESAIN",
+  "LOGISTIK_VENUE",
+];
+
+export const requestKindLabels: Record<RequestKind, string> = {
+  GENERAL: "Request Umum",
+  SPK_PANITIA: "SPK Panitia (Izin Kuliah/LKMM)",
+  PERSURATAN_BIROKRASI: "Persuratan Birokrasi",
+  BRIEF_DESAIN: "Brief Desain & Media",
+  LOGISTIK_VENUE: "Logistik & Venue",
+};
+
+export const letterStages: LetterStage[] = ["DRAFT", "SUBMITTED_BIROKRASI", "ACC_TTD"];
+
+export const letterStageLabels: Record<LetterStage, string> = {
+  DRAFT: "Draft Surat",
+  SUBMITTED_BIROKRASI: "Masuk Birokrasi",
+  ACC_TTD: "ACC & Tertandatangani",
+};
+
+/** Matriks preset SOP Request Lintas Divisi ILITS (H-N hari kerja otomatis). */
+export const sopPresetTemplates: readonly SopPresetTemplate[] = [
+  {
+    key: "opr-lte-large",
+    label: "OPR-LTE · Perlengkapan Besar (H-14 HK)",
+    unitHint: "OPR — Logistik & Perlengkapan (LTE)",
+    category: "LOGISTIK",
+    requestKind: "LOGISTIK_VENUE",
+    leadTimeBusinessDays: 14,
+    excludeWeekends: true,
+    defaultPriority: "HIGH",
+    suggestedTitle: "Pengadaan & Peminjaman Perlengkapan Besar Sub-Event",
+    descriptionHint: "Cantumkan daftar barang, spesifikasi teknis, jumlah unit, titik loading, dan jam bongkar.",
+  },
+  {
+    key: "opr-sfs-venue",
+    label: "OPR-SFS · Main Venue & Ruang (H-30 HK)",
+    unitHint: "OPR — Space & Facility Support (SFS)",
+    category: "LOGISTIK",
+    requestKind: "LOGISTIK_VENUE",
+    leadTimeBusinessDays: 30,
+    excludeWeekends: true,
+    defaultPriority: "HIGH",
+    suggestedTitle: "Booking & Perizinan Main Venue / Ruangan Utama",
+    descriptionHint: "Sertakan kapasitas peserta, ruang cadangan, kebutuhan kelistrikan, serta jadwal survei lokasi.",
+  },
+  {
+    key: "bnm-ms-cd",
+    label: "BNM-MS / CD · Desain & Media (H-10 HK)",
+    unitHint: "BNM — Creative Design / Media Social",
+    category: "DESAIN",
+    requestKind: "BRIEF_DESAIN",
+    leadTimeBusinessDays: 10,
+    excludeWeekends: true,
+    defaultPriority: "NORMAL",
+    suggestedTitle: "Brief Desain & Aset Publikasi",
+    descriptionHint: "Sertakan rasio kanvas, copywriting final, daftar logo wajib, dan kanal/tanggal publikasi.",
+  },
+  {
+    key: "sekbend-surat",
+    label: "Sekbend · Persuratan Birokrasi (H-10 HK)",
+    unitHint: "Sekretaris & Bendahara (Sekbend)",
+    category: "SURAT",
+    requestKind: "PERSURATAN_BIROKRASI",
+    leadTimeBusinessDays: 10,
+    excludeWeekends: true,
+    defaultPriority: "HIGH",
+    suggestedTitle: "Pengajuan Surat Resmi Birokrasi / Perizinan",
+    descriptionHint: "Lengkapi instansi/pejabat tujuan, perihal surat, tanggal acara, serta tautan draf Google Docs.",
+  },
+  {
+    key: "sekbend-spk",
+    label: "Sekbend · SPK Panitia Izin Kuliah/LKMM (H-7 HK)",
+    unitHint: "Sekretaris & Bendahara (Sekbend)",
+    category: "SURAT",
+    requestKind: "SPK_PANITIA",
+    leadTimeBusinessDays: 7,
+    excludeWeekends: true,
+    defaultPriority: "NORMAL",
+    suggestedTitle: "Permohonan SPK Panitia Izin Kuliah / LKMM",
+    descriptionHint: "Lengkapi NRP, departemen, nama kegiatan, jam operasional, dan alasan izin kuliah/LKMM.",
+  },
+  {
+    key: "decor-install",
+    label: "DECOR · Dekorasi & Instalasi (H-30 HK)",
+    unitHint: "Divisi Dekorasi (DECOR)",
+    category: "DESAIN",
+    requestKind: "BRIEF_DESAIN",
+    leadTimeBusinessDays: 30,
+    excludeWeekends: true,
+    defaultPriority: "NORMAL",
+    suggestedTitle: "Konsep & Produksi Dekorasi Area Sub-Event",
+    descriptionHint: "Jelaskan tema visual, dimensi titik instalasi, kebutuhan bahan, serta jadwal pemasangan H-1.",
+  },
+  {
+    key: "webdev-feature",
+    label: "WEBDEV · Halaman & Fitur Web (H-22 HK)",
+    unitHint: "Divisi Web Development (WEBDEV)",
+    category: "IT",
+    requestKind: "GENERAL",
+    leadTimeBusinessDays: 22,
+    excludeWeekends: true,
+    defaultPriority: "HIGH",
+    suggestedTitle: "Pengembangan Halaman / Fitur Website ILITS",
+    descriptionHint: "Uraikan alur pengguna, data yang perlu tampil, aset pendukung, dan target tanggal live.",
+  },
+  {
+    key: "mamod-content",
+    label: "MAMOD · Materi & Modul Acara (H-20 HK)",
+    unitHint: "Divisi Materi & Modul (MAMOD)",
+    category: "ACARA",
+    requestKind: "GENERAL",
+    leadTimeBusinessDays: 20,
+    excludeWeekends: true,
+    defaultPriority: "NORMAL",
+    suggestedTitle: "Penyusunan Materi, TOR, atau Modul Sub-Event",
+    descriptionHint: "Cantumkan profil pemateri/peserta, durasi sesi, capaian materi, dan tenggat asistensi.",
+  },
+];
+
 export const requestPriorities: RequestPriority[] = ["LOW", "NORMAL", "HIGH", "URGENT"];
 
 export const requestPriorityLabels: Record<RequestPriority, string> = {
@@ -223,6 +392,7 @@ export const requestEventLabels: Record<RequestEventType, string> = {
   CANCELLED: "Dibatalkan pemohon",
   COMMENT: "Catatan diskusi",
   NOTIFIED_WA: "Notifikasi WA Fonnte",
+  LETTER_UPDATED: "Berkas surat/SPK diperbarui",
 };
 
 export const slaStateLabels: Record<SlaState, string> = {
@@ -329,6 +499,40 @@ export function isValidIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
   const parsed = new Date(`${trimmed}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(trimmed);
+}
+
+/**
+ * Menghitung tenggat mundur secara deterministik (identik dengan SQL
+ * `requests_ops.subtract_business_days`) dalam satuan hari kerja (Senin–Jumat)
+ * atau hari kalender jika `excludeWeekends = false`.
+ */
+export function subtractBusinessDays(
+  targetDateIso: string,
+  businessDays: number,
+  excludeWeekends = true,
+): string | null {
+  const trimmed = targetDateIso.trim();
+  if (!trimmed || !isValidIsoDate(trimmed)) return null;
+  if (!Number.isInteger(businessDays) || businessDays < 0 || businessDays > 3650) return null;
+
+  const cursor = new Date(`${trimmed}T00:00:00Z`);
+  if (businessDays === 0) return trimmed;
+
+  if (!excludeWeekends) {
+    cursor.setUTCDate(cursor.getUTCDate() - businessDays);
+    return cursor.toISOString().slice(0, 10);
+  }
+
+  let remaining = businessDays;
+  while (remaining > 0) {
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+    const dayOfWeek = cursor.getUTCDay();
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      remaining -= 1;
+    }
+  }
+
+  return cursor.toISOString().slice(0, 10);
 }
 
 /** Menghitung status SLA request secara deterministik berbasis tanggal WIB (YYYY-MM-DD). */

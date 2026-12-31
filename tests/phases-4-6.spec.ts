@@ -1697,3 +1697,164 @@ test("Notulensi Oprec Staff & Penilaian Kinerja Staff: blokir total Staff biasa,
     ]),
   );
 });
+
+test("Migrasi 28: Kalkulator SLA hari kerja, Persuratan/SPK, dan Pengajuan Dana SPJ menegakkan RBAC ketat", async () => {
+  const { workspace, admin, kadiv, kasubdiv, expert, staff } = await setup();
+
+  // 1. Buat request SPK Panitia dengan target_event_date = Senin 2027-01-18, H-14 hari kerja -> Selasa 2026-12-29
+  const spkId = (await asUser(staff, "select public.service_request_create($1) as result", [
+    JSON.stringify({
+      target_workspace_id: workspace,
+      source_workspace_id: workspace,
+      category: "SURAT",
+      request_kind: "SPK_PANITIA",
+      priority: "HIGH",
+      title: "DEMO SPK Izin Kuliah Gladi Bersih",
+      description: "Permohonan surat pengantar kegiatan untuk gladi bersih central event.",
+      target_event_date: "2027-01-18",
+      lead_time_business_days: 14,
+      exclude_weekends: true,
+      recipient_name: "Kaprodi Teknik Informatika ITS",
+      draft_doc_url: "https://docs.google.com/document/d/1DemoSpkDraft01/edit",
+      spk_details: {
+        nrp: "5025261099",
+        department: "Teknik Informatika",
+        event_name: "Gladi Bersih Central Event",
+        event_time: "Jumat, 15 Jan 2027 07.00-15.00 WIB",
+        excuse_reason: "Penugasan LO utama sub-event",
+      },
+    }),
+  ])) as string;
+  expect(spkId).toBeTruthy();
+
+  const listSpk = (await asUser(admin, "select public.service_requests_list('all', null, null, 'PERSURATAN_SPK') as result", [])) as {
+    counts: { persuratan_spk: number };
+    requests: Array<{
+      id: string;
+      request_kind: string;
+      computed_request_deadline: string | null;
+      due_date: string | null;
+      letter_stage: string | null;
+    }>;
+  };
+  expect(listSpk.counts.persuratan_spk).toBeGreaterThanOrEqual(1);
+  expect(listSpk.requests).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: spkId,
+        request_kind: "SPK_PANITIA",
+        computed_request_deadline: "2026-12-29",
+        due_date: "2026-12-29",
+        letter_stage: "DRAFT",
+      }),
+    ]),
+  );
+
+  // Target unit admin memperbarui nomor surat & tahap persuratan -> ACC_TTD
+  await asUser(admin, "select public.service_request_transition($1, 'UPDATE_LETTER', $2, null, $3) as result", [
+    spkId,
+    "Surat sudah ditandatangani PO & Dirmawa",
+    JSON.stringify({
+      letter_number: "028/SPK/ILITS-2028/I/2027",
+      letter_stage: "ACC_TTD",
+      signed_doc_url: "https://drive.google.com/file/d/1DemoSpkSigned01/view",
+    }),
+  ]);
+
+  // 2. Pengajuan Dana RAB -> Penurunan -> SPJ: STAFF & STAFF_AHLI WAJIB ditolak (42501)
+  for (const blockedUser of [staff, expert]) {
+    await expect(
+      asUser(blockedUser, "select public.finance_disbursement_list($1) as result", [workspace]),
+    ).rejects.toMatchObject({ code: "42501" });
+
+    await expect(
+      asUser(blockedUser, "select public.finance_disbursement_save($1, $2) as result", [
+        workspace,
+        JSON.stringify({
+          sub_event_label: "Safari Faculty",
+          item_name: "DEMO Percobaan Ilegal",
+          purchase_category: "VENDOR",
+          disbursement_method: "PENGAJUAN_DANA",
+          planned_rab_amount: "1000000",
+          requested_amount: "900000",
+          status: "SUBMITTED",
+        }),
+      ]),
+    ).rejects.toMatchObject({ code: "42501" });
+  }
+
+  // KASUBDIV dapat mengajukan dana (SUBMITTED), tetapi ditolak 42501 bila mencoba langsung VERIFIED
+  const disbId = (await asUser(kasubdiv, "select public.finance_disbursement_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      sub_event_label: "Safari Faculty",
+      item_name: "DEMO Sewa Mic Wireless & Rigging",
+      purchase_category: "VENDOR",
+      disbursement_method: "DP_PELUNASAN",
+      planned_rab_amount: "5000000",
+      requested_amount: "4500000",
+      realized_amount: "0",
+      needed_on_date: "2027-01-10",
+      spj_due_date: "2027-01-20",
+      mou_drive_url: "https://drive.google.com/file/d/1DemoMouVendor01/view",
+      status: "SUBMITTED",
+    }),
+  ])) as string;
+  expect(disbId).toBeTruthy();
+
+  await expect(
+    asUser(kasubdiv, "select public.finance_disbursement_save($1, $2) as result", [
+      workspace,
+      JSON.stringify({
+        id: disbId,
+        sub_event_label: "Safari Faculty",
+        item_name: "DEMO Sewa Mic Wireless & Rigging",
+        purchase_category: "VENDOR",
+        disbursement_method: "DP_PELUNASAN",
+        planned_rab_amount: "5000000",
+        requested_amount: "4500000",
+        status: "VERIFIED",
+        documents_verified: true,
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // KADIV / Admin menyelesaikan siklus hingga SETTLED dengan realisasi & folder SPJ Drive
+  await asUser(kadiv, "select public.finance_disbursement_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      id: disbId,
+      sub_event_label: "Safari Faculty",
+      item_name: "DEMO Sewa Mic Wireless & Rigging",
+      purchase_category: "VENDOR",
+      disbursement_method: "DP_PELUNASAN",
+      planned_rab_amount: "5000000",
+      requested_amount: "4500000",
+      realized_amount: "4200000",
+      needed_on_date: "2027-01-10",
+      spj_due_date: "2027-01-20",
+      mou_drive_url: "https://drive.google.com/file/d/1DemoMouVendor01/view",
+      spj_folder_drive_url: "https://drive.google.com/drive/folders/1DemoSpjFolder01",
+      documents_verified: true,
+      status: "SETTLED",
+    }),
+  ]);
+
+  const disbList = (await asUser(admin, "select public.finance_disbursement_list($1) as result", [workspace])) as {
+    can_verify: boolean;
+    summary: { total_planned_rab: string; total_realized: string; variance_rab_vs_realized: string; settled_count: number };
+    items: Array<{ id: string; status: string; documents_verified: boolean }>;
+  };
+  expect(disbList.can_verify).toBe(true);
+  expect(disbList.summary).toMatchObject({
+    total_planned_rab: "5000000",
+    total_realized: "4200000",
+    variance_rab_vs_realized: "800000",
+    settled_count: 1,
+  });
+  expect(disbList.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: disbId, status: "SETTLED", documents_verified: true }),
+    ]),
+  );
+});

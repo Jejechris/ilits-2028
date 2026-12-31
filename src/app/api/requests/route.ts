@@ -6,18 +6,24 @@ import {
   formatRequestWaNotification,
   isValidIsoDate,
   isValidReferenceUrl,
+  letterStages,
   requestCategories,
+  requestKinds,
   requestPriorities,
   requestStatuses,
+  type LetterStage,
   type RequestCategory,
+  type RequestKind,
   type RequestPriority,
   type RequestStatus,
   type ServiceRequestsListResponse,
   type SopChecklistItem,
+  type SpkDetails,
 } from "@/modules/requests/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const VALID_SCOPES = ["all", "mine", "inbox"] as const;
+const VALID_KIND_FILTERS = [...requestKinds, "PERSURATAN_SPK"] as const;
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 const EMPTY_LIST_RESPONSE: ServiceRequestsListResponse = {
@@ -31,6 +37,7 @@ const EMPTY_LIST_RESPONSE: ServiceRequestsListResponse = {
     inbox_pending: 0,
     all_org: 0,
     sla_alert: 0,
+    persuratan_spk: 0,
   },
   requests: [],
 };
@@ -60,6 +67,11 @@ export async function GET(request: Request) {
     return jsonResponse({ error: "Filter divisi tujuan tidak valid." }, 400);
   }
 
+  const rawRequestKind = searchParams.get("requestKind")?.trim().toUpperCase() || null;
+  if (rawRequestKind && !VALID_KIND_FILTERS.includes(rawRequestKind as (typeof VALID_KIND_FILTERS)[number])) {
+    return jsonResponse({ error: "Filter jenis request tidak valid." }, 400);
+  }
+
   const resolved = await resolveApiSession();
   if (!resolved.ok) {
     return jsonResponse({ error: resolved.error }, resolved.status);
@@ -69,6 +81,7 @@ export async function GET(request: Request) {
     p_scope: rawScope,
     p_status: rawStatus,
     p_target_workspace: rawTargetWorkspace,
+    p_request_kind: rawRequestKind,
   });
 
   if (error) {
@@ -120,6 +133,18 @@ export async function POST(request: Request) {
     category = normalized as RequestCategory;
   }
 
+  let requestKind: RequestKind = "GENERAL";
+  if (body.requestKind !== undefined && body.requestKind !== null && body.requestKind !== "") {
+    if (typeof body.requestKind !== "string") {
+      return jsonResponse({ error: "Jenis request operasional tidak valid." }, 400);
+    }
+    const normalized = body.requestKind.trim().toUpperCase();
+    if (!requestKinds.includes(normalized as RequestKind)) {
+      return jsonResponse({ error: "Jenis request operasional tidak valid." }, 400);
+    }
+    requestKind = normalized as RequestKind;
+  }
+
   let priority: RequestPriority = "NORMAL";
   if (body.priority !== undefined && body.priority !== null && body.priority !== "") {
     if (typeof body.priority !== "string") {
@@ -159,6 +184,135 @@ export async function POST(request: Request) {
         return jsonResponse({ error: "Format tenggat waktu harus YYYY-MM-DD yang valid." }, 400);
       }
       dueDate = trimmed;
+    }
+  }
+
+  let targetEventDate: string | null = null;
+  if (body.targetEventDate !== undefined && body.targetEventDate !== null && body.targetEventDate !== "") {
+    if (typeof body.targetEventDate !== "string") {
+      return jsonResponse({ error: "Format tanggal target acara harus YYYY-MM-DD." }, 400);
+    }
+    const trimmed = body.targetEventDate.trim();
+    if (trimmed) {
+      if (!isValidIsoDate(trimmed)) {
+        return jsonResponse({ error: "Format tanggal target acara harus YYYY-MM-DD yang valid." }, 400);
+      }
+      targetEventDate = trimmed;
+    }
+  }
+
+  let leadTimeBusinessDays: number | null = null;
+  if (body.leadTimeBusinessDays !== undefined && body.leadTimeBusinessDays !== null && body.leadTimeBusinessDays !== "") {
+    const parsedLead = typeof body.leadTimeBusinessDays === "number"
+      ? body.leadTimeBusinessDays
+      : typeof body.leadTimeBusinessDays === "string" && /^\d{1,3}$/.test(body.leadTimeBusinessDays.trim())
+        ? Number(body.leadTimeBusinessDays.trim())
+        : Number.NaN;
+    if (!Number.isInteger(parsedLead) || parsedLead < 0 || parsedLead > 120) {
+      return jsonResponse({ error: "Lead time hari kerja harus angka bulat antara 0 dan 120." }, 400);
+    }
+    leadTimeBusinessDays = parsedLead;
+  }
+
+  if (body.excludeWeekends !== undefined && typeof body.excludeWeekends !== "boolean") {
+    return jsonResponse({ error: "Opsi kecualikan akhir pekan tidak valid." }, 400);
+  }
+  const excludeWeekends = body.excludeWeekends !== false;
+
+  let letterNumber: string | null = null;
+  if (body.letterNumber !== undefined && body.letterNumber !== null && body.letterNumber !== "") {
+    if (typeof body.letterNumber !== "string") {
+      return jsonResponse({ error: "Format nomor surat tidak valid." }, 400);
+    }
+    const trimmed = body.letterNumber.trim();
+    if (trimmed.length > 120) {
+      return jsonResponse({ error: "Nomor surat maksimal 120 karakter." }, 400);
+    }
+    letterNumber = trimmed || null;
+  }
+
+  let recipientName: string | null = null;
+  if (body.recipientName !== undefined && body.recipientName !== null && body.recipientName !== "") {
+    if (typeof body.recipientName !== "string") {
+      return jsonResponse({ error: "Format nama penerima surat/SPK tidak valid." }, 400);
+    }
+    const trimmed = body.recipientName.trim();
+    if (trimmed.length > 160) {
+      return jsonResponse({ error: "Nama penerima surat/SPK maksimal 160 karakter." }, 400);
+    }
+    recipientName = trimmed || null;
+  }
+
+  let letterStage: LetterStage | null = null;
+  if (body.letterStage !== undefined && body.letterStage !== null && body.letterStage !== "") {
+    if (typeof body.letterStage !== "string") {
+      return jsonResponse({ error: "Tahap persuratan tidak valid." }, 400);
+    }
+    const normalized = body.letterStage.trim().toUpperCase();
+    if (!letterStages.includes(normalized as LetterStage)) {
+      return jsonResponse({ error: "Tahap persuratan tidak valid." }, 400);
+    }
+    letterStage = normalized as LetterStage;
+  }
+
+  let draftDocUrl: string | null = null;
+  if (body.draftDocUrl !== undefined && body.draftDocUrl !== null && body.draftDocUrl !== "") {
+    if (typeof body.draftDocUrl !== "string") {
+      return jsonResponse({ error: "Format tautan draf surat tidak valid." }, 400);
+    }
+    const trimmed = body.draftDocUrl.trim();
+    if (trimmed) {
+      if (!isValidReferenceUrl(trimmed) || /[\s<>|"']/.test(trimmed)) {
+        return jsonResponse(
+          { error: "Tautan draf surat harus menggunakan domain drive.google.com, docs.google.com, atau canva.com." },
+          400,
+        );
+      }
+      draftDocUrl = trimmed;
+    }
+  }
+
+  let signedDocUrl: string | null = null;
+  if (body.signedDocUrl !== undefined && body.signedDocUrl !== null && body.signedDocUrl !== "") {
+    if (typeof body.signedDocUrl !== "string") {
+      return jsonResponse({ error: "Format tautan surat ACC/TTD tidak valid." }, 400);
+    }
+    const trimmed = body.signedDocUrl.trim();
+    if (trimmed) {
+      if (!isValidReferenceUrl(trimmed) || /[\s<>|"']/.test(trimmed)) {
+        return jsonResponse(
+          { error: "Tautan surat ACC/TTD harus menggunakan domain drive.google.com, docs.google.com, atau canva.com." },
+          400,
+        );
+      }
+      signedDocUrl = trimmed;
+    }
+  }
+
+  const spkDetails: SpkDetails = {};
+  if (body.spkDetails !== undefined && body.spkDetails !== null) {
+    if (!isPlainObject(body.spkDetails)) {
+      return jsonResponse({ error: "Format detail SPK panitia tidak valid." }, 400);
+    }
+    const allowedSpkKeys: Array<keyof SpkDetails> = [
+      "nrp",
+      "department",
+      "event_name",
+      "event_time",
+      "excuse_reason",
+    ];
+    for (const key of allowedSpkKeys) {
+      const val = body.spkDetails[key];
+      if (val !== undefined && val !== null && val !== "") {
+        if (typeof val !== "string") {
+          return jsonResponse({ error: `Field SPK ${key} harus berupa teks.` }, 400);
+        }
+        const trimmed = val.trim();
+        if (trimmed.length > 400) {
+          return jsonResponse({ error: `Field SPK ${key} terlalu panjang (maksimal 400 karakter).` }, 400);
+        }
+        if (trimmed) spkDetails[key] = trimmed;
+      }
     }
   }
 
@@ -266,10 +420,20 @@ export async function POST(request: Request) {
       target_workspace_id: targetWorkspaceId,
       source_workspace_id: sourceWorkspaceId,
       category,
+      request_kind: requestKind,
       priority,
       title,
       description,
       due_date: dueDate,
+      target_event_date: targetEventDate,
+      lead_time_business_days: leadTimeBusinessDays,
+      exclude_weekends: excludeWeekends,
+      letter_number: letterNumber,
+      recipient_name: recipientName,
+      letter_stage: letterStage,
+      draft_doc_url: draftDocUrl,
+      signed_doc_url: signedDocUrl,
+      spk_details: spkDetails,
       brief_url: briefUrl,
       sop_checklist: sopChecklist,
       max_revisions: maxRevisions,

@@ -606,6 +606,11 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           });
           allResults.push(finance);
           await expect(page.getByRole("navigation", { name: "Modul keuangan" })).toBeVisible();
+          const financeDisb = await auditStep(page, actor.key, "keuangan-pengajuan-spj", /Keuangan/, async () => {
+            await page.getByRole("navigation", { name: "Modul keuangan" }).getByRole("link", { name: "Pengajuan Dana & SPJ" }).click();
+          });
+          allResults.push(financeDisb);
+          await expect(page.getByRole("heading", { name: /Pengajuan Dana/i })).toBeVisible();
           if (actor.key === "PO") {
             await movePointerOffRailAndAssertCollapsed(page, "preview-04-finance");
             await page.screenshot({ path: "test-results/layout/preview-04-finance.png", fullPage: true, timeout: 8000 });
@@ -759,6 +764,16 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.goto("/offline.html", { waitUntil: "networkidle" });
           await page.waitForTimeout(200);
           await page.screenshot({ path: "test-results/layout/preview-11-offline.png", fullPage: true, timeout: 8000 });
+
+          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di Requests & Finance Pengajuan
+          for (const width of [320, 390, 1024, 1366]) {
+            await page.setViewportSize({ width, height: 850 });
+            for (const targetUrl of ["/workspace/requests", `/workspace/${workspace}/finance?view=pengajuan`]) {
+              await page.goto(targetUrl, { waitUntil: "networkidle" });
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+              expect(overflow, `Viewport ${width}px pada ${targetUrl} tidak boleh overflow`).toBeLessThanOrEqual(0);
+            }
+          }
 
           await page.setViewportSize({ width: 390, height: 850 });
           await page.goto(`/workspace/${workspace}`, { waitUntil: "networkidle" });

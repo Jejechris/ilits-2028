@@ -1,0 +1,866 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  calendarDay,
+  disbursementMethodLabels,
+  disbursementMethods,
+  disbursementStatusLabels,
+  disbursementStatuses,
+  isValidFinanceDocUrl,
+  purchaseCategoryLabels,
+  purchaseCategories,
+  rupiah,
+  type Budget,
+  type DisbursementListResponse,
+  type DisbursementMethod,
+  type DisbursementStatus,
+  type FundDisbursementItem,
+  type PurchaseCategory,
+} from "@/modules/finance/types";
+
+interface DisbursementsPanelProps {
+  workspaceId: string;
+  initialData: DisbursementListResponse;
+  budgets: Budget[];
+  admin: boolean;
+}
+
+const NON_ADMIN_STATUSES: readonly DisbursementStatus[] = ["DRAFT", "SUBMITTED", "SPJ_SUBMITTED"];
+
+function isNegativeAmount(raw: string): boolean {
+  return raw.trim().startsWith("-") && /[1-9]/.test(raw);
+}
+
+function ratioPct(realized: string, planned: string): number {
+  const r = Number(realized);
+  const p = Number(planned);
+  if (!Number.isFinite(r) || !Number.isFinite(p) || p <= 0) return 0;
+  return Math.max(0, Math.round((r / p) * 100));
+}
+
+export function DisbursementsPanel({
+  workspaceId,
+  initialData,
+  budgets,
+  admin,
+}: DisbursementsPanelProps) {
+  const [data, setData] = useState<DisbursementListResponse>(initialData);
+  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [subEventFilter, setSubEventFilter] = useState<string>("");
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
+  // Form Pengajuan / Edit
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [budgetId, setBudgetId] = useState("");
+  const [subEventLabel, setSubEventLabel] = useState("");
+  const [itemName, setItemName] = useState("");
+  const [purchaseCategory, setPurchaseCategory] = useState<PurchaseCategory>("VENDOR");
+  const [disbursementMethod, setDisbursementMethod] = useState<DisbursementMethod>("PENGAJUAN_DANA");
+  const [plannedRabAmount, setPlannedRabAmount] = useState("");
+  const [requestedAmount, setRequestedAmount] = useState("");
+  const [realizedAmount, setRealizedAmount] = useState("0");
+  const [neededOnDate, setNeededOnDate] = useState("");
+  const [spjDueDate, setSpjDueDate] = useState("");
+  const [mouDriveUrl, setMouDriveUrl] = useState("");
+  const [spjFolderDriveUrl, setSpjFolderDriveUrl] = useState("");
+  const [documentsVerified, setDocumentsVerified] = useState(false);
+  const [status, setStatus] = useState<DisbursementStatus>("SUBMITTED");
+  const [submissionCode, setSubmissionCode] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const activeBudgets = useMemo(
+    () => budgets.filter((b) => !b.archived),
+    [budgets],
+  );
+
+  const subEventOptions = useMemo(() => {
+    const unique = new Set<string>();
+    for (const item of data.items) {
+      if (item.sub_event_label.trim()) unique.add(item.sub_event_label.trim());
+    }
+    return [...unique].sort((a, b) => a.localeCompare(b, "id"));
+  }, [data.items]);
+
+  const visibleItems = useMemo(() => {
+    return data.items.filter((item) => {
+      if (statusFilter && item.status !== statusFilter) return false;
+      if (subEventFilter && item.sub_event_label !== subEventFilter) return false;
+      return true;
+    });
+  }, [data.items, statusFilter, subEventFilter]);
+
+  const availableStatuses = admin ? disbursementStatuses : NON_ADMIN_STATUSES;
+
+  function resetForm() {
+    setEditingId(null);
+    setBudgetId("");
+    setSubEventLabel("");
+    setItemName("");
+    setPurchaseCategory("VENDOR");
+    setDisbursementMethod("PENGAJUAN_DANA");
+    setPlannedRabAmount("");
+    setRequestedAmount("");
+    setRealizedAmount("0");
+    setNeededOnDate("");
+    setSpjDueDate("");
+    setMouDriveUrl("");
+    setSpjFolderDriveUrl("");
+    setDocumentsVerified(false);
+    setStatus("SUBMITTED");
+    setSubmissionCode("");
+    setNotes("");
+    setFormError(null);
+  }
+
+  function startCreate() {
+    resetForm();
+    setComposerOpen(true);
+    setNotice(null);
+  }
+
+  function startEdit(item: FundDisbursementItem) {
+    setEditingId(item.id);
+    setBudgetId(item.budget_id ?? "");
+    setSubEventLabel(item.sub_event_label);
+    setItemName(item.item_name);
+    setPurchaseCategory(item.purchase_category);
+    setDisbursementMethod(item.disbursement_method);
+    setPlannedRabAmount(item.planned_rab_amount);
+    setRequestedAmount(item.requested_amount);
+    setRealizedAmount(item.realized_amount);
+    setNeededOnDate(item.needed_on_date ?? "");
+    setSpjDueDate(item.spj_due_date ?? "");
+    setMouDriveUrl(item.mou_drive_url ?? "");
+    setSpjFolderDriveUrl(item.spj_folder_drive_url ?? "");
+    setDocumentsVerified(item.documents_verified);
+    setStatus(admin ? item.status : (NON_ADMIN_STATUSES.includes(item.status) ? item.status : "SPJ_SUBMITTED"));
+    setSubmissionCode(item.submission_code);
+    setNotes(item.notes ?? "");
+    setFormError(null);
+    setComposerOpen(true);
+    setNotice(null);
+  }
+
+  async function refreshList() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/finance/disbursements`, {
+        cache: "no-store",
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        data?: DisbursementListResponse;
+        error?: string;
+      } | null;
+      if (!res.ok || !payload?.data) {
+        setNotice({
+          kind: "error",
+          text: payload?.error || "Gagal memuat ulang daftar pengajuan dana.",
+        });
+        return;
+      }
+      setData(payload.data);
+    } catch {
+      setNotice({ kind: "error", text: "Koneksi gagal saat memuat daftar pengajuan dana." });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setNotice(null);
+
+    if (!subEventLabel.trim()) {
+      setFormError("Nama sub-event atau divisi wajib diisi.");
+      return;
+    }
+    if (itemName.trim().length < 2) {
+      setFormError("Nama item pengajuan minimal 2 karakter.");
+      return;
+    }
+    if (mouDriveUrl.trim() && !isValidFinanceDocUrl(mouDriveUrl)) {
+      setFormError("Tautan MoU/penawaran harus menggunakan HTTPS Google Drive, Google Docs, atau Canva.");
+      return;
+    }
+    if (spjFolderDriveUrl.trim() && !isValidFinanceDocUrl(spjFolderDriveUrl)) {
+      setFormError("Tautan folder SPJ harus menggunakan HTTPS Google Drive, Google Docs, atau Canva.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/finance/disbursements`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SAVE",
+          id: editingId,
+          budgetId: budgetId || null,
+          subEventLabel: subEventLabel.trim(),
+          itemName: itemName.trim(),
+          purchaseCategory,
+          disbursementMethod,
+          plannedRabAmount: plannedRabAmount.trim() || "0",
+          requestedAmount: requestedAmount.trim(),
+          realizedAmount: realizedAmount.trim() || "0",
+          neededOnDate: neededOnDate.trim() || null,
+          spjDueDate: spjDueDate.trim() || null,
+          mouDriveUrl: mouDriveUrl.trim() || null,
+          spjFolderDriveUrl: spjFolderDriveUrl.trim() || null,
+          documentsVerified: admin ? documentsVerified : false,
+          status,
+          submissionCode: submissionCode.trim() || null,
+          notes: notes.trim() || null,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      if (!res.ok) {
+        setFormError(payload.error || "Pengajuan dana gagal disimpan.");
+        return;
+      }
+
+      setNotice({
+        kind: "success",
+        text: editingId
+          ? "Perubahan pengajuan dana dan SPJ tersimpan."
+          : "Pengajuan dana baru berhasil dicatat.",
+      });
+      resetForm();
+      setComposerOpen(false);
+      await refreshList();
+    } catch {
+      setFormError("Koneksi gagal saat menyimpan pengajuan dana.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function quickUpdateItem(
+    item: FundDisbursementItem,
+    patch: { status: DisbursementStatus; documentsVerified?: boolean },
+    successText: string,
+  ) {
+    if (busyId) return;
+    setBusyId(item.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/finance/disbursements`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SAVE",
+          id: item.id,
+          budgetId: item.budget_id,
+          subEventLabel: item.sub_event_label,
+          itemName: item.item_name,
+          purchaseCategory: item.purchase_category,
+          disbursementMethod: item.disbursement_method,
+          plannedRabAmount: item.planned_rab_amount,
+          requestedAmount: item.requested_amount,
+          realizedAmount: item.realized_amount,
+          neededOnDate: item.needed_on_date,
+          spjDueDate: item.spj_due_date,
+          mouDriveUrl: item.mou_drive_url,
+          spjFolderDriveUrl: item.spj_folder_drive_url,
+          documentsVerified: patch.documentsVerified ?? item.documents_verified,
+          status: patch.status,
+          submissionCode: item.submission_code,
+          notes: item.notes,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setNotice({ kind: "error", text: payload.error || "Status pengajuan gagal diperbarui." });
+        return;
+      }
+      setNotice({ kind: "success", text: successText });
+      await refreshList();
+    } catch {
+      setNotice({ kind: "error", text: "Koneksi gagal saat memperbarui status pengajuan." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(item: FundDisbursementItem) {
+    if (!admin || busyId) return;
+    setBusyId(item.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/finance/disbursements`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "DELETE", id: item.id }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setNotice({ kind: "error", text: payload.error || "Gagal menghapus pengajuan dana." });
+        return;
+      }
+      setNotice({ kind: "success", text: `Pengajuan ${item.submission_code} dihapus.` });
+      await refreshList();
+    } catch {
+      setNotice({ kind: "error", text: "Koneksi gagal saat menghapus pengajuan dana." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const varianceNegative = isNegativeAmount(data.summary.variance_rab_vs_realized);
+
+  return (
+    <section className="finance-stack" aria-labelledby="disbursement-heading">
+      <div className="finance-section-head">
+        <div>
+          <h2 id="disbursement-heading">Pengajuan Dana &amp; SPJ (RAB Pesimis vs Realisasi)</h2>
+          <p className="field-hint">
+            Siklus pencairan dana Sekbend: ajukan dari RAB pesimis, verifikasi berkas MoU, pantau dana turun, hingga tuntas SPJ Google Drive.
+          </p>
+        </div>
+        <button
+          type="button"
+          className={composerOpen ? "secondary" : "primary"}
+          onClick={() => (composerOpen ? setComposerOpen(false) : startCreate())}
+        >
+          {composerOpen ? "Tutup Form" : "+ Pengajuan Dana Baru"}
+        </button>
+      </div>
+
+      {/* Ringkasan Komparasi RAB Pesimis vs Realisasi */}
+      <dl className="finance-disb-kpis" aria-label="Ringkasan pengajuan dana dan RAB">
+        <div className="finance-disb-kpi finance-disb-kpi-primary">
+          <dt>Total RAB Pesimis</dt>
+          <dd>{rupiah(data.summary.total_planned_rab)}</dd>
+          <span className="finance-disb-kpi-meta">{data.summary.active_count} item aktif</span>
+        </div>
+        <div className="finance-disb-kpi">
+          <dt>Total Diajukan</dt>
+          <dd>{rupiah(data.summary.total_requested)}</dd>
+          <span className="finance-disb-kpi-meta">{data.summary.pending_spj_count} menunggu SPJ</span>
+        </div>
+        <div className="finance-disb-kpi">
+          <dt>Total Realisasi SPJ</dt>
+          <dd>{rupiah(data.summary.total_realized)}</dd>
+          <span className="finance-disb-kpi-meta">{data.summary.settled_count} SPJ tuntas</span>
+        </div>
+        <div className="finance-disb-kpi" data-tone={varianceNegative ? "over" : "safe"}>
+          <dt>Selisih RAB − Realisasi</dt>
+          <dd>{rupiah(data.summary.variance_rab_vs_realized)}</dd>
+          <span className="finance-disb-kpi-meta">
+            {varianceNegative ? "Melebihi pagu RAB pesimis" : "Dalam batas aman RAB"}
+          </span>
+        </div>
+      </dl>
+
+      {/* Tabel Komparasi RAB Pesimis vs Realisasi per Sub-Event */}
+      {data.summary.by_sub_event.length > 0 && (
+        <div className="finance-rab-box">
+          <h3>Komparasi RAB Pesimis vs Realisasi per Sub-Event</h3>
+          <ul className="finance-rab-list">
+            {data.summary.by_sub_event.map((row) => {
+              const pct = ratioPct(row.realized, row.planned_rab);
+              const over = isNegativeAmount(row.variance);
+              return (
+                <li key={row.sub_event_label} className="finance-rab-row">
+                  <div className="finance-rab-head">
+                    <div>
+                      <strong>{row.sub_event_label}</strong>
+                      <span className="finance-rab-count">{row.item_count} item</span>
+                    </div>
+                    <span className="finance-meter-badge" data-state={over ? "over" : pct >= 85 ? "warn" : "safe"}>
+                      {over ? "Over RAB" : `${pct}% terserap`}
+                    </span>
+                  </div>
+                  <div className="finance-rab-numbers">
+                    <span>RAB: <strong>{rupiah(row.planned_rab)}</strong></span>
+                    <span>Diajukan: <strong>{rupiah(row.requested)}</strong></span>
+                    <span>Realisasi: <strong>{rupiah(row.realized)}</strong></span>
+                    <span>Selisih: <strong>{rupiah(row.variance)}</strong></span>
+                  </div>
+                  <div className="mini-progress" aria-hidden="true">
+                    <div
+                      className="mini-progress-fill"
+                      data-over={over ? "true" : undefined}
+                      data-warn={!over && pct >= 85 ? "true" : undefined}
+                      style={{ width: `${Math.min(100, pct)}%` }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {notice && (
+        <p
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`}
+        >
+          {notice.text}
+        </p>
+      )}
+
+      {/* Formulir Tambah / Edit Pengajuan Dana & SPJ */}
+      {composerOpen && (
+        <form onSubmit={handleSubmit} className="finance-entry-form finance-disb-form">
+          <div className="finance-section-head">
+            <h3>{editingId ? "Perbarui Pengajuan Dana / SPJ" : "Pengajuan Dana Baru"}</h3>
+            <button type="button" className="secondary" onClick={() => { resetForm(); setComposerOpen(false); }}>
+              Batal
+            </button>
+          </div>
+
+          {formError && <p role="alert" className="notice notice-error">{formError}</p>}
+
+          <div className="finance-fields">
+            <div className="finance-field">
+              <label htmlFor="disb-sub-event">Sub-Event / Unit</label>
+              <input
+                id="disb-sub-event"
+                type="text"
+                value={subEventLabel}
+                onChange={(e) => setSubEventLabel(e.target.value)}
+                required
+                maxLength={120}
+                placeholder="Mis. Safari Faculty / One Day Lecture / Start-End Point"
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-item-name">Nama Item Kebutuhan</label>
+              <input
+                id="disb-item-name"
+                type="text"
+                value={itemName}
+                onChange={(e) => setItemName(e.target.value)}
+                required
+                minLength={2}
+                maxLength={160}
+                placeholder="Mis. Sewa Sound System & Mic Wireless Graha ITS"
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-budget">Tautkan ke Pagu Anggaran RAB (opsional)</label>
+              <select
+                id="disb-budget"
+                value={budgetId}
+                onChange={(e) => setBudgetId(e.target.value)}
+              >
+                <option value="">Tidak ditautkan ke satu anggaran</option>
+                {activeBudgets.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.category} · Pagu {rupiah(b.amount)})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-purchase-cat">Kategori Pembelian / Pajak</label>
+              <select
+                id="disb-purchase-cat"
+                value={purchaseCategory}
+                onChange={(e) => setPurchaseCategory(e.target.value as PurchaseCategory)}
+              >
+                {purchaseCategories.map((cat) => (
+                  <option key={cat} value={cat}>{purchaseCategoryLabels[cat]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-method">Metode Pencairan</label>
+              <select
+                id="disb-method"
+                value={disbursementMethod}
+                onChange={(e) => setDisbursementMethod(e.target.value as DisbursementMethod)}
+              >
+                {disbursementMethods.map((method) => (
+                  <option key={method} value={method}>{disbursementMethodLabels[method]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-status">Status Siklus</label>
+              <select
+                id="disb-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as DisbursementStatus)}
+              >
+                {availableStatuses.map((st) => (
+                  <option key={st} value={st}>{disbursementStatusLabels[st]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-rab">Nominal RAB Pesimis (Rp)</label>
+              <input
+                id="disb-rab"
+                type="text"
+                inputMode="decimal"
+                value={plannedRabAmount}
+                onChange={(e) => setPlannedRabAmount(e.target.value)}
+                placeholder="Mis. 5000000"
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-requested">Nominal Diajukan (Rp)</label>
+              <input
+                id="disb-requested"
+                type="text"
+                inputMode="decimal"
+                value={requestedAmount}
+                onChange={(e) => setRequestedAmount(e.target.value)}
+                required
+                placeholder="Mis. 4200000"
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-realized">Realisasi SPJ (Rp)</label>
+              <input
+                id="disb-realized"
+                type="text"
+                inputMode="decimal"
+                value={realizedAmount}
+                onChange={(e) => setRealizedAmount(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-needed-date">Tanggal Dana Dibutuhkan</label>
+              <input
+                id="disb-needed-date"
+                type="date"
+                value={neededOnDate}
+                onChange={(e) => setNeededOnDate(e.target.value)}
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-spj-due">Tenggat Pengumpulan SPJ</label>
+              <input
+                id="disb-spj-due"
+                type="date"
+                value={spjDueDate}
+                onChange={(e) => setSpjDueDate(e.target.value)}
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-code">Kode Pengajuan (opsional, otomatis jika kosong)</label>
+              <input
+                id="disb-code"
+                type="text"
+                value={submissionCode}
+                onChange={(e) => setSubmissionCode(e.target.value)}
+                maxLength={48}
+                placeholder="Otomatis: PD-YYYYMM-XXXXXX"
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-mou-url">Tautan MoU / Penawaran Vendor (Drive/Docs/Canva)</label>
+              <input
+                id="disb-mou-url"
+                type="url"
+                value={mouDriveUrl}
+                onChange={(e) => setMouDriveUrl(e.target.value)}
+                maxLength={500}
+                placeholder="https://drive.google.com/file/d/..."
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-spj-url">Tautan Folder SPJ &amp; Nota (Google Drive)</label>
+              <input
+                id="disb-spj-url"
+                type="url"
+                value={spjFolderDriveUrl}
+                onChange={(e) => setSpjFolderDriveUrl(e.target.value)}
+                maxLength={500}
+                placeholder="https://drive.google.com/drive/folders/..."
+              />
+            </div>
+
+            <div className="finance-field">
+              <label htmlFor="disb-notes">Catatan Sekbend / Vendor (opsional)</label>
+              <textarea
+                id="disb-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                maxLength={1000}
+                placeholder="Mis. Pembayaran termin 1 (DP 50%), pelunasan setelah nota pajak PKP lengkap."
+              />
+            </div>
+          </div>
+
+          {admin && (
+            <label className="finance-check">
+              <input
+                type="checkbox"
+                checked={documentsVerified}
+                onChange={(e) => setDocumentsVerified(e.target.checked)}
+              />
+              <span>Berkas syarat (RAB, MoU/Penawaran, atau folder SPJ) sudah diverifikasi Sekbend/Admin</span>
+            </label>
+          )}
+
+          <div className="finance-submit">
+            <button type="submit" className="primary" disabled={saving}>
+              {saving ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Kirim Pengajuan Dana"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Filter Bar */}
+      <div className="finance-disb-filters">
+        <div className="finance-field">
+          <label htmlFor="disb-filter-status">Filter Status</label>
+          <select
+            id="disb-filter-status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="">Semua Status ({data.items.length})</option>
+            {disbursementStatuses.map((st) => (
+              <option key={st} value={st}>{disbursementStatusLabels[st]}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="finance-field">
+          <label htmlFor="disb-filter-sub">Filter Sub-Event</label>
+          <select
+            id="disb-filter-sub"
+            value={subEventFilter}
+            onChange={(e) => setSubEventFilter(e.target.value)}
+          >
+            <option value="">Semua Sub-Event</option>
+            {subEventOptions.map((sub) => (
+              <option key={sub} value={sub}>{sub}</option>
+            ))}
+          </select>
+        </div>
+
+        <button type="button" className="secondary" disabled={loading} onClick={() => void refreshList()}>
+          {loading ? "Memuat..." : "Muat Ulang"}
+        </button>
+      </div>
+
+      {/* Daftar Pengajuan Dana */}
+      {loading ? (
+        <div className="finance-disb-skeleton" aria-busy="true" aria-label="Memuat pengajuan dana">
+          {[0, 1].map((idx) => (
+            <div key={idx} className="finance-disb-skeleton-card">
+              <span className="skeleton-bar skeleton-bar-lg" />
+              <span className="skeleton-bar skeleton-bar-sm" />
+            </div>
+          ))}
+        </div>
+      ) : visibleItems.length === 0 ? (
+        <div className="finance-disb-empty">
+          <p>
+            {data.items.length === 0
+              ? "Belum ada pengajuan dana RAB → SPJ di workspace ini."
+              : "Tidak ada item pengajuan dana yang cocok dengan filter aktif."}
+          </p>
+          {data.items.length === 0 && (
+            <button type="button" className="primary" onClick={startCreate}>
+              + Catat Pengajuan Dana Pertama
+            </button>
+          )}
+        </div>
+      ) : (
+        <ul className="finance-list">
+          {visibleItems.map((item) => {
+            const over = isNegativeAmount(item.variance_amount);
+            const busy = busyId === item.id;
+            const canEdit = admin || !["SETTLED", "REJECTED"].includes(item.status);
+            return (
+              <li key={item.id} className="ledger-entry finance-disb-card">
+                <div className="finance-disb-card-top">
+                  <div className="finance-disb-badges">
+                    <code className="finance-disb-code">{item.submission_code}</code>
+                    <span className="finance-disb-status" data-status={item.status}>
+                      {disbursementStatusLabels[item.status]}
+                    </span>
+                    <span className="finance-disb-chip">{purchaseCategoryLabels[item.purchase_category]}</span>
+                    <span className="finance-disb-chip">{disbursementMethodLabels[item.disbursement_method]}</span>
+                    {item.documents_verified && (
+                      <span className="finance-meter-badge" data-state="safe">Berkas Terverifikasi ✓</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="finance-row">
+                  <div>
+                    <strong>{item.item_name}</strong>
+                    <p>
+                      {item.sub_event_label}
+                      {item.budget_name ? ` · Pagu: ${item.budget_name}` : ""}
+                      {" · "}Diajukan oleh {item.requester_name}
+                      {item.verifier_name ? ` · Diverifikasi ${item.verifier_name}` : ""}
+                    </p>
+                  </div>
+                  <div className="finance-row-values">
+                    <strong>{rupiah(item.requested_amount)}</strong>
+                    <p>Diajukan</p>
+                  </div>
+                </div>
+
+                <dl className="finance-disb-amounts">
+                  <div>
+                    <dt>RAB Pesimis</dt>
+                    <dd>{rupiah(item.planned_rab_amount)}</dd>
+                  </div>
+                  <div>
+                    <dt>Realisasi SPJ</dt>
+                    <dd>{rupiah(item.realized_amount)}</dd>
+                  </div>
+                  <div data-over={over ? "true" : "false"}>
+                    <dt>Selisih RAB</dt>
+                    <dd>{rupiah(item.variance_amount)}</dd>
+                  </div>
+                  <div>
+                    <dt>Jadwal</dt>
+                    <dd>
+                      {item.needed_on_date ? `Butuh ${calendarDay(item.needed_on_date)}` : "Butuh —"}
+                      {" · "}
+                      {item.spj_due_date ? `SPJ ${calendarDay(item.spj_due_date)}` : "SPJ —"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {item.notes && <p className="field-hint">{item.notes}</p>}
+
+                <div className="finance-disb-card-actions">
+                  {item.mou_drive_url && isValidFinanceDocUrl(item.mou_drive_url) && (
+                    <a
+                      href={item.mou_drive_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ledger-receipt"
+                    >
+                      MoU / Penawaran ↗
+                    </a>
+                  )}
+                  {item.spj_folder_drive_url && isValidFinanceDocUrl(item.spj_folder_drive_url) && (
+                    <a
+                      href={item.spj_folder_drive_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ledger-receipt"
+                    >
+                      Folder SPJ Drive ↗
+                    </a>
+                  )}
+
+                  {canEdit && (
+                    <button type="button" className="secondary" disabled={busy} onClick={() => startEdit(item)}>
+                      Ubah / Isi SPJ
+                    </button>
+                  )}
+
+                  {admin && item.status === "SUBMITTED" && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void quickUpdateItem(
+                          item,
+                          { status: "VERIFIED", documentsVerified: true },
+                          `${item.submission_code} terverifikasi.`,
+                        )
+                      }
+                    >
+                      Verifikasi Berkas
+                    </button>
+                  )}
+
+                  {admin && item.status === "VERIFIED" && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void quickUpdateItem(
+                          item,
+                          { status: "DISBURSED", documentsVerified: true },
+                          `${item.submission_code} ditandai Dana Turun.`,
+                        )
+                      }
+                    >
+                      Tandai Dana Turun
+                    </button>
+                  )}
+
+                  {admin && (item.status === "DISBURSED" || item.status === "SPJ_SUBMITTED") && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void quickUpdateItem(
+                          item,
+                          { status: "SETTLED", documentsVerified: true },
+                          `SPJ ${item.submission_code} ditandai Tuntas.`,
+                        )
+                      }
+                    >
+                      Selesaikan SPJ
+                    </button>
+                  )}
+
+                  {admin && item.status !== "SETTLED" && item.status !== "REJECTED" && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        void quickUpdateItem(
+                          item,
+                          { status: "REJECTED" },
+                          `${item.submission_code} ditandai Ditolak.`,
+                        )
+                      }
+                    >
+                      Tolak
+                    </button>
+                  )}
+
+                  {admin && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => void handleDelete(item)}
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

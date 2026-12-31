@@ -2,16 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { buildLpjCsv, lpjFilename } from "@/modules/finance/lpj-export";
-import type { FinanceDetail, Summary } from "@/modules/finance/types";
+import type { DisbursementListResponse, FinanceDetail, Summary } from "@/modules/finance/types";
 
 export function LpjExportActions({
   workspaceName,
   summary,
   detail,
+  disbursements,
 }: {
   workspaceName: string;
   summary: Summary;
   detail: FinanceDetail;
+  disbursements?: DisbursementListResponse | null;
 }) {
   const [downloaded, setDownloaded] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -26,7 +28,7 @@ export function LpjExportActions({
   }, []);
 
   function handleDownloadCsv() {
-    const csv = buildLpjCsv(workspaceName, summary, detail);
+    const csv = buildLpjCsv(workspaceName, summary, detail, new Date(), disbursements);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");

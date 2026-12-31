@@ -3,7 +3,7 @@ import type { WorkspaceInvite } from "@/modules/access/roster-csv";
 import type { DocResource } from "@/modules/docs/types";
 import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/types";
 import type { FeedItem, FeedKind, GlobalFeedResponse } from "@/modules/feed/types";
-import type { FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
+import type { DisbursementListResponse, FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 import type { HandoffSnapshot, OpsEntity, OpsOverview } from "@/modules/ops/types";
 import type { MeetingsListResponse } from "@/modules/meetings/types";
 import type { RecruitmentOverviewResponse } from "@/modules/recruitment/types";
@@ -204,7 +204,7 @@ export interface Database {
         Returns: OrgDirectoryUnit[];
       };
       service_requests_list: {
-        Args: { p_scope?: string; p_status?: string | null; p_target_workspace?: string | null };
+        Args: { p_scope?: string; p_status?: string | null; p_target_workspace?: string | null; p_request_kind?: string | null };
         Returns: ServiceRequestsListResponse;
       };
       service_request_create: {
@@ -212,7 +212,13 @@ export interface Database {
         Returns: string;
       };
       service_request_transition: {
-        Args: { p_request_id: string; p_action: string; p_note?: string | null; p_deliverable_url?: string | null };
+        Args: {
+          p_request_id: string;
+          p_action: string;
+          p_note?: string | null;
+          p_deliverable_url?: string | null;
+          p_meta?: Record<string, unknown> | null;
+        };
         Returns: string;
       };
       service_request_notify_context: {
@@ -326,6 +332,8 @@ export interface Database {
         Args: { p_workspace: string; p_action: FinanceAction; p_input: Record<string, string | string[]>; p_request: string };
         Returns: string;
       };
+      finance_disbursement_list: { Args: { p_workspace: string }; Returns: DisbursementListResponse };
+      finance_disbursement_save: { Args: { p_workspace: string; p_input: Record<string, unknown> }; Returns: string };
     };
   };
 }

@@ -3,7 +3,17 @@ import { RouteLink } from "@/components/route-link";
 import { ViewNav } from "@/components/view-nav";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
-import { calendarDay, kindLabels, rupiah, statusLabels, type EntryStatus, type FinanceDetail, type Summary } from "@/modules/finance/types";
+import {
+  calendarDay,
+  kindLabels,
+  rupiah,
+  statusLabels,
+  type DisbursementListResponse,
+  type EntryStatus,
+  type FinanceDetail,
+  type Summary,
+} from "@/modules/finance/types";
+import { DisbursementsPanel } from "./disbursements-panel";
 import { Budgets, Categories, Dues, Goals } from "./management";
 import { Ledger } from "./ledger";
 import { LpjExportActions } from "./lpj-export-button";
@@ -11,6 +21,7 @@ import "./finance.css";
 
 const views = {
   transaksi: "Transaksi",
+  pengajuan: "Pengajuan Dana & SPJ",
   anggaran: "Anggaran",
   target: "Target simpanan",
   iuran: "Iuran",
@@ -18,14 +29,47 @@ const views = {
   laporan: "Laporan",
 };
 
+const EMPTY_DISBURSEMENTS: DisbursementListResponse = {
+  can_verify: false,
+  summary: {
+    total_count: 0,
+    active_count: 0,
+    pending_spj_count: 0,
+    settled_count: 0,
+    total_planned_rab: "0",
+    total_requested: "0",
+    total_realized: "0",
+    variance_rab_vs_realized: "0",
+    by_sub_event: [],
+  },
+  items: [],
+};
+
 const monthLabel = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
 
-function Report({ workspaceName, summary, data }: { workspaceName: string; summary: Summary | null; data: FinanceDetail }) {
+function Report({
+  workspaceName,
+  summary,
+  data,
+  disbursements,
+}: {
+  workspaceName: string;
+  summary: Summary | null;
+  data: FinanceDetail;
+  disbursements?: DisbursementListResponse | null;
+}) {
   return (
     <section className="finance-stack">
       <div className="finance-section-head">
         <h2>Laporan kas</h2>
-        {summary && <LpjExportActions workspaceName={workspaceName} summary={summary} detail={data} />}
+        {summary && (
+          <LpjExportActions
+            workspaceName={workspaceName}
+            summary={summary}
+            detail={data}
+            disbursements={disbursements}
+          />
+        )}
       </div>
       <h3>Status transaksi</h3>
       <dl className="finance-report-stats">
@@ -36,6 +80,29 @@ function Report({ workspaceName, summary, data }: { workspaceName: string; summa
           </div>
         ))}
       </dl>
+      {disbursements && disbursements.summary.total_count > 0 && (
+        <>
+          <h3>Ringkasan Pengajuan Dana &amp; Komparasi RAB Pesimis</h3>
+          <dl className="finance-report-stats">
+            <div>
+              <dt>RAB Pesimis</dt>
+              <dd>{rupiah(disbursements.summary.total_planned_rab)}</dd>
+            </div>
+            <div>
+              <dt>Diajukan</dt>
+              <dd>{rupiah(disbursements.summary.total_requested)}</dd>
+            </div>
+            <div data-status="APPROVED">
+              <dt>Realisasi SPJ</dt>
+              <dd>{rupiah(disbursements.summary.total_realized)}</dd>
+            </div>
+            <div data-status={disbursements.summary.variance_rab_vs_realized.startsWith("-") ? "REJECTED" : "APPROVED"}>
+              <dt>Selisih RAB</dt>
+              <dd>{rupiah(disbursements.summary.variance_rab_vs_realized)}</dd>
+            </div>
+          </dl>
+        </>
+      )}
       <h3>Arus kas bulanan</h3>
       {data.monthly.length ? <ul className="finance-list">
         {data.monthly.map(({ month, income, outgoing, balance }) => (
@@ -77,12 +144,14 @@ export default async function FinancePage({ params, searchParams }: {
   const showDetail = can(membership, workspaceId, "finance.detail");
   const admin = can(membership, workspaceId, "finance.configure");
   const personal = membership.kind === "PERSONAL";
-  const tabs = Object.entries(views).filter(([key]) => key !== "iuran" || !personal);
+  const tabs = Object.entries(views).filter(([key]) => (key !== "iuran" && key !== "pengajuan") || !personal);
   const view = tabs.find(([key]) => key === query.view)?.[0] ?? "transaksi";
   const page = view === "transaksi" && /^\d{1,5}$/.test(query.page ?? "") ? Number(query.page) : 0;
-  const [summary, detail] = await Promise.all([
+  const loadDisbursements = showDetail && !personal && (view === "pengajuan" || view === "laporan");
+  const [summary, detail, disbursements] = await Promise.all([
     supabase.rpc("finance_summary", { p_workspace: workspaceId }),
     showDetail ? supabase.rpc("finance_detail", { p_workspace: workspaceId, p_page: page }) : null,
+    loadDisbursements ? supabase.rpc("finance_disbursement_list", { p_workspace: workspaceId }) : null,
   ]);
 
   return (
@@ -104,11 +173,26 @@ export default async function FinancePage({ params, searchParams }: {
       {showDetail && <ViewNav label="Modul keuangan" current={view} views={tabs.map(([id, label]) => ({ id, label }))} />}
       {showDetail && !detail?.data && <p role="alert" className="error">Detail keuangan belum dapat dimuat. Muat ulang halaman.</p>}
       {detail?.data && (
+        view === "pengajuan" ? (
+          <DisbursementsPanel
+            workspaceId={workspaceId}
+            initialData={disbursements?.data ?? EMPTY_DISBURSEMENTS}
+            budgets={detail.data.budgets}
+            admin={admin}
+          />
+        ) :
         view === "anggaran" ? <Budgets workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "target" ? <Goals workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "iuran" ? <Dues workspace={workspaceId} data={detail.data} admin={admin} /> :
         view === "kategori" ? <Categories workspace={workspaceId} data={detail.data} admin={admin} /> :
-        view === "laporan" ? <Report workspaceName={name} summary={summary.data} data={detail.data} /> :
+        view === "laporan" ? (
+          <Report
+            workspaceName={name}
+            summary={summary.data}
+            data={detail.data}
+            disbursements={disbursements?.data ?? null}
+          />
+        ) :
         <Ledger workspace={workspaceId} data={detail.data} admin={admin} personal={personal} user={user.id}
           page={page} showForm={query.form === "pengajuan"} />
       )}

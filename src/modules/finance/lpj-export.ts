@@ -1,4 +1,13 @@
-import { kindLabels, statusLabels, type FinanceDetail, type Summary } from "./types";
+import {
+  disbursementMethodLabels,
+  disbursementStatusLabels,
+  kindLabels,
+  purchaseCategoryLabels,
+  statusLabels,
+  type DisbursementListResponse,
+  type FinanceDetail,
+  type Summary,
+} from "./types";
 
 /**
  * Sanitasi nilai sel CSV agar aman dibuka di Excel / Google Sheets
@@ -37,13 +46,15 @@ export function lpjFilename(workspaceName: string, now: Date = new Date()): stri
 
 /**
  * Menyusun dokumen CSV siap-LPJ dengan UTF-8 BOM agar Excel langsung membaca karakter Indonesia.
- * Mencakup Ringkasan Kas, Realisasi Anggaran (RAB), Arus Kas Bulanan, dan Daftar Transaksi.
+ * Mencakup Ringkasan Kas, Realisasi Anggaran (RAB), Arus Kas Bulanan, Daftar Transaksi,
+ * serta Siklus Pengajuan Dana & Komparasi RAB Pesimis vs Realisasi SPJ.
  */
 export function buildLpjCsv(
   workspaceName: string,
   summary: Summary,
   detail: FinanceDetail,
   now: Date = new Date(),
+  disbursements?: DisbursementListResponse | null,
 ): string {
   const lines: string[] = [
     csvRow(["REKAP LAPORAN PERTANGGUNGJAWABAN (LPJ) KAS — INI LHO ITS! 2028"]),
@@ -90,6 +101,72 @@ export function buildLpjCsv(
       ]),
     ),
   ];
+
+  if (disbursements) {
+    lines.push(
+      "",
+      csvRow(["5. RINGKASAN PENGAJUAN DANA, SPJ & KOMPARASI RAB PESIMIS VS REALISASI"]),
+      csvRow(["Indikator", "Nilai"]),
+      csvRow(["Total Item Pengajuan Aktif", disbursements.summary.active_count]),
+      csvRow(["Menunggu SPJ / Verifikasi SPJ", disbursements.summary.pending_spj_count]),
+      csvRow(["SPJ Tuntas (Settled)", disbursements.summary.settled_count]),
+      csvRow(["Total RAB Pesimis (IDR)", disbursements.summary.total_planned_rab]),
+      csvRow(["Total Diajukan (IDR)", disbursements.summary.total_requested]),
+      csvRow(["Total Realisasi SPJ (IDR)", disbursements.summary.total_realized]),
+      csvRow(["Selisih RAB - Realisasi (IDR)", disbursements.summary.variance_rab_vs_realized]),
+      "",
+      csvRow(["5A. KOMPARASI RAB PESIMIS VS REALISASI PER SUB-EVENT"]),
+      csvRow(["Sub-Event / Unit", "Jumlah Item", "RAB Pesimis (IDR)", "Diajukan (IDR)", "Realisasi (IDR)", "Selisih (IDR)"]),
+      ...disbursements.summary.by_sub_event.map((row) =>
+        csvRow([
+          row.sub_event_label,
+          row.item_count,
+          row.planned_rab,
+          row.requested,
+          row.realized,
+          row.variance,
+        ]),
+      ),
+      "",
+      csvRow(["5B. RINCIAN PENGAJUAN DANA & SPJ"]),
+      csvRow([
+        "Kode",
+        "Sub-Event / Unit",
+        "Nama Item",
+        "Kategori Pembelian",
+        "Metode Pencairan",
+        "RAB Pesimis (IDR)",
+        "Diajukan (IDR)",
+        "Realisasi (IDR)",
+        "Selisih (IDR)",
+        "Tanggal Butuh",
+        "Tenggat SPJ",
+        "Status",
+        "Berkas Terverifikasi",
+        "Tautan MoU Drive",
+        "Tautan Folder SPJ Drive",
+      ]),
+      ...disbursements.items.map((item) =>
+        csvRow([
+          item.submission_code,
+          item.sub_event_label,
+          item.item_name,
+          purchaseCategoryLabels[item.purchase_category],
+          disbursementMethodLabels[item.disbursement_method],
+          item.planned_rab_amount,
+          item.requested_amount,
+          item.realized_amount,
+          item.variance_amount,
+          item.needed_on_date ?? "",
+          item.spj_due_date ?? "",
+          disbursementStatusLabels[item.status],
+          item.documents_verified ? "Ya" : "Belum",
+          item.mou_drive_url ?? "",
+          item.spj_folder_drive_url ?? "",
+        ]),
+      ),
+    );
+  }
 
   // Tambahkan UTF-8 BOM agar Microsoft Excel langsung mengenali encoding UTF-8.
   return `\uFEFF${lines.join("\r\n")}\r\n`;

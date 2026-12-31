@@ -363,3 +363,265 @@
   .page-surface { padding: 0 !important; max-width: none !important; }
   .finance-summary, .finance-list, .finance-report-stats { box-shadow: none !important; }
 }
+
+/* ==========================================================================
+   Migrasi 28: Pengajuan Dana & SPJ + Komparasi RAB Pesimis vs Realisasi
+   ========================================================================== */
+.finance-disb-kpis {
+  display: grid;
+  gap: .75rem;
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-disb-kpi {
+  display: grid;
+  gap: .2rem;
+  padding: .95rem 1.05rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(217, 209, 194, .92);
+  background: var(--surface);
+  box-shadow: var(--elevation-sm);
+  min-width: 0;
+}
+
+.finance-disb-kpi-primary {
+  background: linear-gradient(150deg, #0d1d35 0%, var(--navy) 58%, #152d52 100%);
+  border-color: rgba(255, 253, 250, .14);
+  color: #fffdfa;
+}
+
+.finance-disb-kpi dt {
+  font-size: .78rem;
+  font-weight: 660;
+  color: var(--muted);
+}
+
+.finance-disb-kpi-primary dt,
+.finance-disb-kpi-primary .finance-disb-kpi-meta {
+  color: #c7d5ec;
+}
+
+.finance-disb-kpi dd {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.32rem;
+  font-weight: 760;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
+.finance-disb-kpi[data-tone="over"] dd { color: var(--danger); }
+.finance-disb-kpi[data-tone="safe"] dd { color: var(--success); }
+
+.finance-disb-kpi-meta {
+  font-size: .76rem;
+  color: var(--muted);
+}
+
+.finance-rab-box {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem 1.05rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(217, 209, 194, .92);
+  background: var(--surface);
+  box-shadow: var(--elevation-sm);
+  min-width: 0;
+}
+
+.finance-rab-box h3 { margin: 0; }
+
+.finance-rab-list {
+  display: grid;
+  gap: .65rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.finance-rab-row {
+  display: grid;
+  gap: .4rem;
+  padding: .72rem .85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  min-width: 0;
+}
+
+.finance-rab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .75rem;
+}
+
+.finance-rab-count {
+  margin-left: .45rem;
+  font-size: .78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-rab-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .95rem;
+  font-size: .82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-rab-numbers strong { color: var(--ink); }
+
+.finance-disb-form {
+  display: grid;
+  gap: .85rem;
+  padding: 1rem 1.1rem;
+}
+
+.finance-disb-filters {
+  display: grid;
+  gap: .75rem;
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.finance-disb-card { gap: .7rem; }
+
+.finance-disb-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+}
+
+.finance-disb-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .38rem;
+}
+
+.finance-disb-code {
+  padding: .16rem .5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--navy);
+  font-family: var(--font-code);
+  font-size: .76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-disb-status,
+.finance-disb-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: .16rem .58rem;
+  border-radius: 9999px;
+  font-size: .74rem;
+  font-weight: 680;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.finance-disb-status[data-status="SUBMITTED"],
+.finance-disb-status[data-status="SPJ_SUBMITTED"] {
+  border-color: rgba(161, 82, 10, .25);
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+.finance-disb-status[data-status="VERIFIED"],
+.finance-disb-status[data-status="DISBURSED"] {
+  border-color: rgba(26, 75, 156, .24);
+  background: var(--info-surface);
+  color: var(--brand);
+}
+
+.finance-disb-status[data-status="SETTLED"] {
+  border-color: rgba(15, 110, 86, .25);
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.finance-disb-status[data-status="REJECTED"] {
+  border-color: rgba(166, 38, 61, .25);
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+.finance-disb-amounts {
+  display: grid;
+  gap: .55rem .9rem;
+  margin: 0;
+  padding: .65rem .8rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-disb-amounts > div {
+  display: grid;
+  gap: .12rem;
+  min-width: 0;
+}
+
+.finance-disb-amounts dt {
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+
+.finance-disb-amounts dd {
+  margin: 0;
+  font-size: .88rem;
+  font-weight: 680;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.finance-disb-amounts > div[data-over="true"] dd { color: var(--danger); }
+
+.finance-disb-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+
+.finance-disb-empty {
+  display: grid;
+  justify-items: start;
+  gap: .75rem;
+  padding: 1.35rem;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--field-line);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.finance-disb-skeleton {
+  display: grid;
+  gap: .75rem;
+}
+
+.finance-disb-skeleton-card {
+  display: grid;
+  gap: .6rem;
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}

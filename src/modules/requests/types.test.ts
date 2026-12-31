@@ -4,15 +4,21 @@ import {
   formatRequestWaNotification,
   isValidIsoDate,
   isValidReferenceUrl,
+  letterStageLabels,
+  letterStages,
   requestCategories,
   requestCategoryLabels,
   requestEventLabels,
+  requestKindLabels,
+  requestKinds,
   requestPriorities,
   requestPriorityLabels,
   requestStatuses,
   requestStatusLabels,
   slaStateLabels,
+  sopPresetTemplates,
   sopTemplatesByCategory,
+  subtractBusinessDays,
   type RequestEventType,
   type RequestNotifyContext,
   type SlaState,
@@ -241,10 +247,57 @@ describe("requests domain helpers", () => {
         "CANCELLED",
         "COMMENT",
         "NOTIFIED_WA",
+        "LETTER_UPDATED",
       ];
       expect(Object.keys(requestEventLabels).sort()).toEqual([...eventTypes].sort());
       for (const eventType of eventTypes) {
         expect(requestEventLabels[eventType].trim().length).toBeGreaterThan(0);
+      }
+
+      expect(requestKinds).toHaveLength(5);
+      expect(Object.keys(requestKindLabels).sort()).toEqual([...requestKinds].sort());
+      expect(letterStages).toEqual(["DRAFT", "SUBMITTED_BIROKRASI", "ACC_TTD"]);
+      expect(Object.keys(letterStageLabels).sort()).toEqual([...letterStages].sort());
+    });
+  });
+
+  describe("subtractBusinessDays & matriks preset SOP ILITS (Migrasi 28)", () => {
+    it("menghitung mundur hari kerja secara deterministik melewati Sabtu & Minggu", () => {
+      // 2027-01-18 adalah hari Senin
+      expect(subtractBusinessDays("2027-01-18", 0, true)).toBe("2027-01-18");
+      expect(subtractBusinessDays("2027-01-18", 1, true)).toBe("2027-01-15"); // Jumat
+      expect(subtractBusinessDays("2027-01-18", 5, true)).toBe("2027-01-11"); // Senin minggu lalu
+      expect(subtractBusinessDays("2027-01-18", 10, true)).toBe("2027-01-04"); // H-10 HK (BNM-MS / Sekbend)
+      expect(subtractBusinessDays("2027-01-18", 14, true)).toBe("2026-12-29"); // H-14 HK (OPR-LTE Perlengkapan Besar)
+      // Dari hari Minggu 2027-01-17 mundur 1 HK jatuh ke Jumat 2027-01-15
+      expect(subtractBusinessDays("2027-01-17", 1, true)).toBe("2027-01-15");
+      // Tahun kabisat 2028-03-01 (Rabu) mundur 2 HK -> 2028-02-28 (Senin)
+      expect(subtractBusinessDays("2028-03-01", 2, true)).toBe("2028-02-28");
+    });
+
+    it("mendukung mode hari kalender (excludeWeekends = false) dan menolak input tidak valid", () => {
+      expect(subtractBusinessDays("2027-01-18", 10, false)).toBe("2027-01-08");
+      expect(subtractBusinessDays("2027-01-18", 14, false)).toBe("2027-01-04");
+      expect(subtractBusinessDays("", 10, true)).toBeNull();
+      expect(subtractBusinessDays("2027-02-30", 5, true)).toBeNull();
+      expect(subtractBusinessDays("2027-01-18", -1, true)).toBeNull();
+      expect(subtractBusinessDays("2027-01-18", 1.5, true)).toBeNull();
+    });
+
+    it("menyediakan matriks preset SOP lengkap untuk OPR-LTE, OPR-SFS, BNM-MS, Sekbend, DECOR, WEBDEV, dan MAMOD", () => {
+      const byKey = new Map(sopPresetTemplates.map((item) => [item.key, item]));
+      expect(byKey.get("opr-lte-large")?.leadTimeBusinessDays).toBe(14);
+      expect(byKey.get("opr-sfs-venue")?.leadTimeBusinessDays).toBe(30);
+      expect(byKey.get("bnm-ms-cd")?.leadTimeBusinessDays).toBe(10);
+      expect(byKey.get("sekbend-surat")?.leadTimeBusinessDays).toBe(10);
+      expect(byKey.get("sekbend-spk")?.requestKind).toBe("SPK_PANITIA");
+      expect(byKey.get("decor-install")?.leadTimeBusinessDays).toBe(30);
+      expect(byKey.get("webdev-feature")?.leadTimeBusinessDays).toBe(22);
+      expect(byKey.get("mamod-content")?.leadTimeBusinessDays).toBe(20);
+      for (const preset of sopPresetTemplates) {
+        expect(preset.excludeWeekends).toBe(true);
+        expect(requestCategories).toContain(preset.category);
+        expect(requestKinds).toContain(preset.requestKind);
       }
     });
   });
