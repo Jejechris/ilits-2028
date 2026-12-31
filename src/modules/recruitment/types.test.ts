@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  allocationStatusLabels,
+  allocationStatuses,
+  berkasStatusLabels,
+  berkasStatuses,
+  canAccessRecruitmentFeature,
   candidateStageLabels,
   candidateStages,
+  computeLgdScaleAverage,
   computeRubricAverage,
+  defaultLgdCriteria,
   escapeCsvCell,
   evaluationGradeLabel,
   evaluationPeriodLabels,
   evaluationPeriods,
   interviewRecommendationLabels,
   interviewRecommendations,
+  onboardingRsvpLabels,
+  onboardingRsvpStatuses,
   suggestedAwardTags,
 } from "./types";
 
@@ -103,6 +112,62 @@ describe("recruitment & staff evaluation domain helpers", () => {
       for (const tag of suggestedAwardTags) {
         expect(tag.trim().length).toBeGreaterThan(0);
         expect(tag.length).toBeLessThanOrEqual(80);
+      }
+    });
+
+    it("menyediakan label lengkap untuk seleksi berkas, sidang perebutan, onboarding RSVP, dan rubrik LGD 1–4", () => {
+      expect(Object.keys(berkasStatusLabels).sort()).toEqual([...berkasStatuses].sort());
+      expect(Object.keys(allocationStatusLabels).sort()).toEqual([...allocationStatuses].sort());
+      expect(Object.keys(onboardingRsvpLabels).sort()).toEqual([...onboardingRsvpStatuses].sort());
+      expect(defaultLgdCriteria.length).toBeGreaterThanOrEqual(4);
+      for (const item of defaultLgdCriteria) {
+        expect(item.label.trim().length).toBeGreaterThan(0);
+        expect(item.scale_min).toBe(1);
+        expect(item.scale_max).toBe(4);
+      }
+    });
+  });
+
+  describe("computeLgdScaleAverage (skala 1–4)", () => {
+    it("menghitung rata-rata rubrik LGD skala 1..4 dan mengabaikan nilai di luar rentang", () => {
+      expect(computeLgdScaleAverage([4, 3, 4, 3])).toBe(3.5);
+      expect(computeLgdScaleAverage([4, 4, 3])).toBe(3.67);
+      expect(computeLgdScaleAverage([0, 5, null, undefined, Number.NaN, 2, 4])).toBe(3);
+      expect(computeLgdScaleAverage([0, 5, null])).toBeNull();
+    });
+  });
+
+  describe("canAccessRecruitmentFeature (isolasi RBAC Migrasi 31)", () => {
+    it("memblokir STAFF dan OWNER personal dari seluruh fitur recruitment_ops", () => {
+      for (const pos of ["STAFF", "OWNER"] as const) {
+        expect(canAccessRecruitmentFeature(pos, "oprec_interview")).toBe(false);
+        expect(canAccessRecruitmentFeature(pos, "lgd_bank_write")).toBe(false);
+        expect(canAccessRecruitmentFeature(pos, "lgd_bank_delete")).toBe(false);
+        expect(canAccessRecruitmentFeature(pos, "oprec_decision_and_fiksasi")).toBe(false);
+        expect(canAccessRecruitmentFeature(pos, "staff_evaluation")).toBe(false);
+      }
+    });
+
+    it("membatasi STAFF_AHLI hanya pada notulensi wawancara & bank LGD (bukan FIKSASI, hapus, atau evaluasi staff)", () => {
+      expect(canAccessRecruitmentFeature("STAFF_AHLI", "oprec_interview")).toBe(true);
+      expect(canAccessRecruitmentFeature("STAFF_AHLI", "lgd_bank_write")).toBe(true);
+      expect(canAccessRecruitmentFeature("STAFF_AHLI", "oprec_decision_and_fiksasi")).toBe(false);
+      expect(canAccessRecruitmentFeature("STAFF_AHLI", "lgd_bank_delete")).toBe(false);
+      expect(canAccessRecruitmentFeature("STAFF_AHLI", "staff_evaluation")).toBe(false);
+    });
+
+    it("mengizinkan KASUBDIV/WAKASUBDIV menetapkan keputusan & evaluasi staff, namun hapus LGD khusus admin organisasi", () => {
+      for (const pos of ["KASUBDIV", "WAKASUBDIV"] as const) {
+        expect(canAccessRecruitmentFeature(pos, "oprec_interview")).toBe(true);
+        expect(canAccessRecruitmentFeature(pos, "lgd_bank_write")).toBe(true);
+        expect(canAccessRecruitmentFeature(pos, "oprec_decision_and_fiksasi")).toBe(true);
+        expect(canAccessRecruitmentFeature(pos, "staff_evaluation")).toBe(true);
+        expect(canAccessRecruitmentFeature(pos, "lgd_bank_delete")).toBe(false);
+      }
+
+      for (const pos of ["PO", "BPH", "KADIV", "WAKADIV"] as const) {
+        expect(canAccessRecruitmentFeature(pos, "lgd_bank_delete")).toBe(true);
+        expect(canAccessRecruitmentFeature(pos, "staff_evaluation")).toBe(true);
       }
     });
   });

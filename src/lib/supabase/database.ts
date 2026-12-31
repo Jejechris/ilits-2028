@@ -261,6 +261,10 @@ export interface Database {
         Args: { p_input: Record<string, unknown> };
         Returns: string;
       };
+      recruitment_lgd_code_save: {
+        Args: { p_input: Record<string, unknown> };
+        Returns: string;
+      };
       staff_evaluation_save: {
         Args: { p_input: Record<string, unknown> };
         Returns: string;

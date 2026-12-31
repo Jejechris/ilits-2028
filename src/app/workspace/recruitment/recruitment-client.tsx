@@ -3,6 +3,10 @@
 import { memo, useDeferredValue, useMemo, useRef, useState, type FormEvent } from "react";
 import { orgUnitShortLabels, positionLabels, type OrgUnitType, type Position } from "@/modules/access/policy";
 import {
+  allocationStatusLabels,
+  allocationStatuses,
+  berkasStatusLabels,
+  berkasStatuses,
   candidateStageLabels,
   candidateStages,
   computeRubricAverage,
@@ -12,15 +16,21 @@ import {
   evaluationPeriods,
   interviewRecommendationLabels,
   interviewRecommendations,
+  onboardingRsvpLabels,
+  onboardingRsvpStatuses,
   suggestedAwardTags,
+  type AllocationStatus,
+  type BerkasStatus,
   type CandidateStage,
   type EvaluationPeriod,
   type InterviewRecommendation,
+  type OnboardingRsvp,
   type RecruitmentCandidate,
   type RecruitmentOverviewResponse,
   type StaffEvaluationItem,
 } from "@/modules/recruitment/types";
 import { isValidReferenceUrl } from "@/modules/requests/types";
+import { LgdBankPanel } from "./lgd-bank-panel";
 
 interface RecruitmentClientProps {
   initialData: RecruitmentOverviewResponse;
@@ -39,6 +49,13 @@ interface CandidateFormState {
   batchYear: string;
   portfolioUrl: string;
   stage: CandidateStage;
+  berkasScore: string;
+  berkasStatus: BerkasStatus;
+  divisionAssetNotes: string;
+  lgdCode: string;
+  allocationStatus: AllocationStatus;
+  onboardingRsvp: OnboardingRsvp;
+  onboardingNotes: string;
   interviewAt: string;
   recommendation: InterviewRecommendation | "";
   scoreCommitment: number | null;
@@ -176,6 +193,13 @@ function createEmptyCandidateForm(defaultWorkspaceId: string): CandidateFormStat
     batchYear: "",
     portfolioUrl: "",
     stage: "SCREENING",
+    berkasScore: "",
+    berkasStatus: "PENDING",
+    divisionAssetNotes: "",
+    lgdCode: "",
+    allocationStatus: "PENDING",
+    onboardingRsvp: "BELUM_KONFIRMASI",
+    onboardingNotes: "",
     interviewAt: "",
     recommendation: "",
     scoreCommitment: null,
@@ -201,6 +225,16 @@ function candidateToFormState(candidate: RecruitmentCandidate): CandidateFormSta
     batchYear: candidate.batch_year ?? "",
     portfolioUrl: candidate.portfolio_url ?? "",
     stage: candidate.stage,
+    berkasScore:
+      candidate.berkas_score !== null && candidate.berkas_score !== undefined
+        ? String(candidate.berkas_score)
+        : "",
+    berkasStatus: candidate.berkas_status ?? "PENDING",
+    divisionAssetNotes: candidate.division_asset_notes ?? "",
+    lgdCode: candidate.lgd_code ?? "",
+    allocationStatus: candidate.allocation_status ?? "PENDING",
+    onboardingRsvp: candidate.onboarding_rsvp ?? "BELUM_KONFIRMASI",
+    onboardingNotes: candidate.onboarding_notes ?? "",
     interviewAt: isoToWibDatetimeLocal(candidate.interview_at),
     recommendation: candidate.recommendation ?? "",
     scoreCommitment: candidate.score_commitment,
@@ -328,6 +362,10 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   // --- Tab 1: Oprec state ---
   const [oprecUnitFilter, setOprecUnitFilter] = useState<string>("ALL");
   const [oprecStageFilter, setOprecStageFilter] = useState<CandidateStage | "ALL">("ALL");
+  const [oprecBerkasFilter, setOprecBerkasFilter] = useState<BerkasStatus | "ALL">("ALL");
+  const [oprecAllocationFilter, setOprecAllocationFilter] = useState<AllocationStatus | "ALL">(
+    "ALL",
+  );
   const [oprecSearch, setOprecSearch] = useState("");
   const deferredOprecSearch = useDeferredValue(oprecSearch);
   const [showCandidateForm, setShowCandidateForm] = useState(false);
@@ -416,12 +454,18 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
     let waitlist = 0;
     let screening = 0;
     let rejected = 0;
+    let lolosBerkas = 0;
+    let diperebutkan = 0;
+    let fiksasi = 0;
     for (const c of unitScopedCandidates) {
       if (c.stage === "SCREENING") screening++;
       else if (c.stage === "INTERVIEW") interview++;
       else if (c.stage === "ACCEPTED") accepted++;
       else if (c.stage === "WAITLIST") waitlist++;
       else if (c.stage === "REJECTED") rejected++;
+      if (c.berkas_status === "LOLOS_BERKAS") lolosBerkas++;
+      if (c.allocation_status === "DIPEREBUTKAN") diperebutkan++;
+      else if (c.allocation_status === "FIKSASI") fiksasi++;
     }
     return {
       total: unitScopedCandidates.length,
@@ -430,8 +474,16 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
       accepted,
       waitlist,
       rejected,
+      lolosBerkas,
+      diperebutkan,
+      fiksasi,
     };
   }, [unitScopedCandidates]);
+
+  const activeLgdCodes = useMemo(
+    () => (data.lgd_codes ?? []).filter((item) => item.is_active),
+    [data.lgd_codes],
+  );
 
   const unitsById = useMemo(
     () => new Map(data.units.map((u) => [u.id, u])),
@@ -442,6 +494,18 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
     const query = deferredOprecSearch.trim().toLowerCase();
     return unitScopedCandidates.filter((candidate) => {
       if (oprecStageFilter !== "ALL" && candidate.stage !== oprecStageFilter) return false;
+      if (
+        oprecBerkasFilter !== "ALL" &&
+        (candidate.berkas_status ?? "PENDING") !== oprecBerkasFilter
+      ) {
+        return false;
+      }
+      if (
+        oprecAllocationFilter !== "ALL" &&
+        (candidate.allocation_status ?? "PENDING") !== oprecAllocationFilter
+      ) {
+        return false;
+      }
       if (!query) return true;
       return (
         candidate.full_name.toLowerCase().includes(query) ||
@@ -449,10 +513,19 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
         (candidate.department ?? "").toLowerCase().includes(query) ||
         (candidate.email ?? "").toLowerCase().includes(query) ||
         candidate.target_name.toLowerCase().includes(query) ||
+        (candidate.lgd_code ?? "").toLowerCase().includes(query) ||
+        (candidate.division_asset_notes ?? "").toLowerCase().includes(query) ||
+        (candidate.onboarding_notes ?? "").toLowerCase().includes(query) ||
         candidate.minutes_notes.toLowerCase().includes(query)
       );
     });
-  }, [unitScopedCandidates, oprecStageFilter, deferredOprecSearch]);
+  }, [
+    unitScopedCandidates,
+    oprecStageFilter,
+    oprecBerkasFilter,
+    oprecAllocationFilter,
+    deferredOprecSearch,
+  ]);
 
   const acceptedForCsv = useMemo(
     () => unitScopedCandidates.filter((c) => c.stage === "ACCEPTED"),
@@ -617,12 +690,17 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
     setCandidateForm((prev) => {
       const nextStage =
         !unit?.can_decide && DECISION_STAGES.has(prev.stage) ? "INTERVIEW" : prev.stage;
+      const nextAllocation =
+        !unit?.can_decide && prev.allocationStatus === "FIKSASI"
+          ? "DIPEREBUTKAN"
+          : prev.allocationStatus;
       const nextSecondary = prev.secondaryWorkspaceId === nextUnitId ? "" : prev.secondaryWorkspaceId;
       return {
         ...prev,
         targetWorkspaceId: nextUnitId,
         secondaryWorkspaceId: nextSecondary,
         stage: nextStage,
+        allocationStatus: nextAllocation,
       };
     });
   }
@@ -653,6 +731,21 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
       );
       return;
     }
+    if (candidateForm.allocationStatus === "FIKSASI" && !canDecideSelectedUnit) {
+      setCandidateFormError(
+        "Hanya Kasubdiv/Wakasubdiv ke atas yang dapat menetapkan status Fiksasi alokasi sidang perebutan.",
+      );
+      return;
+    }
+    let parsedBerkasScore: number | null = null;
+    if (candidateForm.berkasScore.trim() !== "") {
+      const val = Number(candidateForm.berkasScore.trim());
+      if (!Number.isFinite(val) || val < 0 || val > 99.99) {
+        setCandidateFormError("Skor seleksi berkas harus berupa angka antara 0 dan 99.99.");
+        return;
+      }
+      parsedBerkasScore = Math.round(val * 100) / 100;
+    }
 
     setCandidateSaving(true);
     try {
@@ -671,6 +764,13 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
           batchYear: candidateForm.batchYear.trim() || null,
           portfolioUrl: candidateForm.portfolioUrl.trim() || null,
           stage: candidateForm.stage,
+          berkasScore: parsedBerkasScore,
+          berkasStatus: candidateForm.berkasStatus,
+          divisionAssetNotes: candidateForm.divisionAssetNotes.trim() || null,
+          lgdCode: candidateForm.lgdCode.trim().toUpperCase() || null,
+          allocationStatus: candidateForm.allocationStatus,
+          onboardingRsvp: candidateForm.onboardingRsvp,
+          onboardingNotes: candidateForm.onboardingNotes.trim() || null,
           interviewAt: candidateForm.interviewAt.trim() || null,
           recommendation: candidateForm.recommendation || null,
           scoreCommitment: candidateForm.scoreCommitment,
@@ -1025,22 +1125,37 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
               <span className="recruitment-kpi-label">Tahap Wawancara</span>
               <strong className="recruitment-kpi-value">{oprecStats.interview}</strong>
               <span className="recruitment-kpi-hint">
-                Screening berkas: {oprecStats.screening}
+                Lolos berkas: {oprecStats.lolosBerkas} · Screening: {oprecStats.screening}
               </span>
             </article>
             <article className="recruitment-kpi-card recruitment-kpi-accepted">
               <span className="recruitment-kpi-label">Diterima</span>
               <strong className="recruitment-kpi-value">{oprecStats.accepted}</strong>
-              <span className="recruitment-kpi-hint">Siap ekspor ke CSV Roster</span>
+              <span className="recruitment-kpi-hint">
+                Fiksasi alokasi: {oprecStats.fiksasi} · Siap CSV Roster
+              </span>
             </article>
             <article className="recruitment-kpi-card recruitment-kpi-waitlist">
-              <span className="recruitment-kpi-label">Waitlist</span>
-              <strong className="recruitment-kpi-value">{oprecStats.waitlist}</strong>
+              <span className="recruitment-kpi-label">Sidang Perebutan</span>
+              <strong className="recruitment-kpi-value">{oprecStats.diperebutkan}</strong>
               <span className="recruitment-kpi-hint">
-                Belum lolos: {oprecStats.rejected}
+                Waitlist: {oprecStats.waitlist} · Belum lolos: {oprecStats.rejected}
               </span>
             </article>
           </div>
+
+          {/* Bank Kode Soal LGD (Rubrik Skala 1-4) */}
+          <LgdBankPanel
+            units={data.units}
+            codes={data.lgd_codes ?? []}
+            activeUnitFilter={oprecUnitFilter}
+            onChanged={async (notice) => {
+              setGlobalNotice(notice);
+              if (notice.kind === "success") {
+                await refreshOverview(true);
+              }
+            }}
+          />
 
           {/* Toolbar Filter, Pencarian & Aksi */}
           <div className="recruitment-toolbar">
@@ -1059,6 +1174,46 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                     {data.units.map((unit) => (
                       <option key={unit.id} value={unit.id}>
                         {unit.name} · {formatUnitShort(unit.unit_type)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="recruitment-inline-field">
+                  <label htmlFor="oprec-berkas-filter" className="sr-only">
+                    Filter status seleksi berkas
+                  </label>
+                  <select
+                    id="oprec-berkas-filter"
+                    value={oprecBerkasFilter}
+                    onChange={(e) =>
+                      setOprecBerkasFilter(e.target.value as BerkasStatus | "ALL")
+                    }
+                  >
+                    <option value="ALL">Semua Berkas</option>
+                    {berkasStatuses.map((status) => (
+                      <option key={status} value={status}>
+                        {berkasStatusLabels[status]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="recruitment-inline-field">
+                  <label htmlFor="oprec-allocation-filter" className="sr-only">
+                    Filter status sidang perebutan
+                  </label>
+                  <select
+                    id="oprec-allocation-filter"
+                    value={oprecAllocationFilter}
+                    onChange={(e) =>
+                      setOprecAllocationFilter(e.target.value as AllocationStatus | "ALL")
+                    }
+                  >
+                    <option value="ALL">Semua Pleno Alokasi</option>
+                    {allocationStatuses.map((status) => (
+                      <option key={status} value={status}>
+                        {allocationStatusLabels[status]}
                       </option>
                     ))}
                   </select>
@@ -1349,6 +1504,108 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                 </div>
 
                 <div className="recruitment-form-section">
+                  <h3 className="recruitment-form-section-title">
+                    1B. Seleksi Berkas, Aset Divisi &amp; Kode Soal LGD
+                  </h3>
+                  <div className="recruitment-form-grid">
+                    <div className="field">
+                      <label htmlFor="cand-berkas-status">Status Seleksi Berkas</label>
+                      <select
+                        id="cand-berkas-status"
+                        value={candidateForm.berkasStatus}
+                        onChange={(e) =>
+                          setCandidateForm((prev) => ({
+                            ...prev,
+                            berkasStatus: e.target.value as BerkasStatus,
+                          }))
+                        }
+                      >
+                        {berkasStatuses.map((status) => (
+                          <option key={status} value={status}>
+                            {berkasStatusLabels[status]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="cand-berkas-score">Skor Screening Berkas (0–99.99)</label>
+                      <input
+                        id="cand-berkas-score"
+                        type="number"
+                        min={0}
+                        max={99.99}
+                        step="0.01"
+                        placeholder="Mis. 87.50"
+                        value={candidateForm.berkasScore}
+                        onChange={(e) =>
+                          setCandidateForm((prev) => ({
+                            ...prev,
+                            berkasScore: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="cand-lgd-code">Kode Soal LGD</label>
+                      <input
+                        id="cand-lgd-code"
+                        type="text"
+                        list="lgd-code-suggestions"
+                        maxLength={32}
+                        placeholder="Pilih atau ketik kode, mis. LGD-D1-A"
+                        value={candidateForm.lgdCode}
+                        onChange={(e) =>
+                          setCandidateForm((prev) => ({
+                            ...prev,
+                            lgdCode: e.target.value.toUpperCase(),
+                          }))
+                        }
+                      />
+                      <datalist id="lgd-code-suggestions">
+                        {activeLgdCodes.map((code) => (
+                          <option
+                            key={code.id}
+                            value={code.question_code}
+                            label={`${code.day_label} · ${code.workspace_name}`}
+                          />
+                        ))}
+                      </datalist>
+                      <span className="field-hint">
+                        {activeLgdCodes.length > 0
+                          ? `${activeLgdCodes.length} kode soal LGD aktif tersedia pada bank soal.`
+                          : "Anda dapat mengetik kode manual atau menyusunnya dulu di Bank Kode Soal LGD."}
+                      </span>
+                    </div>
+
+                    <div className="field">
+                      <div className="recruitment-label-row">
+                        <label htmlFor="cand-asset-notes">
+                          Catatan Ketersediaan Alat / Aset Divisi (Opsional)
+                        </label>
+                        <span className="recruitment-char-count">
+                          {candidateForm.divisionAssetNotes.length} / 500
+                        </span>
+                      </div>
+                      <input
+                        id="cand-asset-notes"
+                        type="text"
+                        maxLength={500}
+                        placeholder="Mis. Punya kamera/laptop editing atau kendaraan operasional (opsional)"
+                        value={candidateForm.divisionAssetNotes}
+                        onChange={(e) =>
+                          setCandidateForm((prev) => ({
+                            ...prev,
+                            divisionAssetNotes: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="recruitment-form-section">
                   <div className="recruitment-rubric-banner">
                     <div>
                       <h3 className="recruitment-form-section-title">
@@ -1466,6 +1723,77 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                         </span>
                       )}
                     </div>
+
+                    <div className="field">
+                      <label htmlFor="cand-allocation">Status Sidang Perebutan Alokasi</label>
+                      <select
+                        id="cand-allocation"
+                        value={candidateForm.allocationStatus}
+                        onChange={(e) =>
+                          setCandidateForm((prev) => ({
+                            ...prev,
+                            allocationStatus: e.target.value as AllocationStatus,
+                          }))
+                        }
+                      >
+                        {allocationStatuses.map((status) => {
+                          const disabled = status === "FIKSASI" && !canDecideSelectedUnit;
+                          return (
+                            <option key={status} value={status} disabled={disabled}>
+                              {allocationStatusLabels[status]}
+                              {disabled ? " (Khusus Kasubdiv/Wakasubdiv+)" : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {!canDecideSelectedUnit && (
+                        <span className="field-hint">
+                          Staff Ahli dapat menandai kandidat Diperebutkan; status Fiksasi hanya ditetapkan Kasubdiv/Wakasubdiv ke atas.
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="cand-onboarding-rsvp">RSVP Onboarding / First Gathering</label>
+                      <select
+                        id="cand-onboarding-rsvp"
+                        value={candidateForm.onboardingRsvp}
+                        onChange={(e) =>
+                          setCandidateForm((prev) => ({
+                            ...prev,
+                            onboardingRsvp: e.target.value as OnboardingRsvp,
+                          }))
+                        }
+                      >
+                        {onboardingRsvpStatuses.map((rsvp) => (
+                          <option key={rsvp} value={rsvp}>
+                            {onboardingRsvpLabels[rsvp]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <div className="recruitment-label-row">
+                      <label htmlFor="cand-onboarding-notes">Catatan Onboarding (Opsional)</label>
+                      <span className="recruitment-char-count">
+                        {candidateForm.onboardingNotes.length} / 500
+                      </span>
+                    </div>
+                    <input
+                      id="cand-onboarding-notes"
+                      type="text"
+                      maxLength={500}
+                      placeholder="Mis. Konfirmasi hadir First Gathering / izin menyusul setelah praktikum"
+                      value={candidateForm.onboardingNotes}
+                      onChange={(e) =>
+                        setCandidateForm((prev) => ({
+                          ...prev,
+                          onboardingNotes: e.target.value,
+                        }))
+                      }
+                    />
                   </div>
 
                   <div className="field">
@@ -1623,6 +1951,8 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                     onClick={() => {
                       setOprecUnitFilter("ALL");
                       setOprecStageFilter("ALL");
+                      setOprecBerkasFilter("ALL");
+                      setOprecAllocationFilter("ALL");
                       setOprecSearch("");
                     }}
                   >
@@ -1677,6 +2007,41 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                               {interviewRecommendationLabels[candidate.recommendation]}
                             </span>
                           )}
+                          {(candidate.berkas_status && candidate.berkas_status !== "PENDING") ||
+                          candidate.berkas_score != null ? (
+                            <span
+                              className="recruitment-berkas-badge"
+                              data-berkas={candidate.berkas_status ?? "PENDING"}
+                            >
+                              {berkasStatusLabels[candidate.berkas_status ?? "PENDING"]}
+                              {candidate.berkas_score != null
+                                ? ` · ${candidate.berkas_score.toFixed(1)}`
+                                : ""}
+                            </span>
+                          ) : null}
+                          {candidate.lgd_code && (
+                            <span className="recruitment-lgd-code-chip">
+                              LGD: {candidate.lgd_code}
+                            </span>
+                          )}
+                          {candidate.allocation_status &&
+                            candidate.allocation_status !== "PENDING" && (
+                              <span
+                                className="recruitment-alloc-badge"
+                                data-alloc={candidate.allocation_status}
+                              >
+                                {allocationStatusLabels[candidate.allocation_status]}
+                              </span>
+                            )}
+                          {candidate.onboarding_rsvp &&
+                            candidate.onboarding_rsvp !== "BELUM_KONFIRMASI" && (
+                              <span
+                                className="recruitment-rsvp-badge"
+                                data-rsvp={candidate.onboarding_rsvp}
+                              >
+                                {onboardingRsvpLabels[candidate.onboarding_rsvp]}
+                              </span>
+                            )}
                         </div>
                         <h3 className="recruitment-card-name">{candidate.full_name}</h3>
                         <p className="recruitment-card-submeta">
@@ -1749,7 +2114,9 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                     {(minutesSnippet ||
                       candidate.strengths ||
                       candidate.concerns ||
-                      candidate.decision_note) && (
+                      candidate.decision_note ||
+                      candidate.division_asset_notes ||
+                      candidate.onboarding_notes) && (
                       <details className="recruitment-minutes-details">
                         <summary>Lihat notulensi penuh &amp; catatan pewawancara</summary>
                         <div className="recruitment-minutes-body">
@@ -1773,10 +2140,26 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                               </div>
                             )}
                           </div>
+                          {candidate.division_asset_notes && (
+                            <div className="recruitment-note-block">
+                              <h4>Ketersediaan Alat / Aset Divisi</h4>
+                              <p className="recruitment-preserve-lines">
+                                {candidate.division_asset_notes}
+                              </p>
+                            </div>
+                          )}
                           {candidate.decision_note && (
                             <div className="recruitment-note-block recruitment-note-decision">
                               <h4>Catatan Keputusan</h4>
                               <p>{candidate.decision_note}</p>
+                            </div>
+                          )}
+                          {candidate.onboarding_notes && (
+                            <div className="recruitment-note-block">
+                              <h4>Catatan Onboarding / First Gathering</h4>
+                              <p className="recruitment-preserve-lines">
+                                {candidate.onboarding_notes}
+                              </p>
                             </div>
                           )}
                         </div>

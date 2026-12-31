@@ -2077,3 +2077,158 @@ test("Migrasi 30: Jukjuk role-matrix lintas divisi, KPI Scorecard berbobot, & QC
   expect(report.kpi_scorecard.on_target_count).toBe(1);
   expect(report.qc_summary).toMatchObject({ total_items: 1, layak_count: 1 });
 });
+
+test("Migrasi 31: Oprec multi-tahap (berkas, bank kode soal LGD, sidang perebutan, onboarding RSVP & isolasi RBAC)", async () => {
+  const { workspace, admin, kasubdiv, expert, staff } = await setup();
+
+  // 1. STAFF biasa diblokir total (42501) dari recruitment_overview maupun recruitment_lgd_code_save
+  await expect(
+    asUser(staff, "select public.recruitment_overview($1) as result", [workspace]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  await expect(
+    asUser(staff, "select public.recruitment_lgd_code_save($1) as result", [
+      JSON.stringify({
+        workspace_id: workspace,
+        day_label: "Hari 1",
+        question_code: "LGD-D1-STAFF",
+        prompt_summary: "Percobaan tidak berwenang oleh Staff.",
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // 2. STAFF_AHLI boleh menyusun kode soal LGD & mencatat kandidat tahap screening/wawancara/diperebutkan
+  const lgdId = (await asUser(expert, "select public.recruitment_lgd_code_save($1) as result", [
+    JSON.stringify({
+      workspace_id: workspace,
+      day_label: "Hari 1 · Sabtu",
+      question_code: "LGD-D1-A",
+      prompt_summary: "Mitigasi keterlambatan bus Forda dan perubahan cuaca di Plaza Dr. Angka.",
+      criteria_json: [
+        { key: "analysis", label: "Analisis Masalah", scale_min: 1, scale_max: 4 },
+        { key: "teamwork", label: "Kolaborasi Tim", scale_min: 1, scale_max: 4 },
+      ],
+      is_active: true,
+    }),
+  ])) as string;
+  expect(lgdId).toBeTruthy();
+
+  const candId = (await asUser(expert, "select public.recruitment_candidate_save($1) as result", [
+    JSON.stringify({
+      target_workspace_id: workspace,
+      full_name: "DEMO Kandidat Multi-Tahap",
+      nrp: "5025261099",
+      department: "Teknik Informatika",
+      batch_year: "2026",
+      stage: "INTERVIEW",
+      berkas_score: 88.5,
+      berkas_status: "LOLOS_BERKAS",
+      division_asset_notes: "Memiliki laptop editing dan bersedia mobile antar kampus",
+      lgd_code: "LGD-D1-A",
+      allocation_status: "DIPEREBUTKAN",
+      onboarding_rsvp: "BELUM_KONFIRMASI",
+      score_commitment: 5,
+      score_communication: 4,
+      score_skill: 4,
+      score_teamwork: 5,
+      minutes_notes: "Aktif memoderasi diskusi LGD dan memberikan solusi realistis.",
+    }),
+  ])) as string;
+  expect(candId).toBeTruthy();
+
+  // 3. STAFF_AHLI diblokir 42501 jika mencoba menetapkan FIKSASI, keputusan ACCEPTED, hapus LGD, atau evaluasi staff
+  await expect(
+    asUser(expert, "select public.recruitment_candidate_save($1) as result", [
+      JSON.stringify({
+        id: candId,
+        target_workspace_id: workspace,
+        full_name: "DEMO Kandidat Multi-Tahap",
+        stage: "INTERVIEW",
+        allocation_status: "FIKSASI",
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  await expect(
+    asUser(expert, "select public.recruitment_lgd_code_save($1) as result", [
+      JSON.stringify({ action: "DELETE", id: lgdId }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  await expect(
+    asUser(expert, "select public.staff_evaluation_save($1) as result", [
+      JSON.stringify({
+        workspace_id: workspace,
+        staff_user_id: staff,
+        period: "PRA_EVENT",
+        attendance_score: 4,
+        delivery_score: 4,
+        initiative_score: 4,
+        communication_score: 4,
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // 4. KASUBDIV dapat menetapkan FIKSASI + ACCEPTED + RSVP HADIR
+  await asUser(kasubdiv, "select public.recruitment_candidate_save($1) as result", [
+    JSON.stringify({
+      id: candId,
+      target_workspace_id: workspace,
+      full_name: "DEMO Kandidat Multi-Tahap",
+      nrp: "5025261099",
+      stage: "ACCEPTED",
+      berkas_score: 88.5,
+      berkas_status: "LOLOS_BERKAS",
+      lgd_code: "LGD-D1-A",
+      allocation_status: "FIKSASI",
+      onboarding_rsvp: "HADIR",
+      onboarding_notes: "Konfirmasi hadir First Gathering tepat waktu.",
+      score_commitment: 5,
+      score_communication: 4,
+      score_skill: 4,
+      score_teamwork: 5,
+      decision_note: "Fiksasi di Subdiv Operasional setelah sidang perebutan.",
+    }),
+  ]);
+
+  // Verifikasi recruitment_overview untuk STAFF_AHLI (tetap menyembunyikan evaluasi staff) dan ADMIN
+  const expertView = (await asUser(expert, "select public.recruitment_overview($1) as result", [
+    workspace,
+  ])) as {
+    can_evaluate_staff: boolean;
+    lgd_codes: Array<{ id: string; question_code: string }>;
+    candidates: Array<{
+      id: string;
+      berkas_score: number;
+      berkas_status: string;
+      lgd_code: string;
+      interview_rubric_avg: number;
+      allocation_status: string;
+      onboarding_rsvp: string;
+    }>;
+    evaluations: unknown[];
+  };
+  expect(expertView.can_evaluate_staff).toBe(false);
+  expect(expertView.evaluations).toEqual([]);
+  expect(expertView.lgd_codes).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: lgdId, question_code: "LGD-D1-A" })]),
+  );
+  expect(expertView.candidates).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: candId,
+        berkas_score: 88.5,
+        berkas_status: "LOLOS_BERKAS",
+        lgd_code: "LGD-D1-A",
+        interview_rubric_avg: 4.5,
+        allocation_status: "FIKSASI",
+        onboarding_rsvp: "HADIR",
+      }),
+    ]),
+  );
+
+  // Admin dapat menghapus kode soal LGD
+  await asUser(admin, "select public.recruitment_lgd_code_save($1) as result", [
+    JSON.stringify({ action: "DELETE", id: lgdId }),
+  ]);
+});

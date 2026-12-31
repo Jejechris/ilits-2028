@@ -480,6 +480,19 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               starts_at: "2027-01-14T19:00",
             }),
           ]);
+          await db.query("select public.recruitment_lgd_code_save($1)", [
+            JSON.stringify({
+              workspace_id: workspace,
+              day_label: "Hari 1 · Sabtu",
+              question_code: "LGD-D1-A",
+              prompt_summary: "DEMO Studi kasus mitigasi kepadatan peserta Safari Faculty.",
+              criteria_json: [
+                { key: "analysis", label: "Analisis Masalah", scale_min: 1, scale_max: 4 },
+                { key: "teamwork", label: "Kolaborasi Tim", scale_min: 1, scale_max: 4 },
+              ],
+              is_active: true,
+            }),
+          ]);
           await db.query("select public.recruitment_candidate_save($1)", [
             JSON.stringify({
               target_workspace_id: workspace,
@@ -488,6 +501,12 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               department: "Teknik Informatika",
               batch_year: "2026",
               stage: "INTERVIEW",
+              berkas_score: 86.5,
+              berkas_status: "LOLOS_BERKAS",
+              division_asset_notes: "DEMO Laptop editing tersedia",
+              lgd_code: "LGD-D1-A",
+              allocation_status: "DIPEREBUTKAN",
+              onboarding_rsvp: "BELUM_KONFIRMASI",
               recommendation: "RECOMMEND",
               score_commitment: 5,
               score_communication: 4,
@@ -765,7 +784,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.waitForTimeout(200);
           await page.screenshot({ path: "test-results/layout/preview-11-offline.png", fullPage: true, timeout: 8000 });
 
-          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di modul-modul upgrade (Migrasi 28–30)
+          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di seluruh modul upgrade (Migrasi 28–31)
           for (const width of [320, 390, 1024, 1366]) {
             await page.setViewportSize({ width, height: 850 });
             for (const targetUrl of [
@@ -777,6 +796,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               `/workspace/${workspace}/events/${subEvent}?view=kpi`,
               `/workspace/${workspace}/events/${subEvent}?view=qc`,
               "/workspace/reports",
+              "/workspace/recruitment",
             ]) {
               await page.goto(targetUrl, { waitUntil: "networkidle" });
               const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

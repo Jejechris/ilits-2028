@@ -17,6 +17,7 @@ const EMPTY_OVERVIEW: RecruitmentOverviewResponse = {
   can_evaluate_staff: false,
   is_executive: false,
   units: [],
+  lgd_codes: [],
   candidates: [],
   evaluable_staff: [],
   evaluations: [],

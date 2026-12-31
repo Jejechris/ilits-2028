@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 import { resolveApiSession } from "@/modules/access/server";
 import {
+  allocationStatuses,
+  berkasStatuses,
   candidateStages,
   interviewRecommendations,
+  onboardingRsvpStatuses,
+  type AllocationStatus,
+  type BerkasStatus,
   type CandidateStage,
   type InterviewRecommendation,
+  type OnboardingRsvp,
   type RecruitmentOverviewResponse,
 } from "@/modules/recruitment/types";
 import { isValidReferenceUrl } from "@/modules/requests/types";
@@ -18,6 +24,7 @@ const EMPTY_RECRUITMENT_OVERVIEW: RecruitmentOverviewResponse = {
   can_evaluate_staff: false,
   is_executive: false,
   units: [],
+  lgd_codes: [],
   candidates: [],
   evaluable_staff: [],
   evaluations: [],
@@ -77,6 +84,32 @@ function parseOptionalScore(raw: unknown, label: string): ParseResult<number | n
     return { ok: true, value: Number(trimmed) };
   }
   return { ok: false, error: `${label} harus berupa angka bulat 1 sampai 5.` };
+}
+
+function parseOptionalDecimal(
+  raw: unknown,
+  label: string,
+  min: number,
+  max: number,
+): ParseResult<number | null> {
+  if (raw === undefined || raw === null || raw === "") {
+    return { ok: true, value: null };
+  }
+  let parsed: number;
+  if (typeof raw === "number") {
+    parsed = raw;
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return { ok: true, value: null };
+    parsed = Number(trimmed);
+  } else {
+    return { ok: false, error: `${label} harus berupa angka antara ${min} dan ${max}.` };
+  }
+
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    return { ok: false, error: `${label} harus berupa angka antara ${min} dan ${max}.` };
+  }
+  return { ok: true, value: Math.round(parsed * 100) / 100 };
 }
 
 export async function GET(request: Request) {
@@ -290,6 +323,83 @@ export async function POST(request: Request) {
   const decisionNoteParsed = parseOptionalText(body.decisionNote, "Catatan keputusan", { max: 500 });
   if (!decisionNoteParsed.ok) return jsonResponse({ error: decisionNoteParsed.error }, 400);
 
+  // Field Migrasi 31: Seleksi Berkas, Aset Divisi, Kode Soal LGD, Sidang Perebutan, & Onboarding
+  const berkasScoreParsed = parseOptionalDecimal(body.berkasScore, "Skor seleksi berkas", 0, 99.99);
+  if (!berkasScoreParsed.ok) return jsonResponse({ error: berkasScoreParsed.error }, 400);
+
+  let berkasStatus: BerkasStatus = "PENDING";
+  if (body.berkasStatus !== undefined && body.berkasStatus !== null && body.berkasStatus !== "") {
+    if (typeof body.berkasStatus !== "string") {
+      return jsonResponse({ error: "Status seleksi berkas tidak valid." }, 400);
+    }
+    const normalizedBerkas = body.berkasStatus.trim().toUpperCase();
+    if (!berkasStatuses.includes(normalizedBerkas as BerkasStatus)) {
+      return jsonResponse({ error: "Status seleksi berkas tidak valid." }, 400);
+    }
+    berkasStatus = normalizedBerkas as BerkasStatus;
+  }
+
+  const divisionAssetNotesParsed = parseOptionalText(
+    body.divisionAssetNotes,
+    "Catatan ketersediaan alat/aset divisi",
+    { max: 500 },
+  );
+  if (!divisionAssetNotesParsed.ok) {
+    return jsonResponse({ error: divisionAssetNotesParsed.error }, 400);
+  }
+
+  const lgdCodeParsed = parseOptionalText(body.lgdCode, "Kode soal LGD", { min: 2, max: 32 });
+  if (!lgdCodeParsed.ok) return jsonResponse({ error: lgdCodeParsed.error }, 400);
+
+  const interviewRubricAvgParsed = parseOptionalDecimal(
+    body.interviewRubricAvg,
+    "Rata-rata rubrik wawancara",
+    1,
+    5,
+  );
+  if (!interviewRubricAvgParsed.ok) {
+    return jsonResponse({ error: interviewRubricAvgParsed.error }, 400);
+  }
+
+  let allocationStatus: AllocationStatus = "PENDING";
+  if (
+    body.allocationStatus !== undefined &&
+    body.allocationStatus !== null &&
+    body.allocationStatus !== ""
+  ) {
+    if (typeof body.allocationStatus !== "string") {
+      return jsonResponse({ error: "Status sidang perebutan alokasi tidak valid." }, 400);
+    }
+    const normalizedAlloc = body.allocationStatus.trim().toUpperCase();
+    if (!allocationStatuses.includes(normalizedAlloc as AllocationStatus)) {
+      return jsonResponse({ error: "Status sidang perebutan alokasi tidak valid." }, 400);
+    }
+    allocationStatus = normalizedAlloc as AllocationStatus;
+  }
+
+  let onboardingRsvp: OnboardingRsvp = "BELUM_KONFIRMASI";
+  if (
+    body.onboardingRsvp !== undefined &&
+    body.onboardingRsvp !== null &&
+    body.onboardingRsvp !== ""
+  ) {
+    if (typeof body.onboardingRsvp !== "string") {
+      return jsonResponse({ error: "Status RSVP onboarding tidak valid." }, 400);
+    }
+    const normalizedRsvp = body.onboardingRsvp.trim().toUpperCase();
+    if (!onboardingRsvpStatuses.includes(normalizedRsvp as OnboardingRsvp)) {
+      return jsonResponse({ error: "Status RSVP onboarding tidak valid." }, 400);
+    }
+    onboardingRsvp = normalizedRsvp as OnboardingRsvp;
+  }
+
+  const onboardingNotesParsed = parseOptionalText(body.onboardingNotes, "Catatan onboarding", {
+    max: 500,
+  });
+  if (!onboardingNotesParsed.ok) {
+    return jsonResponse({ error: onboardingNotesParsed.error }, 400);
+  }
+
   const pInput: Record<string, unknown> = {
     action: "SAVE",
     target_workspace_id: targetWorkspaceId,
@@ -301,6 +411,14 @@ export async function POST(request: Request) {
     batch_year: batchYearParsed.value,
     portfolio_url: portfolioUrl,
     stage,
+    berkas_score: berkasScoreParsed.value,
+    berkas_status: berkasStatus,
+    division_asset_notes: divisionAssetNotesParsed.value,
+    lgd_code: lgdCodeParsed.value ? lgdCodeParsed.value.toUpperCase() : null,
+    interview_rubric_avg: interviewRubricAvgParsed.value,
+    allocation_status: allocationStatus,
+    onboarding_rsvp: onboardingRsvp,
+    onboarding_notes: onboardingNotesParsed.value,
     interview_at: interviewAt,
     recommendation,
     score_commitment: scoreCommitment.value,
