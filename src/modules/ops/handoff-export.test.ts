@@ -180,24 +180,36 @@ describe("handoff-export", () => {
           {
             faculty_code: "FTEIC",
             department_name: "Teknik Informatika",
+            hmd_name: "HMTC",
+            study_programs: ["S1 Teknik Informatika", "S1 Rekayasa Kecerdasan Artifisial"],
             sub_event_type: "SAFARI_FACULTY",
             primary_room: "Lab RPL Tower 2",
             backup_room: "IF-105",
             capacity: 60,
+            max_group_capacity: 30,
             can_enter_lab: true,
             requires_ppe: true,
+            toa_available: false,
+            maps_url: "https://maps.app.goo.gl/DemoTower2",
+            red_zone_notes: "Ruang server Lt. 3 terlarang bagi non-warga departemen",
             lab_sop_notes: "Wajib sepatu tertutup",
             survey_status: "TERSURVEY",
           },
         ],
         stakeholders: [
           {
-            role_type: "DEKAN",
+            role_type: "DOSEN_ODL",
             full_name_with_title: "Prof. Dr. Contoh Dekan, M.T.",
             faculty_code: "FTEIC",
-            department_or_org: "Dekanat FTEIC",
+            department_or_org: "Teknik Informatika",
             sub_event_type: "ODL",
             confirmation_status: "TERKONFIRMASI",
+            contact_status: "KONFIRMASI_HADIR",
+            invitation_letter_url: "https://drive.google.com/file/d/1DemoUndangan/view",
+            material_ppt_url: null,
+            backup_speaker_available: true,
+            prepost_quiz_url: "https://app.wooclap.com/ILITSODL",
+            quiz_ready: false,
           },
         ],
         assistance_sessions: [
@@ -225,9 +237,14 @@ describe("handoff-export", () => {
     const md = buildHandoffMarkdown(extendedSnapshot);
     expect(md).toContain("## 7. Matriks Ruangan/Lab Departemen & Asistensi Stakeholder HMD/BEM-F");
     expect(md).toContain("Lab RPL Tower 2");
+    expect(md).toContain("Teknik Informatika (HMTC)");
+    expect(md).toContain("Ruang server Lt. 3 terlarang");
     expect(md).toContain("Prof. Dr. Contoh Dekan, M.T.");
+    expect(md).toContain("Konfirmasi Hadir");
     expect(md).toContain("HMTC");
     expect(md).toContain("Fiksasi survei lapangan pada 1 ruangan/lab departemen");
+    expect(md).toContain("Ajukan request TOA ke OPR-LTE untuk 1 departemen");
+    expect(md).toContain("Lengkapi PPT materi dan bank soal Pre/Post-Test untuk 1 pemateri ODL");
     expect(md).toContain("Tuntaskan 1 sesi asistensi HMD/BEM-F beserta kuorum 1 Staffli + 5 PIC");
   });
 });

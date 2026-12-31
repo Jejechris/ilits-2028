@@ -1819,7 +1819,7 @@ test("Migrasi 28: Kalkulator SLA hari kerja, Persuratan/SPK, dan Pengajuan Dana 
     ]),
   ).rejects.toMatchObject({ code: "42501" });
 
-  // KADIV / Admin menyelesaikan siklus hingga SETTLED dengan realisasi & folder SPJ Drive
+  // KADIV / Admin menyelesaikan siklus hingga SETTLED dengan realisasi, folder SPJ Drive, & checklist SPJ Offline lengkap (7/7)
   await asUser(kadiv, "select public.finance_disbursement_save($1, $2) as result", [
     workspace,
     JSON.stringify({
@@ -1827,6 +1827,16 @@ test("Migrasi 28: Kalkulator SLA hari kerja, Persuratan/SPK, dan Pengajuan Dana 
       sub_event_label: "Safari Faculty",
       item_name: "DEMO Sewa Mic Wireless & Rigging",
       purchase_category: "VENDOR",
+      purchase_channel: "OFFLINE",
+      spj_checklist: {
+        has_priced_receipt: true,
+        has_blank_receipt: true,
+        has_store_stamp_header: true,
+        has_gps_activity_photo: true,
+        has_gps_item_photo: true,
+        has_gps_usage_photo: true,
+        has_pkp_or_non_pkp_letter: true,
+      },
       disbursement_method: "DP_PELUNASAN",
       planned_rab_amount: "5000000",
       requested_amount: "4500000",
@@ -2231,4 +2241,181 @@ test("Migrasi 31: Oprec multi-tahap (berkas, bank kode soal LGD, sidang perebuta
   await asUser(admin, "select public.recruitment_lgd_code_save($1) as result", [
     JSON.stringify({ action: "DELETE", id: lgdId }),
   ]);
+});
+
+test("Migrasi 32: Audit checklist SPJ Offline/Online ketat, direktori 40 dept + Red Zone/TOA, & lifecycle materi narasumber ODL", async () => {
+  const { workspace, admin, kasubdiv, expert, staff } = await setup();
+
+  // 1. STAFF & STAFF_AHLI tetap diblokir 42501 pada SPJ Finance
+  for (const blocked of [staff, expert]) {
+    await expect(
+      asUser(blocked, "select public.finance_disbursement_save($1, $2) as result", [
+        workspace,
+        JSON.stringify({
+          sub_event_label: "ODL",
+          item_name: "DEMO Akses Ilegal SPJ",
+          purchase_category: "NON_PKP",
+          purchase_channel: "ONLINE",
+          requested_amount: "150000",
+        }),
+      ]),
+    ).rejects.toMatchObject({ code: "42501" });
+  }
+
+  // 2. Pengajuan OFFLINE tanpa checklist lengkap ditolak saat dinaikkan ke VERIFIED / SETTLED dengan pesan spesifik
+  const offId = (await asUser(kasubdiv, "select public.finance_disbursement_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      sub_event_label: "Safari Faculty",
+      item_name: "DEMO Cetak Banner & Spanduk",
+      purchase_category: "PKP_OFFLINE_UNDER_10M",
+      purchase_channel: "OFFLINE",
+      spj_checklist: { has_priced_receipt: true, has_gps_activity_photo: true },
+      disbursement_method: "PENGAJUAN_DANA",
+      planned_rab_amount: "1500000",
+      requested_amount: "1200000",
+      status: "SUBMITTED",
+    }),
+  ])) as string;
+
+  await expect(
+    asUser(admin, "select public.finance_disbursement_save($1, $2) as result", [
+      workspace,
+      JSON.stringify({
+        id: offId,
+        sub_event_label: "Safari Faculty",
+        item_name: "DEMO Cetak Banner & Spanduk",
+        purchase_category: "PKP_OFFLINE_UNDER_10M",
+        purchase_channel: "OFFLINE",
+        spj_checklist: { has_priced_receipt: true, has_gps_activity_photo: true },
+        disbursement_method: "PENGAJUAN_DANA",
+        planned_rab_amount: "1500000",
+        requested_amount: "1200000",
+        documents_verified: true,
+        status: "VERIFIED",
+      }),
+    ]),
+  ).rejects.toThrow(/Nota kosong kedua|Kop & stempel toko/);
+
+  // 3. Pembelian ONLINE lulus VERIFIED & SETTLED bila 4 syarat Online lengkap
+  const onId = (await asUser(admin, "select public.finance_disbursement_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      sub_event_label: "TCP",
+      item_name: "DEMO Komponen Kit Praktikum",
+      purchase_category: "NON_PKP",
+      purchase_channel: "ONLINE",
+      spj_checklist: {
+        has_gps_activity_photo: true,
+        has_gps_item_photo: true,
+        has_courier_tracking_photo: true,
+        has_online_invoice: true,
+      },
+      disbursement_method: "REIMBURSE",
+      planned_rab_amount: "800000",
+      requested_amount: "750000",
+      realized_amount: "750000",
+      documents_verified: true,
+      status: "SETTLED",
+    }),
+  ])) as string;
+  expect(onId).toBeTruthy();
+
+  const disbList = (await asUser(admin, "select public.finance_disbursement_list($1) as result", [
+    workspace,
+  ])) as {
+    items: Array<{
+      id: string;
+      purchase_channel: string;
+      spj_completed_count: number;
+      spj_required_count: number;
+      spj_complete: boolean;
+    }>;
+  };
+  expect(disbList.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: onId,
+        purchase_channel: "ONLINE",
+        spj_completed_count: 4,
+        spj_required_count: 4,
+        spj_complete: true,
+      }),
+      expect.objectContaining({
+        id: offId,
+        purchase_channel: "OFFLINE",
+        spj_completed_count: 2,
+        spj_required_count: 7,
+        spj_complete: false,
+      }),
+    ]),
+  );
+
+  // 4. Venue 40 Departemen (HMD, prodi, Maps, Red Zone, TOA, max_group_capacity) & ODL Stakeholder lifecycle
+  const venueId = (await asUser(expert, "select public.ops_venue_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      faculty_code: "FTEIC",
+      department_name: "Teknik Informatika",
+      hmd_name: "HMTC",
+      study_programs: ["S1 Teknik Informatika", "S1 Rekayasa Kecerdasan Artifisial"],
+      sub_event_type: "SAFARI_FACULTY",
+      primary_room: "Auditorium Tower 2 Lt. 10",
+      backup_room: "IF-105",
+      capacity: 120,
+      max_group_capacity: 40,
+      can_enter_lab: true,
+      requires_ppe: false,
+      toa_available: true,
+      maps_url: "https://maps.app.goo.gl/DemoTower2ITS",
+      red_zone_notes: "Area server & lab riset Lt. 3 terlarang bagi peserta.",
+      survey_status: "FIKSASI",
+    }),
+  ])) as string;
+  expect(venueId).toBeTruthy();
+
+  const speakerId = (await asUser(expert, "select public.ops_assistance_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      record_type: "STAKEHOLDER",
+      role_type: "DOSEN_ODL",
+      full_name_with_title: "Dr. DEMO Pemateri ODL, S.Kom., M.Sc.",
+      faculty_code: "FTEIC",
+      department_or_org: "Teknik Informatika",
+      sub_event_type: "ODL",
+      contact_status: "KONFIRMASI_HADIR",
+      invitation_letter_url: "https://drive.google.com/file/d/1DemoInvOdl/view",
+      material_ppt_url: "https://www.canva.com/design/DAGDemoOdlPpt/view",
+      backup_speaker_available: true,
+      prepost_quiz_url: "https://app.wooclap.com/ILITS28ODL",
+      quiz_ready: true,
+    }),
+  ])) as string;
+  expect(speakerId).toBeTruthy();
+
+  const overview = (await asUser(staff, "select public.ops_overview($1) as result", [workspace])) as {
+    venues: Array<{ id: string; hmd_name: string; toa_available: boolean; max_group_capacity: number; study_programs: string[] }>;
+    stakeholders: Array<{ id: string; contact_status: string; backup_speaker_available: boolean; quiz_ready: boolean }>;
+  };
+  expect(overview.venues).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: venueId,
+        hmd_name: "HMTC",
+        toa_available: true,
+        max_group_capacity: 40,
+        study_programs: ["S1 Teknik Informatika", "S1 Rekayasa Kecerdasan Artifisial"],
+      }),
+    ]),
+  );
+  expect(overview.stakeholders).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: speakerId,
+        contact_status: "KONFIRMASI_HADIR",
+        backup_speaker_available: true,
+        quiz_ready: true,
+      }),
+    ]),
+  );
 });

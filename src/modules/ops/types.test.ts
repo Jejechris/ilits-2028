@@ -5,7 +5,10 @@ import {
   getNextDeliverableStatus,
   getNextPermitStage,
   isValidGoogleDriveUrl,
+  isValidGoogleMapsUrl,
   isValidProofUrl,
+  isValidQuizOrDocUrl,
+  parseStudyProgramsInput,
   type OpsOverview,
 } from "./types";
 
@@ -157,5 +160,23 @@ describe("ops domain helpers", () => {
       joinedPicCount: 4,
       missingRoles: ["Staff Ahli", "PIC TCP"],
     });
+  });
+
+  it("memvalidasi tautan Google Maps titik kumpul, bank soal Pre/Post-Test, dan parser daftar prodi (Migrasi 32)", () => {
+    expect(isValidGoogleMapsUrl("")).toBe(true);
+    expect(isValidGoogleMapsUrl("https://maps.app.goo.gl/DemoTower2ITS")).toBe(true);
+    expect(isValidGoogleMapsUrl("https://www.google.com/maps/place/ITS+Surabaya")).toBe(true);
+    expect(isValidGoogleMapsUrl("https://maps.google.com/?q=-7.282,112.794")).toBe(true);
+    expect(isValidGoogleMapsUrl("http://maps.app.goo.gl/insecure")).toBe(false);
+    expect(isValidGoogleMapsUrl("https://evil.example/maps")).toBe(false);
+
+    expect(isValidQuizOrDocUrl("https://docs.google.com/forms/d/e/1DemoQuiz/viewform")).toBe(true);
+    expect(isValidQuizOrDocUrl("https://forms.gle/DemoQuizShort")).toBe(true);
+    expect(isValidQuizOrDocUrl("https://app.wooclap.com/ILITS28ODL")).toBe(true);
+    expect(isValidQuizOrDocUrl("https://evil.example/quiz")).toBe(false);
+
+    expect(
+      parseStudyProgramsInput("S1 Teknik Informatika, S1 RKA; S1 Teknik Informatika\nS1 RPL"),
+    ).toEqual(["S1 Teknik Informatika", "S1 RKA", "S1 RPL"]);
   });
 });

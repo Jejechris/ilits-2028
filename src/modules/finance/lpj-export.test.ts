@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { buildLpjCsv, escapeCsvCell, lpjFilename } from "./lpj-export";
 import {
   computeRabVariance,
+  evaluateSpjChecklist,
   isGoogleReceiptUrl,
   isValidFinanceDocUrl,
+  normalizeSpjChecklist,
   rupiah,
   sumDecimalStrings,
   type DisbursementListResponse,
@@ -166,5 +168,129 @@ describe("finance Tier 1 helpers", () => {
     expect(csv).toContain("PD-202701-ABC123");
     expect(csv).toContain("\"'=SUM(1,2) Sewa Sound System\"");
     expect(csv).toContain("https://drive.google.com/drive/folders/1DemoSpj01");
+  });
+
+  it("mengevaluasi checklist SPJ Offline (7 syarat) vs Online (4 syarat) secara presisi dan menyertakannya di LPJ CSV", () => {
+    const offlinePartial = evaluateSpjChecklist("OFFLINE", {
+      has_priced_receipt: true,
+      has_blank_receipt: true,
+      has_store_stamp_header: false,
+      has_gps_activity_photo: true,
+      has_gps_item_photo: true,
+      has_gps_usage_photo: false,
+      has_pkp_or_non_pkp_letter: false,
+    });
+    expect(offlinePartial.requiredCount).toBe(7);
+    expect(offlinePartial.completedCount).toBe(4);
+    expect(offlinePartial.complete).toBe(false);
+    expect(offlinePartial.missingLabels).toEqual([
+      "Kop & stempel toko",
+      "Foto GPS Cam penggunaan",
+      "Surat PKP (+ NPWP/E-Faktur) atau Non-PKP",
+    ]);
+
+    const offlineComplete = evaluateSpjChecklist("OFFLINE", {
+      has_priced_receipt: true,
+      has_blank_receipt: true,
+      has_store_stamp_header: true,
+      has_gps_activity_photo: true,
+      has_gps_item_photo: true,
+      has_gps_usage_photo: true,
+      has_pkp_or_non_pkp_letter: true,
+    });
+    expect(offlineComplete).toEqual({
+      completedCount: 7,
+      requiredCount: 7,
+      complete: true,
+      missingLabels: [],
+    });
+
+    const onlinePartial = evaluateSpjChecklist("ONLINE", {
+      has_gps_activity_photo: true,
+      has_gps_item_photo: true,
+      has_courier_tracking_photo: false,
+      has_online_invoice: true,
+    });
+    expect(onlinePartial.requiredCount).toBe(4);
+    expect(onlinePartial.completedCount).toBe(3);
+    expect(onlinePartial.complete).toBe(false);
+    expect(onlinePartial.missingLabels).toEqual(["Foto perjalanan kurir"]);
+
+    const onlineComplete = evaluateSpjChecklist("ONLINE", {
+      has_gps_activity_photo: true,
+      has_gps_item_photo: true,
+      has_courier_tracking_photo: true,
+      has_online_invoice: true,
+    });
+    expect(onlineComplete.complete).toBe(true);
+    expect(onlineComplete.completedCount).toBe(4);
+
+    // Sanitasi kunci asing tidak masuk
+    const normalized = normalizeSpjChecklist({ has_online_invoice: true, evil: true });
+    expect(normalized.has_online_invoice).toBe(true);
+    expect("evil" in normalized).toBe(false);
+
+    const onlineCsv = buildLpjCsv(
+      "ILITS 2028 Pusat",
+      { income: "5000000", outgoing: "1250000.5", balance: "3749999.5" },
+      sampleDetail,
+      new Date("2027-01-08T10:00:00+07:00"),
+      {
+        can_verify: true,
+        summary: {
+          total_count: 1,
+          active_count: 1,
+          pending_spj_count: 0,
+          settled_count: 1,
+          total_planned_rab: "500000",
+          total_requested: "450000",
+          total_realized: "450000",
+          variance_rab_vs_realized: "50000",
+          by_sub_event: [],
+        },
+        items: [
+          {
+            id: "d-online",
+            workspace_id: "w1",
+            budget_id: null,
+            budget_name: null,
+            sub_event_label: "TCP",
+            item_name: "Baterai AA Alkaline",
+            purchase_category: "NON_PKP",
+            purchase_channel: "ONLINE",
+            spj_checklist: {
+              has_gps_activity_photo: true,
+              has_gps_item_photo: true,
+              has_courier_tracking_photo: true,
+              has_online_invoice: true,
+            },
+            disbursement_method: "REIMBURSE",
+            planned_rab_amount: "500000",
+            requested_amount: "450000",
+            realized_amount: "450000",
+            variance_amount: "50000",
+            needed_on_date: null,
+            spj_due_date: null,
+            mou_drive_url: null,
+            spj_folder_drive_url: "https://drive.google.com/drive/folders/1OnlineSpj",
+            documents_verified: true,
+            status: "SETTLED",
+            submission_code: "PD-ONLINE-01",
+            notes: null,
+            requested_by: "u1",
+            requester_name: "DEMO Kasubdiv",
+            verified_by: "u2",
+            verifier_name: "DEMO BPH",
+            created_at: "2027-01-05T03:00:00Z",
+            updated_at: "2027-01-06T03:00:00Z",
+          },
+        ],
+      },
+    );
+
+    expect(onlineCsv).toContain("Kanal Pembelian");
+    expect(onlineCsv).toContain("Kelengkapan SPJ");
+    expect(onlineCsv).toContain("ONLINE");
+    expect(onlineCsv).toContain("Lengkap (4/4)");
   });
 });

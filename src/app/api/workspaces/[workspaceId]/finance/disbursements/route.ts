@@ -4,11 +4,15 @@ import { resolveApiWorkspace } from "@/modules/access/server";
 import {
   disbursementMethods,
   disbursementStatuses,
+  evaluateSpjChecklist,
   isValidFinanceDocUrl,
+  normalizeSpjChecklist,
   purchaseCategories,
+  purchaseChannels,
   type DisbursementMethod,
   type DisbursementStatus,
   type PurchaseCategory,
+  type PurchaseChannel,
 } from "@/modules/finance/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -162,6 +166,14 @@ export async function POST(
     return jsonResponse({ error: "Kategori pembelian/pajak tidak valid." }, 400);
   }
 
+  const purchaseChannel = typeof body.purchaseChannel === "string"
+    ? body.purchaseChannel.trim().toUpperCase()
+    : "OFFLINE";
+  if (!purchaseChannels.includes(purchaseChannel as PurchaseChannel)) {
+    return jsonResponse({ error: "Kanal pembelian harus OFFLINE atau ONLINE." }, 400);
+  }
+  const spjChecklist = normalizeSpjChecklist(body.spjChecklist);
+
   const disbursementMethod = typeof body.disbursementMethod === "string"
     ? body.disbursementMethod.trim().toUpperCase()
     : "PENGAJUAN_DANA";
@@ -180,6 +192,18 @@ export async function POST(
       { error: "Hanya PO, BPH, Kadiv, atau Wakadiv yang dapat memverifikasi atau mencairkan dana." },
       403,
     );
+  }
+
+  if (status === "VERIFIED" || status === "SETTLED") {
+    const spjEval = evaluateSpjChecklist(purchaseChannel as PurchaseChannel, spjChecklist);
+    if (!spjEval.complete) {
+      return jsonResponse(
+        {
+          error: `Status ${status} ditolak karena checklist berkas SPJ (${purchaseChannel}) belum lengkap (${spjEval.completedCount}/${spjEval.requiredCount}). Syarat yang masih kurang: ${spjEval.missingLabels.join("; ")}.`,
+        },
+        400,
+      );
+    }
   }
 
   const plannedRabAmount = normalizeDecimal(body.plannedRabAmount, true);
@@ -245,6 +269,8 @@ export async function POST(
       sub_event_label: subEventLabel,
       item_name: itemName,
       purchase_category: purchaseCategory,
+      purchase_channel: purchaseChannel,
+      spj_checklist: spjChecklist,
       disbursement_method: disbursementMethod,
       planned_rab_amount: plannedRabAmount,
       requested_amount: requestedAmount,

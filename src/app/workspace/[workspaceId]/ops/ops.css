@@ -662,3 +662,40 @@
   background: var(--line);
   margin-block: .5rem;
 }
+
+/* Direktori 40 Departemen, Prodi, Red Zone & Materi ODL (Migrasi 32) */
+.ops-pill-hmd {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  background: #edf1f8;
+  color: #163058;
+  border-color: rgba(22, 48, 88, .18);
+}
+
+.ops-prodi-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin-top: .35rem;
+}
+
+.ops-prodi-chip {
+  font-size: .73rem;
+  font-weight: 560;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  padding: .14rem .48rem;
+}
+
+.ops-redzone-alert {
+  margin: 0;
+  padding: .5rem .72rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(166, 38, 61, .26);
+  background: #fef1f2;
+  color: #8f1d32;
+  font-size: .82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}

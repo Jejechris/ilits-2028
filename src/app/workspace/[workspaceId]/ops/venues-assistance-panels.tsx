@@ -5,10 +5,14 @@ import {
   assistanceStatusLabels,
   assistanceStatusOrder,
   computeAssistanceQuorum,
+  isValidGoogleMapsUrl,
   isValidProofUrl,
+  isValidQuizOrDocUrl,
   itsFacultyCodes,
+  parseStudyProgramsInput,
   stakeholderConfirmationLabels,
-  stakeholderConfirmationOrder,
+  stakeholderContactLabels,
+  stakeholderContactOrder,
   stakeholderRoleLabels,
   stakeholderRoleTypes,
   stakeholderSubEventLabels,
@@ -21,7 +25,7 @@ import {
   type AssistanceSession,
   type AssistanceStatus,
   type OpsEntity,
-  type StakeholderConfirmationStatus,
+  type StakeholderContactStatus,
   type StakeholderEntry,
   type StakeholderRoleType,
   type StakeholderSubEventType,
@@ -32,7 +36,7 @@ import {
 
 type SaveEntityFn = (
   entity: OpsEntity,
-  input: Record<string, string | number | boolean | null>,
+  input: Record<string, string | number | boolean | string[] | null>,
   key: string,
   okText: string,
 ) => Promise<boolean>;
@@ -99,12 +103,18 @@ export function VenueAllocationsPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [facultyCode, setFacultyCode] = useState("FTEIC");
   const [departmentName, setDepartmentName] = useState("");
+  const [hmdName, setHmdName] = useState("");
+  const [studyProgramsText, setStudyProgramsText] = useState("");
   const [subEventType, setSubEventType] = useState<VenueSubEventType>("SAFARI_FACULTY");
   const [primaryRoom, setPrimaryRoom] = useState("");
   const [backupRoom, setBackupRoom] = useState("");
   const [capacity, setCapacity] = useState("60");
+  const [maxGroupCapacity, setMaxGroupCapacity] = useState("50");
   const [canEnterLab, setCanEnterLab] = useState(false);
   const [requiresPpe, setRequiresPpe] = useState(false);
+  const [toaAvailable, setToaAvailable] = useState(false);
+  const [mapsUrl, setMapsUrl] = useState("");
+  const [redZoneNotes, setRedZoneNotes] = useState("");
   const [labSopNotes, setLabSopNotes] = useState("");
   const [surveyStatus, setSurveyStatus] = useState<VenueSurveyStatus>("BELUM_SURVEY");
 
@@ -120,12 +130,18 @@ export function VenueAllocationsPanel({
     setEditingId(null);
     setFacultyCode("FTEIC");
     setDepartmentName("");
+    setHmdName("");
+    setStudyProgramsText("");
     setSubEventType("SAFARI_FACULTY");
     setPrimaryRoom("");
     setBackupRoom("");
     setCapacity("60");
+    setMaxGroupCapacity("50");
     setCanEnterLab(false);
     setRequiresPpe(false);
+    setToaAvailable(false);
+    setMapsUrl("");
+    setRedZoneNotes("");
     setLabSopNotes("");
     setSurveyStatus("BELUM_SURVEY");
   }
@@ -134,12 +150,18 @@ export function VenueAllocationsPanel({
     setEditingId(item.id);
     setFacultyCode(item.faculty_code);
     setDepartmentName(item.department_name);
+    setHmdName(item.hmd_name ?? "");
+    setStudyProgramsText((item.study_programs ?? []).join(", "));
     setSubEventType(item.sub_event_type);
     setPrimaryRoom(item.primary_room);
     setBackupRoom(item.backup_room ?? "");
     setCapacity(String(item.capacity));
+    setMaxGroupCapacity(String(item.max_group_capacity ?? 50));
     setCanEnterLab(item.can_enter_lab);
     setRequiresPpe(item.requires_ppe);
+    setToaAvailable(item.toa_available ?? false);
+    setMapsUrl(item.maps_url ?? "");
+    setRedZoneNotes(item.red_zone_notes ?? "");
     setLabSopNotes(item.lab_sop_notes ?? "");
     setSurveyStatus(item.survey_status);
     setFormOpen(true);
@@ -151,6 +173,10 @@ export function VenueAllocationsPanel({
       onError("Nama departemen dan ruangan utama wajib diisi.");
       return;
     }
+    if (mapsUrl.trim() && !isValidGoogleMapsUrl(mapsUrl)) {
+      onError("Tautan peta titik kumpul harus menggunakan Google Maps HTTPS resmi (maps.app.goo.gl / google.com/maps).");
+      return;
+    }
     const ok = await saveEntity(
       "VENUE",
       {
@@ -158,12 +184,18 @@ export function VenueAllocationsPanel({
         id: editingId,
         faculty_code: facultyCode,
         department_name: departmentName.trim(),
+        hmd_name: hmdName.trim() || null,
+        study_programs: parseStudyProgramsInput(studyProgramsText),
         sub_event_type: subEventType,
         primary_room: primaryRoom.trim(),
         backup_room: backupRoom.trim() || null,
         capacity: Number(capacity) || 0,
+        max_group_capacity: Math.max(1, Number(maxGroupCapacity) || 50),
         can_enter_lab: canEnterLab,
         requires_ppe: requiresPpe,
+        toa_available: toaAvailable,
+        maps_url: mapsUrl.trim() || null,
+        red_zone_notes: redZoneNotes.trim() || null,
         lab_sop_notes: labSopNotes.trim() || null,
         survey_status: surveyStatus,
       },
@@ -180,9 +212,9 @@ export function VenueAllocationsPanel({
     <section id="ops-panel-ruangan" role="tabpanel" aria-labelledby="ops-tab-ruangan" className="ops-panel">
       <div className="ops-panel-head">
         <div>
-          <h2>Matriks Alokasi Ruangan &amp; Lab (39 Departemen)</h2>
+          <h2>Matriks Alokasi Ruangan, Red Zone Lab &amp; TOA (40 Departemen)</h2>
           <p className="field-hint">
-            Petakan ruangan utama/cadangan, kapasitas, izin masuk laboratorium, kewajiban APD/PPE, dan status survei per departemen ITS.
+            Petakan ruangan utama/cadangan, daftar prodi &amp; HMD, batas kloter, area Red Zone terlarang, ketersediaan TOA HMD, titik Google Maps, serta SOP lab per departemen ITS.
           </p>
         </div>
         {canWrite && (
@@ -254,6 +286,25 @@ export function VenueAllocationsPanel({
               />
             </div>
             <div className="field">
+              <label htmlFor="venue-hmd">Nama Himpunan (HMD)</label>
+              <input
+                id="venue-hmd"
+                maxLength={80}
+                value={hmdName}
+                onChange={(e) => setHmdName(e.target.value)}
+                placeholder="Mis. HMTC / HIMATEKK / HMM / HIMASAKTA"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="venue-prodi">Daftar Program Studi (pisah koma)</label>
+              <input
+                id="venue-prodi"
+                value={studyProgramsText}
+                onChange={(e) => setStudyProgramsText(e.target.value)}
+                placeholder="Mis. S1 Teknik Informatika, S1 Rekayasa Kecerdasan Artifisial"
+              />
+            </div>
+            <div className="field">
               <label htmlFor="venue-sub">Jenis Sub-Event</label>
               <select
                 id="venue-sub"
@@ -298,6 +349,28 @@ export function VenueAllocationsPanel({
               />
             </div>
             <div className="field">
+              <label htmlFor="venue-group-cap">Maks. Peserta per Kloter</label>
+              <input
+                id="venue-group-cap"
+                type="number"
+                min={1}
+                max={5000}
+                value={maxGroupCapacity}
+                onChange={(e) => setMaxGroupCapacity(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="venue-maps">Tautan Google Maps Titik Kumpul (opsional)</label>
+              <input
+                id="venue-maps"
+                type="url"
+                maxLength={500}
+                value={mapsUrl}
+                onChange={(e) => setMapsUrl(e.target.value)}
+                placeholder="https://maps.app.goo.gl/... atau https://www.google.com/maps/..."
+              />
+            </div>
+            <div className="field">
               <label htmlFor="venue-survey">Status Survei</label>
               <select
                 id="venue-survey"
@@ -328,6 +401,25 @@ export function VenueAllocationsPanel({
               />
               <span>Wajib APD / PPE (sepatu tertutup, jas lab, kacamata)</span>
             </label>
+            <label className="ops-check-pill">
+              <input
+                type="checkbox"
+                checked={toaAvailable}
+                onChange={(e) => setToaAvailable(e.target.checked)}
+              />
+              <span>TOA tersedia dari HMD (tidak perlu request LTE)</span>
+            </label>
+          </div>
+
+          <div className="field">
+            <label htmlFor="venue-red-zone">Catatan Red Zone / Area Terlarang Non-Warga Departemen (opsional)</label>
+            <input
+              id="venue-red-zone"
+              maxLength={1000}
+              value={redZoneNotes}
+              onChange={(e) => setRedZoneNotes(e.target.value)}
+              placeholder="Mis. Lantai 3 area riset tegangan tinggi & ruang server terlarang bagi peserta Safari Faculty."
+            />
           </div>
 
           <div className="field">
@@ -373,13 +465,22 @@ export function VenueAllocationsPanel({
                   <div className="ops-title-row">
                     <span className="ops-pill ops-pill-zone">{item.faculty_code}</span>
                     <h3>{item.department_name}</h3>
+                    {item.hmd_name && <span className="ops-pill ops-pill-hmd">{item.hmd_name}</span>}
                     <span className="ops-pill ops-pill-neutral">{venueSubEventLabels[item.sub_event_type]}</span>
                   </div>
                   <p className="ops-subtitle">
                     Utama: <strong>{item.primary_room}</strong>
                     {item.backup_room ? ` · Cadangan: ${item.backup_room}` : ""}
                     {item.capacity > 0 ? ` · Kapasitas ${item.capacity.toLocaleString("id-ID")} orang` : ""}
+                    {` · Maks ${item.max_group_capacity ?? 50}/kloter`}
                   </p>
+                  {item.study_programs && item.study_programs.length > 0 && (
+                    <div className="ops-prodi-chips" aria-label="Daftar program studi">
+                      {item.study_programs.map((prodi) => (
+                        <span key={prodi} className="ops-prodi-chip">{prodi}</span>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className="ops-badges">
                   <span
@@ -395,15 +496,30 @@ export function VenueAllocationsPanel({
                   </span>
                   {item.can_enter_lab && <span className="ops-pill ops-pill-zone">Boleh Masuk Lab</span>}
                   {item.requires_ppe && <span className="ops-pill ops-pill-ppe">Wajib APD/PPE</span>}
+                  <span className={`ops-pill ${item.toa_available ? "ops-pill-approved" : "ops-pill-not_started"}`}>
+                    {item.toa_available ? "TOA HMD ✓" : "Perlu TOA LTE"}
+                  </span>
                 </div>
               </div>
 
+              {item.red_zone_notes && (
+                <p className="ops-redzone-alert">
+                  <strong>Red Zone:</strong> {item.red_zone_notes}
+                </p>
+              )}
               {item.lab_sop_notes && <p className="ops-note">SOP Lab: {item.lab_sop_notes}</p>}
 
               <div className="ops-card-foot">
-                <span className="field-hint">
-                  {item.surveyed_at ? `Disurvei: ${formatWibSchedule(item.surveyed_at)}` : "Belum disurvei"}
-                </span>
+                <div className="ops-links">
+                  <span className="field-hint">
+                    {item.surveyed_at ? `Disurvei: ${formatWibSchedule(item.surveyed_at)}` : "Belum disurvei"}
+                  </span>
+                  {item.maps_url && isValidGoogleMapsUrl(item.maps_url) && (
+                    <a className="workspace-link" href={item.maps_url} target="_blank" rel="noreferrer">
+                      Titik Kumpul Maps ↗
+                    </a>
+                  )}
+                </div>
                 <div className="ops-actions">
                   {canWrite && item.survey_status !== "FIKSASI" && (
                     <button
@@ -418,12 +534,18 @@ export function VenueAllocationsPanel({
                             id: item.id,
                             faculty_code: item.faculty_code,
                             department_name: item.department_name,
+                            hmd_name: item.hmd_name ?? null,
+                            study_programs: item.study_programs ?? [],
                             sub_event_type: item.sub_event_type,
                             primary_room: item.primary_room,
                             backup_room: item.backup_room,
                             capacity: item.capacity,
+                            max_group_capacity: item.max_group_capacity ?? 50,
                             can_enter_lab: item.can_enter_lab,
                             requires_ppe: item.requires_ppe,
+                            toa_available: item.toa_available ?? false,
+                            maps_url: item.maps_url ?? null,
+                            red_zone_notes: item.red_zone_notes ?? null,
                             lab_sop_notes: item.lab_sop_notes,
                             survey_status: "FIKSASI",
                           },
@@ -502,12 +624,17 @@ export function AssistanceStakeholdersPanel({
   // Stakeholder directory form
   const [stFormOpen, setStFormOpen] = useState(false);
   const [stId, setStId] = useState<string | null>(null);
-  const [stRole, setStRole] = useState<StakeholderRoleType>("DEKAN");
+  const [stRole, setStRole] = useState<StakeholderRoleType>("DOSEN_ODL");
   const [stFullName, setStFullName] = useState("");
   const [stFaculty, setStFaculty] = useState("FTEIC");
   const [stDeptOrg, setStDeptOrg] = useState("");
-  const [stSubEvent, setStSubEvent] = useState<StakeholderSubEventType>("SAFARI_FACULTY");
-  const [stStatus, setStStatus] = useState<StakeholderConfirmationStatus>("BELUM_DIHUBUNGI");
+  const [stSubEvent, setStSubEvent] = useState<StakeholderSubEventType>("ODL");
+  const [stContactStatus, setStContactStatus] = useState<StakeholderContactStatus>("BELUM_DIHUBUNGI");
+  const [stInvitationUrl, setStInvitationUrl] = useState("");
+  const [stMaterialPptUrl, setStMaterialPptUrl] = useState("");
+  const [stBackupAvailable, setStBackupAvailable] = useState(false);
+  const [stPrepostQuizUrl, setStPrepostQuizUrl] = useState("");
+  const [stQuizReady, setStQuizReady] = useState(false);
   const [stNotes, setStNotes] = useState("");
 
   function resetAssistForm() {
@@ -594,12 +721,17 @@ export function AssistanceStakeholdersPanel({
 
   function resetStForm() {
     setStId(null);
-    setStRole("DEKAN");
+    setStRole("DOSEN_ODL");
     setStFullName("");
     setStFaculty("FTEIC");
     setStDeptOrg("");
-    setStSubEvent("SAFARI_FACULTY");
-    setStStatus("BELUM_DIHUBUNGI");
+    setStSubEvent("ODL");
+    setStContactStatus("BELUM_DIHUBUNGI");
+    setStInvitationUrl("");
+    setStMaterialPptUrl("");
+    setStBackupAvailable(false);
+    setStPrepostQuizUrl("");
+    setStQuizReady(false);
     setStNotes("");
   }
 
@@ -610,13 +742,37 @@ export function AssistanceStakeholdersPanel({
     setStFaculty(item.faculty_code);
     setStDeptOrg(item.department_or_org);
     setStSubEvent(item.sub_event_type);
-    setStStatus(item.confirmation_status);
+    const derivedContact: StakeholderContactStatus =
+      item.contact_status ??
+      (item.confirmation_status === "TERKONFIRMASI"
+        ? "KONFIRMASI_HADIR"
+        : item.confirmation_status === "BERHALANGAN"
+          ? "PERLU_BACKUP"
+          : item.confirmation_status);
+    setStContactStatus(derivedContact);
+    setStInvitationUrl(item.invitation_letter_url ?? "");
+    setStMaterialPptUrl(item.material_ppt_url ?? "");
+    setStBackupAvailable(item.backup_speaker_available ?? false);
+    setStPrepostQuizUrl(item.prepost_quiz_url ?? "");
+    setStQuizReady(item.quiz_ready ?? false);
     setStNotes(item.notes ?? "");
     setStFormOpen(true);
   }
 
   async function handleStSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!isValidProofUrl(stInvitationUrl)) {
+      onError("Tautan surat undangan/TOR harus menggunakan HTTPS Google Drive, Docs, atau Canva.");
+      return;
+    }
+    if (!isValidProofUrl(stMaterialPptUrl)) {
+      onError("Tautan PPT materi harus menggunakan HTTPS Google Drive, Docs, atau Canva.");
+      return;
+    }
+    if (!isValidQuizOrDocUrl(stPrepostQuizUrl)) {
+      onError("Tautan bank soal Pre/Post-Test harus menggunakan HTTPS Google Drive/Docs/Forms, Canva, atau Wooclap.");
+      return;
+    }
     const ok = await saveEntity(
       "STAKEHOLDER",
       {
@@ -627,11 +783,16 @@ export function AssistanceStakeholdersPanel({
         faculty_code: stFaculty,
         department_or_org: stDeptOrg.trim(),
         sub_event_type: stSubEvent,
-        confirmation_status: stStatus,
+        contact_status: stContactStatus,
+        invitation_letter_url: stInvitationUrl.trim() || null,
+        material_ppt_url: stMaterialPptUrl.trim() || null,
+        backup_speaker_available: stBackupAvailable,
+        prepost_quiz_url: stPrepostQuizUrl.trim() || null,
+        quiz_ready: stQuizReady,
         notes: stNotes.trim() || null,
       },
       "st-submit",
-      stId ? "Data stakeholder diperbarui." : "Stakeholder ditambahkan ke direktori.",
+      stId ? "Data stakeholder & materi ODL diperbarui." : "Stakeholder ditambahkan ke direktori.",
     );
     if (ok) {
       resetStForm();
@@ -871,9 +1032,9 @@ export function AssistanceStakeholdersPanel({
 
       <div className="ops-panel-head">
         <div>
-          <h3>Direktori Stakeholder Resmi (Nama &amp; Gelar Surat/Sertifikat)</h3>
+          <h3>Direktori Stakeholder &amp; Kesiapan Materi Narasumber ODL</h3>
           <p className="field-hint">
-            Simpan nama lengkap + gelar akademik resmi Dekan, Dosen ODL, Perwakilan HMD &amp; BEM-F tanpa menyimpan data pribadi sensitif.
+            Pantau end-to-end gelar resmi surat/sertifikat, konfirmasi kehadiran, surat undangan PDF, PPT materi untuk operator LTE, kesiapan backup HMD, hingga tautan bank soal Pre/Post-Test.
           </p>
         </div>
         {canWrite && (
@@ -941,13 +1102,69 @@ export function AssistanceStakeholdersPanel({
               </select>
             </div>
             <div className="field">
-              <label htmlFor="st-status">Status Konfirmasi</label>
-              <select id="st-status" value={stStatus} onChange={(e) => setStStatus(e.target.value as StakeholderConfirmationStatus)}>
-                {stakeholderConfirmationOrder.map((c) => (
-                  <option key={c} value={c}>{stakeholderConfirmationLabels[c]}</option>
+              <label htmlFor="st-status">Status Kontak Narasumber</label>
+              <select
+                id="st-status"
+                value={stContactStatus}
+                onChange={(e) => setStContactStatus(e.target.value as StakeholderContactStatus)}
+              >
+                {stakeholderContactOrder.map((c) => (
+                  <option key={c} value={c}>{stakeholderContactLabels[c]}</option>
                 ))}
               </select>
             </div>
+            <div className="field">
+              <label htmlFor="st-inv-url">Tautan Surat Undangan / TOR (Drive / Docs / Canva)</label>
+              <input
+                id="st-inv-url"
+                type="url"
+                maxLength={500}
+                value={stInvitationUrl}
+                onChange={(e) => setStInvitationUrl(e.target.value)}
+                placeholder="https://drive.google.com/file/d/..."
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="st-ppt-url">Tautan PPT Materi Dosen/HMD/Dekan (Drive / Canva)</label>
+              <input
+                id="st-ppt-url"
+                type="url"
+                maxLength={500}
+                value={stMaterialPptUrl}
+                onChange={(e) => setStMaterialPptUrl(e.target.value)}
+                placeholder="https://drive.google.com/file/d/... atau https://www.canva.com/..."
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="st-quiz-url">Tautan Bank Soal Pre/Post-Test / Wooclap (opsional)</label>
+              <input
+                id="st-quiz-url"
+                type="url"
+                maxLength={500}
+                value={stPrepostQuizUrl}
+                onChange={(e) => setStPrepostQuizUrl(e.target.value)}
+                placeholder="https://docs.google.com/forms/... atau https://app.wooclap.com/..."
+              />
+            </div>
+          </div>
+
+          <div className="ops-check-row">
+            <label className="ops-check-pill">
+              <input
+                type="checkbox"
+                checked={stBackupAvailable}
+                onChange={(e) => setStBackupAvailable(e.target.checked)}
+              />
+              <span>HMD siap menjadi pembicara backup jika dosen berhalangan</span>
+            </label>
+            <label className="ops-check-pill">
+              <input
+                type="checkbox"
+                checked={stQuizReady}
+                onChange={(e) => setStQuizReady(e.target.checked)}
+              />
+              <span>Bank soal Pre/Post-Test &amp; Wooclap departemen sudah siap</span>
+            </label>
           </div>
           <div className="field">
             <label htmlFor="st-notes">Catatan Protokol / Sertifikat (opsional)</label>
@@ -971,57 +1188,95 @@ export function AssistanceStakeholdersPanel({
         </div>
       ) : (
         <ul className="ops-list">
-          {stakeholders.map((item) => (
-            <li key={item.id} className="ops-card">
-              <div className="ops-card-head">
-                <div>
-                  <div className="ops-title-row">
-                    <span className="ops-pill ops-pill-zone">{item.faculty_code}</span>
-                    <h3>{item.full_name_with_title}</h3>
+          {stakeholders.map((item) => {
+            const contactState: StakeholderContactStatus =
+              item.contact_status ??
+              (item.confirmation_status === "TERKONFIRMASI"
+                ? "KONFIRMASI_HADIR"
+                : item.confirmation_status === "BERHALANGAN"
+                  ? "PERLU_BACKUP"
+                  : item.confirmation_status);
+            return (
+              <li key={item.id} className="ops-card">
+                <div className="ops-card-head">
+                  <div>
+                    <div className="ops-title-row">
+                      <span className="ops-pill ops-pill-zone">{item.faculty_code}</span>
+                      <h3>{item.full_name_with_title}</h3>
+                    </div>
+                    <p className="field-hint">
+                      {stakeholderRoleLabels[item.role_type]} · {item.department_or_org} · {stakeholderSubEventLabels[item.sub_event_type]}
+                    </p>
                   </div>
-                  <p className="field-hint">
-                    {stakeholderRoleLabels[item.role_type]} · {item.department_or_org} · {stakeholderSubEventLabels[item.sub_event_type]}
-                  </p>
+                  <div className="ops-badges">
+                    <span
+                      className={`ops-pill ${
+                        contactState === "KONFIRMASI_HADIR"
+                          ? "ops-pill-approved"
+                          : contactState === "PERLU_BACKUP"
+                            ? "ops-pill-ppe"
+                            : contactState === "DIHUBUNGI"
+                              ? "ops-pill-in_progress"
+                              : "ops-pill-not_started"
+                      }`}
+                    >
+                      {stakeholderContactLabels[contactState] ?? stakeholderConfirmationLabels[item.confirmation_status]}
+                    </span>
+                    {item.backup_speaker_available && (
+                      <span className="ops-pill ops-pill-zone">Backup HMD Siap</span>
+                    )}
+                    {item.quiz_ready && (
+                      <span className="ops-pill ops-pill-approved">Pre/Post-Test Siap ✓</span>
+                    )}
+                  </div>
                 </div>
-                <span
-                  className={`ops-pill ${
-                    item.confirmation_status === "TERKONFIRMASI"
-                      ? "ops-pill-approved"
-                      : item.confirmation_status === "DIHUBUNGI"
-                        ? "ops-pill-in_progress"
-                        : "ops-pill-not_started"
-                  }`}
-                >
-                  {stakeholderConfirmationLabels[item.confirmation_status]}
-                </span>
-              </div>
-              {item.notes && <p className="ops-note">{item.notes}</p>}
-              {(canWrite || canDelete) && (
+                {item.notes && <p className="ops-note">{item.notes}</p>}
                 <div className="ops-card-foot">
-                  <span className="field-hint">Diperbarui oleh {item.updated_by ?? "panitia"}</span>
-                  <div className="ops-actions">
-                    {canWrite && (
-                      <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditStakeholder(item)}>
-                        Ubah
-                      </button>
+                  <div className="ops-links">
+                    {item.invitation_letter_url && isValidProofUrl(item.invitation_letter_url) && (
+                      <a className="workspace-link" href={item.invitation_letter_url} target="_blank" rel="noreferrer">
+                        Surat Undangan/TOR ↗
+                      </a>
                     )}
-                    {canDelete && (
-                      <button
-                        type="button"
-                        className="plain-button team-danger ops-btn-sm"
-                        disabled={busyKey !== null}
-                        onClick={() =>
-                          void saveEntity("STAKEHOLDER", { action: "DELETE", id: item.id }, `st-del-${item.id}`, `${item.full_name_with_title} dihapus.`)
-                        }
-                      >
-                        Hapus
-                      </button>
+                    {item.material_ppt_url && isValidProofUrl(item.material_ppt_url) && (
+                      <a className="workspace-link" href={item.material_ppt_url} target="_blank" rel="noreferrer">
+                        PPT Materi ↗
+                      </a>
+                    )}
+                    {item.prepost_quiz_url && isValidQuizOrDocUrl(item.prepost_quiz_url) && (
+                      <a className="workspace-link" href={item.prepost_quiz_url} target="_blank" rel="noreferrer">
+                        Bank Soal Pre/Post ↗
+                      </a>
+                    )}
+                    {!item.invitation_letter_url && !item.material_ppt_url && !item.prepost_quiz_url && (
+                      <span className="field-hint">Diperbarui oleh {item.updated_by ?? "panitia"}</span>
                     )}
                   </div>
+                  {(canWrite || canDelete) && (
+                    <div className="ops-actions">
+                      {canWrite && (
+                        <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditStakeholder(item)}>
+                          Ubah / Materi
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="plain-button team-danger ops-btn-sm"
+                          disabled={busyKey !== null}
+                          onClick={() =>
+                            void saveEntity("STAKEHOLDER", { action: "DELETE", id: item.id }, `st-del-${item.id}`, `${item.full_name_with_title} dihapus.`)
+                          }
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

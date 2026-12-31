@@ -54,7 +54,7 @@ export async function POST(
 
   const body = (await request.json().catch(() => null)) as {
     entity?: string;
-    input?: Record<string, string | number | boolean | null>;
+    input?: Record<string, string | number | boolean | string[] | null>;
   } | null;
 
   if (
@@ -118,7 +118,7 @@ export async function POST(
   } else {
     const scalarInput: Record<string, string | number | null> = {};
     for (const [k, v] of Object.entries(body.input)) {
-      scalarInput[k] = typeof v === "boolean" ? String(v) : v;
+      scalarInput[k] = typeof v === "boolean" ? String(v) : Array.isArray(v) ? v.join(", ") : v;
     }
     const res = await auth.supabase.rpc("ops_save", {
       p_workspace: workspaceId,

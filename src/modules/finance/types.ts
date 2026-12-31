@@ -127,6 +127,27 @@ export type PurchaseCategory =
   | "VENDOR"
   | "INTERNAL_OPERATIONAL";
 
+export type PurchaseChannel = "OFFLINE" | "ONLINE";
+
+export type SpjChecklistKey =
+  | "has_priced_receipt"
+  | "has_blank_receipt"
+  | "has_store_stamp_header"
+  | "has_gps_activity_photo"
+  | "has_gps_item_photo"
+  | "has_gps_usage_photo"
+  | "has_pkp_or_non_pkp_letter"
+  | "has_courier_tracking_photo"
+  | "has_online_invoice";
+
+export type SpjChecklist = Partial<Record<SpjChecklistKey, boolean>>;
+
+export interface SpjChecklistRule {
+  key: SpjChecklistKey;
+  label: string;
+  hint: string;
+}
+
 export type DisbursementMethod = "PENGAJUAN_DANA" | "REIMBURSE" | "DP_PELUNASAN";
 
 export type DisbursementStatus =
@@ -146,6 +167,11 @@ export interface FundDisbursementItem {
   sub_event_label: string;
   item_name: string;
   purchase_category: PurchaseCategory;
+  purchase_channel?: PurchaseChannel;
+  spj_checklist?: SpjChecklist;
+  spj_required_count?: number;
+  spj_completed_count?: number;
+  spj_complete?: boolean;
   disbursement_method: DisbursementMethod;
   planned_rab_amount: string;
   requested_amount: string;
@@ -209,6 +235,90 @@ export const purchaseCategoryLabels: Record<PurchaseCategory, string> = {
   VENDOR: "Vendor / Kontrak MoU",
   INTERNAL_OPERATIONAL: "Operasional Internal",
 };
+
+export const purchaseChannels: readonly PurchaseChannel[] = ["OFFLINE", "ONLINE"];
+
+export const purchaseChannelLabels: Record<PurchaseChannel, string> = {
+  OFFLINE: "Pembelian Offline (7 Syarat SPJ)",
+  ONLINE: "Pembelian Online (4 Syarat SPJ)",
+};
+
+export const spjChecklistRulesByChannel: Record<PurchaseChannel, readonly SpjChecklistRule[]> = {
+  OFFLINE: [
+    { key: "has_priced_receipt", label: "Nota bernominal", hint: "Nota pembelian asli dengan harga satuan & total." },
+    { key: "has_blank_receipt", label: "Nota kosong kedua", hint: "Nota kosong berstempel untuk rekap administrasi." },
+    { key: "has_store_stamp_header", label: "Kop & stempel toko", hint: "Kop usaha dan cap basah toko terlihat jelas." },
+    { key: "has_gps_activity_photo", label: "Foto GPS Cam kegiatan", hint: "Dokumentasi lokasi pembelian/kegiatan ber-timestamp." },
+    { key: "has_gps_item_photo", label: "Foto GPS Cam barang", hint: "Dokumentasi fisik seluruh barang yang dibeli." },
+    { key: "has_gps_usage_photo", label: "Foto GPS Cam penggunaan", hint: "Bukti barang benar digunakan untuk operasional acara." },
+    {
+      key: "has_pkp_or_non_pkp_letter",
+      label: "Surat PKP (+ NPWP/E-Faktur) atau Non-PKP",
+      hint: "PKP melampirkan NPWP/E-Faktur; Non-PKP stempel basah + materai.",
+    },
+  ],
+  ONLINE: [
+    { key: "has_gps_activity_photo", label: "Foto GPS Cam kegiatan", hint: "Dokumentasi penerimaan paket/kegiatan ber-timestamp." },
+    { key: "has_gps_item_photo", label: "Foto GPS Cam barang", hint: "Dokumentasi fisik barang setelah paket dibuka." },
+    { key: "has_courier_tracking_photo", label: "Foto perjalanan kurir", hint: "Screenshot pelacakan resi hingga diterima." },
+    { key: "has_online_invoice", label: "Invoice / faktur online", hint: "Faktur resmi dari marketplace atau vendor daring." },
+  ],
+};
+
+/** Mengembalikan ringkasan kelengkapan checklist SPJ sesuai kanal pembelian (Offline=7, Online=4). */
+export function evaluateSpjChecklist(
+  channel: PurchaseChannel,
+  checklist: SpjChecklist | null | undefined,
+): {
+  completedCount: number;
+  requiredCount: number;
+  complete: boolean;
+  missingLabels: string[];
+} {
+  const rules = spjChecklistRulesByChannel[channel];
+  const map = checklist ?? {};
+  const missingLabels: string[] = [];
+  let completedCount = 0;
+
+  for (const rule of rules) {
+    if (map[rule.key] === true) {
+      completedCount++;
+    } else {
+      missingLabels.push(rule.label);
+    }
+  }
+
+  return {
+    completedCount,
+    requiredCount: rules.length,
+    complete: missingLabels.length === 0,
+    missingLabels,
+  };
+}
+
+/** Menormalkan objek checklist SPJ agar hanya memuat kunci resmi bertipe boolean. */
+export function normalizeSpjChecklist(raw: unknown): SpjChecklist {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return {};
+  }
+  const src = raw as Record<string, unknown>;
+  const keys: readonly SpjChecklistKey[] = [
+    "has_priced_receipt",
+    "has_blank_receipt",
+    "has_store_stamp_header",
+    "has_gps_activity_photo",
+    "has_gps_item_photo",
+    "has_gps_usage_photo",
+    "has_pkp_or_non_pkp_letter",
+    "has_courier_tracking_photo",
+    "has_online_invoice",
+  ];
+  const out: SpjChecklist = {};
+  for (const k of keys) {
+    out[k] = src[k] === true;
+  }
+  return out;
+}
 
 export const disbursementMethods: readonly DisbursementMethod[] = [
   "PENGAJUAN_DANA",

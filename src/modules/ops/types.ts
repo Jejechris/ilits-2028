@@ -21,6 +21,11 @@ export type StakeholderConfirmationStatus =
   | "DIHUBUNGI"
   | "TERKONFIRMASI"
   | "BERHALANGAN";
+export type StakeholderContactStatus =
+  | "BELUM_DIHUBUNGI"
+  | "DIHUBUNGI"
+  | "KONFIRMASI_HADIR"
+  | "PERLU_BACKUP";
 export type AssistanceMode = "ONLINE" | "OFFLINE";
 export type AssistanceStatus = "BELUM" | "TERJADWAL" | "SELESAI";
 export type OpsEntity = "FORDA" | "PERMIT" | "SPONSOR" | "VENUE" | "STAKEHOLDER" | "ASSISTANCE";
@@ -88,12 +93,18 @@ export interface VenueAllocation {
   id: string;
   faculty_code: string;
   department_name: string;
+  hmd_name?: string | null;
+  study_programs?: string[];
   sub_event_type: VenueSubEventType;
   primary_room: string;
   backup_room: string | null;
   capacity: number;
+  max_group_capacity?: number;
   can_enter_lab: boolean;
   requires_ppe: boolean;
+  toa_available?: boolean;
+  maps_url?: string | null;
+  red_zone_notes?: string | null;
   lab_sop_notes: string | null;
   survey_status: VenueSurveyStatus;
   surveyed_at: string | null;
@@ -109,6 +120,12 @@ export interface StakeholderEntry {
   department_or_org: string;
   sub_event_type: StakeholderSubEventType;
   confirmation_status: StakeholderConfirmationStatus;
+  contact_status?: StakeholderContactStatus;
+  invitation_letter_url?: string | null;
+  material_ppt_url?: string | null;
+  backup_speaker_available?: boolean;
+  prepost_quiz_url?: string | null;
+  quiz_ready?: boolean;
   notes: string | null;
   updated_by: string | null;
   updated_at: string;
@@ -371,6 +388,20 @@ export const stakeholderConfirmationLabels: Record<StakeholderConfirmationStatus
   BERHALANGAN: "Berhalangan",
 };
 
+export const stakeholderContactOrder: readonly StakeholderContactStatus[] = [
+  "BELUM_DIHUBUNGI",
+  "DIHUBUNGI",
+  "KONFIRMASI_HADIR",
+  "PERLU_BACKUP",
+];
+
+export const stakeholderContactLabels: Record<StakeholderContactStatus, string> = {
+  BELUM_DIHUBUNGI: "Belum Dihubungi",
+  DIHUBUNGI: "Sudah Dihubungi",
+  KONFIRMASI_HADIR: "Konfirmasi Hadir",
+  PERLU_BACKUP: "Perlu Backup HMD",
+};
+
 export const assistanceStatusOrder: readonly AssistanceStatus[] = ["BELUM", "TERJADWAL", "SELESAI"];
 
 export const assistanceStatusLabels: Record<AssistanceStatus, string> = {
@@ -426,6 +457,14 @@ export function getNextDeliverableStatus(status: DeliverableStatus): Deliverable
 
 const GOOGLE_DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
 const PROOF_URL_HOSTS = new Set(["drive.google.com", "docs.google.com", "www.canva.com", "canva.com"]);
+const QUIZ_URL_HOSTS = new Set([
+  "drive.google.com",
+  "docs.google.com",
+  "www.canva.com",
+  "canva.com",
+  "forms.gle",
+  "app.wooclap.com",
+]);
 const UNSAFE_URL_CHAR_RE = /[\s|<>"']/;
 
 function isAllowedExternalUrl(raw: string, allowedHosts: ReadonlySet<string>): boolean {
@@ -456,6 +495,54 @@ export function isValidGoogleDriveUrl(raw: string): boolean {
 /** Memvalidasi tautan bukti deliverables (Google Drive, Docs, atau Canva). */
 export function isValidProofUrl(raw: string): boolean {
   return isAllowedExternalUrl(raw, PROOF_URL_HOSTS);
+}
+
+/** Memvalidasi tautan bank soal Pre/Post-Test & Wooclap/Forms opsional. */
+export function isValidQuizOrDocUrl(raw: string): boolean {
+  return isAllowedExternalUrl(raw, QUIZ_URL_HOSTS);
+}
+
+/** Memvalidasi tautan Google Maps resmi (titik kumpul gedung/departemen). */
+export function isValidGoogleMapsUrl(raw: string): boolean {
+  if (/[\r\n]/.test(raw)) return false;
+  const value = raw.trim();
+  if (!value) return true;
+  if (value.length > 500 || UNSAFE_URL_CHAR_RE.test(value)) return false;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "maps.app.goo.gl" || host === "maps.google.com") {
+      return value.toLowerCase().startsWith(`https://${host}/`);
+    }
+    if (host === "goo.gl") {
+      return parsed.pathname.toLowerCase().startsWith("/maps/");
+    }
+    if (host === "www.google.com") {
+      return parsed.pathname.toLowerCase().startsWith("/maps");
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Memecah input teks daftar program studi (dipisahkan koma/baris baru) menjadi array bersih maksimal 20 prodi. */
+export function parseStudyProgramsInput(raw: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of raw.split(/[,\r\n;]+/)) {
+    const cleaned = part.trim();
+    if (!cleaned || cleaned.length > 120) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+    if (result.length >= 20) break;
+  }
+  return result;
 }
 
 export interface OpsMetrics {

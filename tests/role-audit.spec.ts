@@ -471,6 +471,64 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               transaction_id: txSponsor,
             }),
           ]);
+          await db.query("select public.ops_venue_save($1, $2)", [
+            workspace,
+            JSON.stringify({
+              faculty_code: "FTEIC",
+              department_name: "DEMO Teknik Informatika",
+              hmd_name: "HMTC",
+              study_programs: ["S1 Teknik Informatika", "S1 Rekayasa Kecerdasan Artifisial"],
+              sub_event_type: "SAFARI_FACULTY",
+              primary_room: "DEMO Auditorium Tower 2",
+              backup_room: "IF-105",
+              capacity: 120,
+              max_group_capacity: 40,
+              can_enter_lab: true,
+              requires_ppe: false,
+              toa_available: true,
+              maps_url: "https://maps.app.goo.gl/DemoTower2Audit",
+              red_zone_notes: "Area server Lt. 3 terlarang bagi non-warga departemen.",
+              survey_status: "FIKSASI",
+            }),
+          ]);
+          await db.query("select public.ops_assistance_save($1, $2)", [
+            workspace,
+            JSON.stringify({
+              record_type: "STAKEHOLDER",
+              role_type: "DOSEN_ODL",
+              full_name_with_title: "Dr. DEMO Pemateri ODL, M.T.",
+              faculty_code: "FTEIC",
+              department_or_org: "Teknik Informatika",
+              sub_event_type: "ODL",
+              contact_status: "KONFIRMASI_HADIR",
+              invitation_letter_url: "https://drive.google.com/file/d/1DemoUndanganAudit/view",
+              material_ppt_url: "https://www.canva.com/design/DAGDemoAuditPpt/view",
+              backup_speaker_available: true,
+              prepost_quiz_url: "https://app.wooclap.com/ILITSAUDIT",
+              quiz_ready: true,
+            }),
+          ]);
+          await db.query("select public.finance_disbursement_save($1, $2)", [
+            workspace,
+            JSON.stringify({
+              sub_event_label: "Safari Faculty",
+              item_name: "DEMO Perlengkapan Audit SPJ",
+              purchase_category: "NON_PKP",
+              purchase_channel: "ONLINE",
+              spj_checklist: {
+                has_gps_activity_photo: true,
+                has_gps_item_photo: true,
+                has_courier_tracking_photo: true,
+                has_online_invoice: true,
+              },
+              disbursement_method: "REIMBURSE",
+              planned_rab_amount: "1200000",
+              requested_amount: "950000",
+              realized_amount: "950000",
+              documents_verified: true,
+              status: "SETTLED",
+            }),
+          ]);
           await db.query("select public.meeting_create($1)", [
             JSON.stringify({
               workspace_id: workspace,

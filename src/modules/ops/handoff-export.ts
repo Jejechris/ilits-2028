@@ -6,6 +6,7 @@ import {
   fordaPermitLabels,
   permitStageLabels,
   stakeholderConfirmationLabels,
+  stakeholderContactLabels,
   stakeholderRoleLabels,
   subsidyLabels,
   venueSubEventLabels,
@@ -204,26 +205,39 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
     lines.push("");
 
     if (venues.length > 0) {
-      lines.push("### Alokasi Ruangan Utama/Cadangan & Kriteria Lab");
+      lines.push("### Alokasi Ruangan Utama/Cadangan, Red Zone Lab, & Ketersediaan TOA (40 Departemen)");
       lines.push("");
-      lines.push("| Fakultas | Departemen | Sub-Event | Ruang Utama | Ruang Cadangan | Kapasitas | Masuk Lab | Wajib APD | Status Survei | SOP Lab |");
-      lines.push("| --- | --- | --- | --- | --- | ---: | --- | --- | --- | --- |");
+      lines.push("| Fakultas | Departemen & HMD | Prodi | Sub-Event | Ruang Utama / Cadangan | Kapasitas / Kloter | Lab / APD / TOA | Red Zone | Maps | Status Survei | SOP Lab |");
+      lines.push("| --- | --- | --- | --- | --- | ---: | --- | --- | --- | --- | --- |");
       for (const v of venues) {
+        const deptLabel = v.hmd_name ? `${v.department_name} (${v.hmd_name})` : v.department_name;
+        const prodiText = v.study_programs && v.study_programs.length > 0 ? v.study_programs.join(", ") : "—";
+        const roomText = v.backup_room ? `${v.primary_room} / Cad: ${v.backup_room}` : v.primary_room;
+        const capText = `${v.capacity} (maks ${v.max_group_capacity ?? 50}/kloter)`;
+        const flagsText = `Lab:${v.can_enter_lab ? "Ya" : "Tidak"}, APD:${v.requires_ppe ? "Ya" : "Tidak"}, TOA:${v.toa_available ? "Ada HMD" : "Perlu LTE"}`;
         lines.push(
-          `| ${sanitizeCell(v.faculty_code)} | ${sanitizeCell(v.department_name)} | ${venueSubEventLabels[v.sub_event_type]} | ${sanitizeCell(v.primary_room)} | ${sanitizeCell(v.backup_room)} | ${v.capacity} | ${v.can_enter_lab ? "Ya" : "Tidak"} | ${v.requires_ppe ? "Ya" : "Tidak"} | ${venueSurveyLabels[v.survey_status]} | ${sanitizeCell(v.lab_sop_notes)} |`,
+          `| ${sanitizeCell(v.faculty_code)} | ${sanitizeCell(deptLabel)} | ${sanitizeCell(prodiText)} | ${venueSubEventLabels[v.sub_event_type]} | ${sanitizeCell(roomText)} | ${capText} | ${flagsText} | ${sanitizeCell(v.red_zone_notes)} | ${sanitizeCell(v.maps_url)} | ${venueSurveyLabels[v.survey_status]} | ${sanitizeCell(v.lab_sop_notes)} |`,
         );
       }
       lines.push("");
     }
 
     if (stakeholders.length > 0) {
-      lines.push("### Direktori Stakeholder Resmi (Dekan, Dosen ODL, HMD/BEM-F)");
+      lines.push("### Direktori Stakeholder Resmi & Kesiapan Materi ODL (Dekan, Dosen ODL, HMD/BEM-F)");
       lines.push("");
-      lines.push("| Peran | Nama Lengkap & Gelar | Fakultas | Departemen / Lembaga | Konfirmasi |");
-      lines.push("| --- | --- | --- | --- | --- |");
+      lines.push("| Peran | Nama Lengkap & Gelar | Fakultas | Departemen / Lembaga | Status Kontak | Backup HMD | Surat Undangan | PPT Materi | Pre/Post-Test |");
+      lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
       for (const st of stakeholders) {
+        const contactLabel = st.contact_status
+          ? stakeholderContactLabels[st.contact_status]
+          : stakeholderConfirmationLabels[st.confirmation_status];
+        const quizLabel = st.quiz_ready
+          ? `Siap${st.prepost_quiz_url ? ` (${sanitizeCell(st.prepost_quiz_url)})` : ""}`
+          : st.prepost_quiz_url
+            ? `Draf (${sanitizeCell(st.prepost_quiz_url)})`
+            : "Belum";
         lines.push(
-          `| ${stakeholderRoleLabels[st.role_type]} | ${sanitizeCell(st.full_name_with_title)} | ${sanitizeCell(st.faculty_code)} | ${sanitizeCell(st.department_or_org)} | ${stakeholderConfirmationLabels[st.confirmation_status]} |`,
+          `| ${stakeholderRoleLabels[st.role_type]} | ${sanitizeCell(st.full_name_with_title)} | ${sanitizeCell(st.faculty_code)} | ${sanitizeCell(st.department_or_org)} | ${contactLabel} | ${st.backup_speaker_available ? "Tersedia" : "Belum"} | ${sanitizeCell(st.invitation_letter_url)} | ${sanitizeCell(st.material_ppt_url)} | ${quizLabel} |`,
         );
       }
       lines.push("");
@@ -291,6 +305,14 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   if (unapprovedForda > 0) openItems.push(`Follow up izin sekolah pada ${unapprovedForda} Forda/daerah.`);
   const unfixedVenues = venues.filter((item) => item.survey_status !== "FIKSASI").length;
   if (unfixedVenues > 0) openItems.push(`Fiksasi survei lapangan pada ${unfixedVenues} ruangan/lab departemen yang belum final.`);
+  const needToaVenues = venues.filter((item) => item.toa_available === false).length;
+  if (needToaVenues > 0) openItems.push(`Ajukan request TOA ke OPR-LTE untuk ${needToaVenues} departemen yang tidak menyediakan TOA mandiri.`);
+  const unreadyOdlSpeakers = stakeholders.filter(
+    (item) => item.role_type === "DOSEN_ODL" && (!item.material_ppt_url || !item.quiz_ready),
+  ).length;
+  if (unreadyOdlSpeakers > 0) {
+    openItems.push(`Lengkapi PPT materi dan bank soal Pre/Post-Test untuk ${unreadyOdlSpeakers} pemateri ODL.`);
+  }
   const incompleteAssistance = assistanceSessions.filter((item) => item.status !== "SELESAI" || !item.quorum_met).length;
   if (incompleteAssistance > 0) openItems.push(`Tuntaskan ${incompleteAssistance} sesi asistensi HMD/BEM-F beserta kuorum 1 Staffli + 5 PIC.`);
   if (requestsSummary && reqPending > 0) {

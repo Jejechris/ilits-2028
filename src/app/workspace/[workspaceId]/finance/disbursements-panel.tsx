@@ -7,16 +7,24 @@ import {
   disbursementMethods,
   disbursementStatusLabels,
   disbursementStatuses,
+  evaluateSpjChecklist,
   isValidFinanceDocUrl,
+  normalizeSpjChecklist,
   purchaseCategoryLabels,
   purchaseCategories,
+  purchaseChannelLabels,
+  purchaseChannels,
   rupiah,
+  spjChecklistRulesByChannel,
   type Budget,
   type DisbursementListResponse,
   type DisbursementMethod,
   type DisbursementStatus,
   type FundDisbursementItem,
   type PurchaseCategory,
+  type PurchaseChannel,
+  type SpjChecklist,
+  type SpjChecklistKey,
 } from "@/modules/finance/types";
 
 interface DisbursementsPanelProps {
@@ -59,6 +67,8 @@ export function DisbursementsPanel({
   const [subEventLabel, setSubEventLabel] = useState("");
   const [itemName, setItemName] = useState("");
   const [purchaseCategory, setPurchaseCategory] = useState<PurchaseCategory>("VENDOR");
+  const [purchaseChannel, setPurchaseChannel] = useState<PurchaseChannel>("OFFLINE");
+  const [spjChecklist, setSpjChecklist] = useState<SpjChecklist>({});
   const [disbursementMethod, setDisbursementMethod] = useState<DisbursementMethod>("PENGAJUAN_DANA");
   const [plannedRabAmount, setPlannedRabAmount] = useState("");
   const [requestedAmount, setRequestedAmount] = useState("");
@@ -96,6 +106,25 @@ export function DisbursementsPanel({
   }, [data.items, statusFilter, subEventFilter]);
 
   const availableStatuses = admin ? disbursementStatuses : NON_ADMIN_STATUSES;
+  const activeChannelRules = spjChecklistRulesByChannel[purchaseChannel];
+  const formSpjEval = useMemo(
+    () => evaluateSpjChecklist(purchaseChannel, spjChecklist),
+    [purchaseChannel, spjChecklist],
+  );
+
+  function toggleChecklistKey(key: SpjChecklistKey) {
+    setSpjChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  function markAllChannelChecklist(checked: boolean) {
+    setSpjChecklist((prev) => {
+      const next: SpjChecklist = { ...prev };
+      for (const rule of spjChecklistRulesByChannel[purchaseChannel]) {
+        next[rule.key] = checked;
+      }
+      return next;
+    });
+  }
 
   function resetForm() {
     setEditingId(null);
@@ -103,6 +132,8 @@ export function DisbursementsPanel({
     setSubEventLabel("");
     setItemName("");
     setPurchaseCategory("VENDOR");
+    setPurchaseChannel("OFFLINE");
+    setSpjChecklist({});
     setDisbursementMethod("PENGAJUAN_DANA");
     setPlannedRabAmount("");
     setRequestedAmount("");
@@ -130,6 +161,8 @@ export function DisbursementsPanel({
     setSubEventLabel(item.sub_event_label);
     setItemName(item.item_name);
     setPurchaseCategory(item.purchase_category);
+    setPurchaseChannel(item.purchase_channel ?? "OFFLINE");
+    setSpjChecklist(normalizeSpjChecklist(item.spj_checklist));
     setDisbursementMethod(item.disbursement_method);
     setPlannedRabAmount(item.planned_rab_amount);
     setRequestedAmount(item.requested_amount);
@@ -193,6 +226,12 @@ export function DisbursementsPanel({
       setFormError("Tautan folder SPJ harus menggunakan HTTPS Google Drive, Google Docs, atau Canva.");
       return;
     }
+    if ((status === "VERIFIED" || status === "SETTLED") && !formSpjEval.complete) {
+      setFormError(
+        `Status ${disbursementStatusLabels[status]} membutuhkan kelengkapan checklist SPJ (${purchaseChannel}) 100%. Kurang: ${formSpjEval.missingLabels.join("; ")}.`,
+      );
+      return;
+    }
 
     setSaving(true);
     try {
@@ -206,6 +245,8 @@ export function DisbursementsPanel({
           subEventLabel: subEventLabel.trim(),
           itemName: itemName.trim(),
           purchaseCategory,
+          purchaseChannel,
+          spjChecklist,
           disbursementMethod,
           plannedRabAmount: plannedRabAmount.trim() || "0",
           requestedAmount: requestedAmount.trim(),
@@ -261,6 +302,8 @@ export function DisbursementsPanel({
           subEventLabel: item.sub_event_label,
           itemName: item.item_name,
           purchaseCategory: item.purchase_category,
+          purchaseChannel: item.purchase_channel ?? "OFFLINE",
+          spjChecklist: normalizeSpjChecklist(item.spj_checklist),
           disbursementMethod: item.disbursement_method,
           plannedRabAmount: item.planned_rab_amount,
           requestedAmount: item.requested_amount,
@@ -478,6 +521,19 @@ export function DisbursementsPanel({
             </div>
 
             <div className="finance-field">
+              <label htmlFor="disb-channel">Kanal Pembelian (Aturan SPJ)</label>
+              <select
+                id="disb-channel"
+                value={purchaseChannel}
+                onChange={(e) => setPurchaseChannel(e.target.value as PurchaseChannel)}
+              >
+                {purchaseChannels.map((ch) => (
+                  <option key={ch} value={ch}>{purchaseChannelLabels[ch]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="finance-field">
               <label htmlFor="disb-method">Metode Pencairan</label>
               <select
                 id="disb-method"
@@ -609,6 +665,57 @@ export function DisbursementsPanel({
             </div>
           </div>
 
+          <fieldset className="finance-spj-box">
+            <div className="finance-spj-head">
+              <div>
+                <legend>
+                  Audit Checklist Berkas SPJ — {purchaseChannel === "ONLINE" ? "Pembelian Online" : "Pembelian Offline"}
+                </legend>
+                <p className="field-hint">
+                  Wajib lengkap 100% sebelum status dinaikkan ke <strong>Terverifikasi</strong> atau <strong>SPJ Tuntas</strong>.
+                </p>
+              </div>
+              <div className="finance-spj-head-right">
+                <span
+                  className="finance-meter-badge"
+                  data-state={formSpjEval.complete ? "safe" : "warn"}
+                >
+                  {formSpjEval.completedCount}/{formSpjEval.requiredCount} syarat
+                </span>
+                <button
+                  type="button"
+                  className="secondary finance-spj-toggle-all"
+                  onClick={() => markAllChannelChecklist(!formSpjEval.complete)}
+                >
+                  {formSpjEval.complete ? "Kosongkan Checklist" : "Tandai Semua Lengkap"}
+                </button>
+              </div>
+            </div>
+
+            <div className="finance-spj-grid">
+              {activeChannelRules.map((rule) => {
+                const checked = spjChecklist[rule.key] === true;
+                return (
+                  <label
+                    key={rule.key}
+                    className="finance-spj-item"
+                    data-checked={checked ? "true" : "false"}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleChecklistKey(rule.key)}
+                    />
+                    <span>
+                      <strong>{rule.label}</strong>
+                      <small>{rule.hint}</small>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
           {admin && (
             <label className="finance-check">
               <input
@@ -692,6 +799,8 @@ export function DisbursementsPanel({
             const over = isNegativeAmount(item.variance_amount);
             const busy = busyId === item.id;
             const canEdit = admin || !["SETTLED", "REJECTED"].includes(item.status);
+            const itemChannel = item.purchase_channel ?? "OFFLINE";
+            const itemSpj = evaluateSpjChecklist(itemChannel, item.spj_checklist);
             return (
               <li key={item.id} className="ledger-entry finance-disb-card">
                 <div className="finance-disb-card-top">
@@ -699,6 +808,21 @@ export function DisbursementsPanel({
                     <code className="finance-disb-code">{item.submission_code}</code>
                     <span className="finance-disb-status" data-status={item.status}>
                       {disbursementStatusLabels[item.status]}
+                    </span>
+                    <span className="finance-disb-chip">
+                      {itemChannel === "ONLINE" ? "Online" : "Offline"}
+                    </span>
+                    <span
+                      className="finance-meter-badge"
+                      data-state={itemSpj.complete ? "safe" : "warn"}
+                      title={
+                        itemSpj.complete
+                          ? "Seluruh syarat berkas SPJ lengkap"
+                          : `Belum lengkap: ${itemSpj.missingLabels.join(", ")}`
+                      }
+                    >
+                      SPJ {itemSpj.completedCount}/{itemSpj.requiredCount}
+                      {itemSpj.complete ? " ✓" : ""}
                     </span>
                     <span className="finance-disb-chip">{purchaseCategoryLabels[item.purchase_category]}</span>
                     <span className="finance-disb-chip">{disbursementMethodLabels[item.disbursement_method]}</span>
@@ -747,6 +871,12 @@ export function DisbursementsPanel({
                   </div>
                 </dl>
 
+                {!itemSpj.complete && item.status !== "REJECTED" && (
+                  <p className="finance-spj-missing-note">
+                    Syarat SPJ ({itemChannel}) kurang {itemSpj.missingLabels.length}: {itemSpj.missingLabels.join(" · ")}
+                  </p>
+                )}
+
                 {item.notes && <p className="field-hint">{item.notes}</p>}
 
                 <div className="finance-disb-card-actions">
@@ -781,7 +911,12 @@ export function DisbursementsPanel({
                     <button
                       type="button"
                       className="primary"
-                      disabled={busy}
+                      disabled={busy || !itemSpj.complete}
+                      title={
+                        itemSpj.complete
+                          ? "Verifikasi berkas dan lanjutkan pencairan"
+                          : "Lengkapi seluruh checklist SPJ di tombol Ubah / Isi SPJ terlebih dahulu"
+                      }
                       onClick={() =>
                         void quickUpdateItem(
                           item,
@@ -815,7 +950,12 @@ export function DisbursementsPanel({
                     <button
                       type="button"
                       className="primary"
-                      disabled={busy}
+                      disabled={busy || !itemSpj.complete}
+                      title={
+                        itemSpj.complete
+                          ? "Tandai SPJ Tuntas (Settled)"
+                          : "Lengkapi seluruh checklist SPJ di tombol Ubah / Isi SPJ sebelum menuntaskan SPJ"
+                      }
                       onClick={() =>
                         void quickUpdateItem(
                           item,

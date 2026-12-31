@@ -1,6 +1,7 @@
 import {
   disbursementMethodLabels,
   disbursementStatusLabels,
+  evaluateSpjChecklist,
   kindLabels,
   purchaseCategoryLabels,
   statusLabels,
@@ -134,6 +135,7 @@ export function buildLpjCsv(
         "Sub-Event / Unit",
         "Nama Item",
         "Kategori Pembelian",
+        "Kanal Pembelian",
         "Metode Pencairan",
         "RAB Pesimis (IDR)",
         "Diajukan (IDR)",
@@ -142,16 +144,23 @@ export function buildLpjCsv(
         "Tanggal Butuh",
         "Tenggat SPJ",
         "Status",
+        "Kelengkapan SPJ",
         "Berkas Terverifikasi",
         "Tautan MoU Drive",
         "Tautan Folder SPJ Drive",
       ]),
-      ...disbursements.items.map((item) =>
-        csvRow([
+      ...disbursements.items.map((item) => {
+        const channel = item.purchase_channel ?? "OFFLINE";
+        const spjEval = evaluateSpjChecklist(channel, item.spj_checklist);
+        const spjLabel = spjEval.complete
+          ? `Lengkap (${spjEval.completedCount}/${spjEval.requiredCount})`
+          : `Belum Lengkap (${spjEval.completedCount}/${spjEval.requiredCount}: kurang ${spjEval.missingLabels.join("; ")})`;
+        return csvRow([
           item.submission_code,
           item.sub_event_label,
           item.item_name,
           purchaseCategoryLabels[item.purchase_category],
+          channel,
           disbursementMethodLabels[item.disbursement_method],
           item.planned_rab_amount,
           item.requested_amount,
@@ -160,11 +169,12 @@ export function buildLpjCsv(
           item.needed_on_date ?? "",
           item.spj_due_date ?? "",
           disbursementStatusLabels[item.status],
+          spjLabel,
           item.documents_verified ? "Ya" : "Belum",
           item.mou_drive_url ?? "",
           item.spj_folder_drive_url ?? "",
-        ]),
-      ),
+        ]);
+      }),
     );
   }
 

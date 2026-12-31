@@ -260,7 +260,7 @@ export function OpsClient({
 
   async function saveEntity(
     entity: OpsEntity,
-    input: Record<string, string | number | boolean | null>,
+    input: Record<string, string | number | boolean | string[] | null>,
     key: string,
     okText: string,
   ) {
