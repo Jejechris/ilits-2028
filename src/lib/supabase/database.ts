@@ -283,10 +283,12 @@ export interface Database {
       event_hub_write: {
         Args: {
           p_workspace: string; p_event: string; p_command: EventCommand;
-          p_input: Record<string, string | boolean | number>; p_request: string;
+          p_input: Record<string, unknown>; p_request: string;
         };
         Returns: string;
       };
+      event_kpi_save: { Args: { p_workspace: string; p_event: string; p_input: Record<string, unknown> }; Returns: string };
+      event_qc_save: { Args: { p_workspace: string; p_event: string; p_input: Record<string, unknown> }; Returns: string };
       vip_list: { Args: { p_workspace: string; p_sub_event: string }; Returns: VipTracker[] };
       vip_save: { Args: { p_workspace: string; p_sub_event: string; p_input: Record<string, string | null> }; Returns: string };
       workspace_personal_create: { Args: { p_name: string }; Returns: string };

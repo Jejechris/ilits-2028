@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RouteLink } from "@/components/route-link";
 import { applyDelayToRundown } from "@/modules/event/rundown-utils";
-import { jakartaDateTime, type EventScope, type RundownItem } from "@/modules/events/types";
+import {
+  jakartaDateTime,
+  jukjukDivisionLabels,
+  jukjukDivisions,
+  type EventScope,
+  type JukjukDivision,
+  type RundownItem,
+} from "@/modules/events/types";
 
 const DELAY_PRESETS = [-15, 0, 15, 30, 45, 60] as const;
 
@@ -28,6 +35,8 @@ export function RundownBoard({
   editPanels: Record<string, ReactNode>;
 }) {
   const [delayMinutes, setDelayMinutes] = useState<number>(0);
+  const [selectedDivision, setSelectedDivision] = useState<JukjukDivision | "ALL">("ALL");
+  const [selectedRotation, setSelectedRotation] = useState<string>("ALL");
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -40,8 +49,50 @@ export function RundownBoard({
     };
   }, []);
 
+  const rotationGroups = useMemo(() => {
+    const groups = new Set<string>();
+    for (const item of items) {
+      if (item.rotation_group?.trim()) groups.add(item.rotation_group.trim());
+    }
+    return [...groups].sort((a, b) => a.localeCompare(b, "id"));
+  }, [items]);
+
+  const divisionCounts = useMemo(() => {
+    const counts: Record<JukjukDivision, number> = {
+      MC: 0,
+      SCREEN: 0,
+      LTE: 0,
+      SFS: 0,
+      PR: 0,
+      DAMEN: 0,
+      MS: 0,
+      MEDIC: 0,
+      CONSUM: 0,
+    };
+    for (const item of items) {
+      const map = item.division_assignments ?? {};
+      for (const div of jukjukDivisions) {
+        if (map[div]?.trim()) counts[div] += 1;
+      }
+    }
+    return counts;
+  }, [items]);
+
+  const visibleItems = useMemo(() => {
+    return items.filter((item) => {
+      if (selectedRotation !== "ALL" && (item.rotation_group?.trim() ?? "") !== selectedRotation) {
+        return false;
+      }
+      if (selectedDivision !== "ALL") {
+        const text = item.division_assignments?.[selectedDivision]?.trim();
+        if (!text) return false;
+      }
+      return true;
+    });
+  }, [items, selectedDivision, selectedRotation]);
+
   const shiftedRows = useMemo(() => {
-    const rows = items.map((item) => ({
+    const rows = visibleItems.map((item) => ({
       id: item.id,
       start: item.start,
       end: item.end,
@@ -49,7 +100,7 @@ export function RundownBoard({
       location: item.station,
     }));
     return applyDelayToRundown(rows, delayMinutes);
-  }, [items, delayMinutes]);
+  }, [visibleItems, delayMinutes]);
 
   const shiftedById = useMemo(
     () => new Map(shiftedRows.map((row) => [row.id, row])),
@@ -59,11 +110,12 @@ export function RundownBoard({
   async function copyAlertSnippet() {
     if (!delayMinutes || !shiftedRows.length) return;
     const direction = delayMinutes > 0 ? `mundur ${delayMinutes} menit` : `maju ${Math.abs(delayMinutes)} menit`;
+    const divSuffix = selectedDivision !== "ALL" ? ` · Divisi ${selectedDivision}` : "";
     const previewLines = shiftedRows
       .slice(0, 5)
       .map((row) => `- ${localDateTime(row.start)} WIB · ${row.title}${row.location ? ` (${row.location})` : ""}`)
       .join("\n");
-    const text = `[UPDATE RUNDOWN · ${eventName}]\nJadwal disesuaikan ${direction}:\n${previewLines}`;
+    const text = `[UPDATE RUNDOWN · ${eventName}${divSuffix}]\nJadwal disesuaikan ${direction}:\n${previewLines}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -81,7 +133,7 @@ export function RundownBoard({
 
   return (
     <>
-      <div className="delay-bar" role="region" aria-label="Simulasi geser jadwal rundown">
+      <div className="delay-bar" role="region" aria-label="Simulasi geser jadwal rundown dan filter Jukjuk">
         <div className="delay-bar-head">
           <div>
             <strong>Simulasi geser rundown (WIB)</strong>
@@ -109,6 +161,61 @@ export function RundownBoard({
           </div>
         </div>
 
+        {/* Filter Chip Tampilan Jukjuk per Divisi (Mode HP Lapangan) */}
+        <div className="jukjuk-filter-strip">
+          <span className="jukjuk-filter-label">Tampilan Jukjuk per Divisi</span>
+          <div className="delay-pills" role="group" aria-label="Filter Jukjuk per divisi">
+            <button
+              type="button"
+              className="jukjuk-chip"
+              aria-pressed={selectedDivision === "ALL"}
+              onClick={() => setSelectedDivision("ALL")}
+            >
+              Semua ({items.length})
+            </button>
+            {jukjukDivisions.map((div) => (
+              <button
+                key={div}
+                type="button"
+                className="jukjuk-chip"
+                aria-pressed={selectedDivision === div}
+                title={jukjukDivisionLabels[div]}
+                onClick={() => setSelectedDivision(div)}
+              >
+                {div} {divisionCounts[div] > 0 ? `(${divisionCounts[div]})` : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Filter Grup Rotasi Paralel (Safari Faculty) */}
+        {rotationGroups.length > 0 && (
+          <div className="jukjuk-filter-strip">
+            <span className="jukjuk-filter-label">Mode Rotasi Paralel</span>
+            <div className="delay-pills" role="group" aria-label="Filter grup rotasi paralel">
+              <button
+                type="button"
+                className="jukjuk-chip"
+                aria-pressed={selectedRotation === "ALL"}
+                onClick={() => setSelectedRotation("ALL")}
+              >
+                Semua Kloter
+              </button>
+              {rotationGroups.map((group) => (
+                <button
+                  key={group}
+                  type="button"
+                  className="jukjuk-chip"
+                  aria-pressed={selectedRotation === group}
+                  onClick={() => setSelectedRotation(group)}
+                >
+                  {group}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {delayMinutes !== 0 && (
           <div className="delay-alert-strip" role="status">
             <span>
@@ -126,35 +233,70 @@ export function RundownBoard({
         )}
       </div>
 
-      <ol className="team-list event-list">
-        {items.map((item) => {
-          const shifted = shiftedById.get(item.id);
-          const displayStart = shifted?.start ?? item.start;
-          const displayEnd = shifted?.end ?? item.end;
-          return (
-            <li key={item.id} className="event-plan-row">
-              <div className="event-agenda-time">
-                <time
-                  dateTime={`${displayStart}:00+07:00`}
-                  className={delayMinutes !== 0 ? "event-time-shifted" : undefined}
-                >
-                  {localDateTime(displayStart)}
-                </time>
-                {displayEnd && <span>Selesai {localDateTime(displayEnd)}</span>}
-                {delayMinutes !== 0 && (
-                  <span className="event-time-origin">Awal {localDateTime(item.start)}</span>
-                )}
-              </div>
-              <div>
-                <h3>{item.title}</h3>
-                {item.station && <p className="team-muted">{item.station}</p>}
-                {item.note && <p>{item.note}</p>}
-                {editPanels[item.id] ?? null}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      {visibleItems.length === 0 ? (
+        <div className="vip-empty-box">
+          <strong>Belum ada instruksi Jukjuk untuk filter ini</strong>
+          <p className="team-muted">
+            Pilih &ldquo;Semua&rdquo; atau tambahkan instruksi divisi {selectedDivision !== "ALL" ? selectedDivision : ""} pada editor agenda rundown.
+          </p>
+        </div>
+      ) : (
+        <ol className="team-list event-list">
+          {visibleItems.map((item) => {
+            const shifted = shiftedById.get(item.id);
+            const displayStart = shifted?.start ?? item.start;
+            const displayEnd = shifted?.end ?? item.end;
+            const assignments = item.division_assignments ?? {};
+            const populatedDivisions = jukjukDivisions.filter((div) => Boolean(assignments[div]?.trim()));
+            return (
+              <li key={item.id} className="event-plan-row">
+                <div className="event-agenda-time">
+                  <time
+                    dateTime={`${displayStart}:00+07:00`}
+                    className={delayMinutes !== 0 ? "event-time-shifted" : undefined}
+                  >
+                    {localDateTime(displayStart)}
+                  </time>
+                  {displayEnd && <span>Selesai {localDateTime(displayEnd)}</span>}
+                  {delayMinutes !== 0 && (
+                    <span className="event-time-origin">Awal {localDateTime(item.start)}</span>
+                  )}
+                  {item.rotation_group && (
+                    <span className="jukjuk-rotation-pill">{item.rotation_group}</span>
+                  )}
+                </div>
+                <div className="jukjuk-slot-body">
+                  <h3>{item.title}</h3>
+                  {item.station && <p className="team-muted">{item.station}</p>}
+                  {item.note && <p>{item.note}</p>}
+
+                  {selectedDivision !== "ALL" ? (
+                    <div className="jukjuk-focus-callout">
+                      <span className="jukjuk-div-tag" data-active="true">
+                        {selectedDivision} · {jukjukDivisionLabels[selectedDivision]}
+                      </span>
+                      <p>{assignments[selectedDivision]}</p>
+                    </div>
+                  ) : (
+                    populatedDivisions.length > 0 && (
+                      <dl className="jukjuk-matrix-grid" aria-label="Instruksi simultan lintas divisi">
+                        {populatedDivisions.map((div) => (
+                          <div key={div} className="jukjuk-matrix-cell">
+                            <dt>{div}</dt>
+                            <dd>{assignments[div]}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )
+                  )}
+
+                  {editPanels[item.id] ?? null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </>
   );
 }

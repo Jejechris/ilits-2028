@@ -122,6 +122,26 @@ export interface OrgPerformanceReport {
     tasks_done: number;
     avg_task_progress: number;
   };
+  kpi_scorecard?: {
+    total_indicators: number;
+    on_target_count: number;
+    weighted_achievement_pct: number;
+    by_sub_event: Array<{
+      workspace_id: string;
+      workspace_name: string;
+      sub_event_id: string;
+      sub_event_name: string;
+      indicator_count: number;
+      total_weight_pct: number;
+      weighted_achievement_pct: number;
+    }>;
+  };
+  qc_summary?: {
+    total_items: number;
+    layak_count: number;
+    rusak_ringan_count: number;
+    tidak_layak_count: number;
+  };
   permits: {
     total: number;
     issued: number;

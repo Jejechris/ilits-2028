@@ -6,8 +6,10 @@ import { can, positionLabels } from "@/modules/access/policy";
 import { requireItsSession, requireWorkspace } from "@/modules/access/server";
 import { getJakartaCountdown } from "@/modules/event/rundown-utils";
 import { buildEventFieldSnapshot } from "@/modules/events/offline-cache";
+import { computeWeightedKpiSummary } from "@/modules/events/types";
 import { EventDisclosure } from "./disclosure";
 import { EventForm } from "./event-form";
+import { KpiScorecardSection, LogisticsQcSection } from "./kpi-qc-panels";
 import { EventOfflineSync } from "./offline-sync";
 import { Progress } from "./progress";
 import { Rundown, Stations } from "./plan";
@@ -16,9 +18,11 @@ import "./event.css";
 
 const tabs = [
   { id: "progres", label: "Progres tugas" },
-  { id: "rundown", label: "Rundown" },
+  { id: "rundown", label: "Rundown & Jukjuk" },
   { id: "pos", label: "Pos lapangan" },
   { id: "vip", label: "VIP & Tamu" },
+  { id: "kpi", label: "KPI Capaian" },
+  { id: "qc", label: "QC Logistik" },
 ] as const;
 
 const eventDateFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -54,6 +58,9 @@ export default async function EventPage({ params, searchParams }: {
   const complete = detail?.tasks.filter(({ progress }) => progress === 100).length ?? 0;
   const ready = detail?.stations.filter((station) => station.ready).length ?? 0;
   const pending = detail?.tasks.filter((task) => task.history.some(({ status }) => status === "PENDING")).length ?? 0;
+  const kpis = detail?.kpis ?? [];
+  const qcLogs = detail?.qc_logs ?? [];
+  const kpiSummary = computeWeightedKpiSummary(kpis);
   const countdown = event.data.event_date ? getJakartaCountdown(event.data.event_date) : null;
 
   return (
@@ -116,13 +123,15 @@ export default async function EventPage({ params, searchParams }: {
         <div><dt>Tugas selesai</dt><dd>{complete}/{detail.tasks.length}</dd></div>
         <div><dt>Pos siap</dt><dd>{ready}/{detail.stations.length}</dd></div>
         <div data-alert={pending > 0 ? "true" : undefined}><dt>Menunggu tinjauan</dt><dd>{pending}</dd></div>
-        <div><dt>Tamu VIP</dt><dd>{vips.length}</dd></div>
+        <div><dt>KPI Berbobot</dt><dd>{kpis.length > 0 ? `${kpiSummary.weightedAchievementPct.toFixed(0)}%` : `${vips.length} VIP`}</dd></div>
       </dl>}
       <ViewNav label="Event Hub" current={tab} views={tabs} />
       {detail ? (
         tab === "rundown" ? <Rundown scope={scope} eventName={event.data.name} detail={detail} admin={admin} opened={open} /> :
         tab === "pos" ? <Stations scope={scope} detail={detail} admin={admin} opened={open} /> :
         tab === "vip" ? <VipSection scope={scope} vips={vips} admin={admin} opened={open} /> :
+        tab === "kpi" ? <KpiScorecardSection scope={scope} kpis={kpis} admin={admin} /> :
+        tab === "qc" ? <LogisticsQcSection scope={scope} logs={qcLogs} admin={admin} /> :
         <Progress scope={scope} detail={detail} admin={admin} opened={open} />
       ) : <p role="alert" className="error">Event Hub belum dapat dimuat. Muat ulang halaman.</p>}
     </main>

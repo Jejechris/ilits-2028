@@ -1963,3 +1963,117 @@ test("Migrasi 29: Matriks Ruangan/Lab 39 Departemen, Direktori Stakeholder, & As
     JSON.stringify({ action: "DELETE", id: venueId }),
   ]);
 });
+
+test("Migrasi 30: Jukjuk role-matrix lintas divisi, KPI Scorecard berbobot, & QC barang pinjaman terintegrasi ke Reports", async () => {
+  const { workspace, first, admin, kasubdiv, staff } = await setup();
+
+  // 1. Simpan rundown dengan division_assignments (MC/LTE/SFS) & rotation_group
+  const rdId = (await asUser(kasubdiv, "select public.event_hub_write($1, $2, 'RUNDOWN_SAVE', $3, $4) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      title: "DEMO Sesi Safari Kloter A",
+      start: "2027-01-15T09:00",
+      end: "2027-01-15T10:00",
+      rotation_group: "Kloter A · FTEIC",
+      division_assignments: {
+        MC: "Arahkan rombongan ke Tower 2",
+        LTE: "Siapkan 2 mic wireless & HT ch 2",
+        MEDIC: "Standby kotak P3K di lobi",
+      },
+    }),
+    randomUUID(),
+  ])) as string;
+  expect(rdId).toBeTruthy();
+
+  // 2. KPI Sub-Event: STAFF biasa ditolak 42501, KASUBDIV ke atas berhasil
+  await expect(
+    asUser(staff, "select public.event_kpi_save($1, $2, $3) as result", [
+      workspace,
+      first,
+      JSON.stringify({
+        indicator_name: "DEMO Percobaan Staff",
+        weight_pct: 50,
+        target_value: 100,
+        actual_value: 80,
+        unit_label: "peserta",
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  await asUser(kasubdiv, "select public.event_kpi_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      indicator_name: "DEMO Peserta Hadir Safari",
+      weight_pct: 60,
+      target_value: 200,
+      actual_value: 200,
+      unit_label: "peserta",
+    }),
+  ]);
+  await asUser(kasubdiv, "select public.event_kpi_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      indicator_name: "DEMO Kepuasan Peserta",
+      weight_pct: 40,
+      target_value: 100,
+      actual_value: 50,
+      unit_label: "%",
+    }),
+  ]);
+
+  // 3. Log QC Barang Pinjaman: STAFF dalam cakupan dapat mencatat, tetapi hanya KASUBDIV+ yang bisa menghapus
+  const qcId = (await asUser(staff, "select public.event_qc_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      department_or_vendor: "HMTC ITS",
+      item_name: "DEMO HT Baofeng UV-5R",
+      specification: "UHF + Headset",
+      quantity: 12,
+      condition_before: "Baterai 100%, semua unit menyala",
+      condition_after: "Kembali lengkap 12 unit",
+      feasibility_status: "LAYAK",
+      before_photo_url: "https://drive.google.com/file/d/1DemoQcBefore01/view",
+      after_photo_url: "https://drive.google.com/file/d/1DemoQcAfter01/view",
+    }),
+  ])) as string;
+  expect(qcId).toBeTruthy();
+
+  await expect(
+    asUser(staff, "select public.event_qc_save($1, $2, $3) as result", [
+      workspace,
+      first,
+      JSON.stringify({ action: "DELETE", id: qcId }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // Verifikasi event_hub_detail dan org_performance_report
+  const detail = (await asUser(admin, "select public.event_hub_detail($1, $2) as result", [workspace, first])) as {
+    rundown: Array<{ id: string; rotation_group: string | null; division_assignments: Record<string, string> }>;
+    kpis: Array<{ indicator_name: string; achievement_pct: number }>;
+    qc_logs: Array<{ id: string; feasibility_status: string }>;
+  };
+  expect(detail.rundown).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: rdId,
+        rotation_group: "Kloter A · FTEIC",
+        division_assignments: expect.objectContaining({ MC: "Arahkan rombongan ke Tower 2" }),
+      }),
+    ]),
+  );
+  expect(detail.kpis).toHaveLength(2);
+  expect(detail.qc_logs).toEqual(expect.arrayContaining([expect.objectContaining({ id: qcId, feasibility_status: "LAYAK" })]));
+
+  const report = (await asUser(admin, "select public.org_performance_report() as result", [])) as {
+    kpi_scorecard: { total_indicators: number; weighted_achievement_pct: number; on_target_count: number };
+    qc_summary: { total_items: number; layak_count: number };
+  };
+  expect(report.kpi_scorecard.total_indicators).toBe(2);
+  expect(report.kpi_scorecard.weighted_achievement_pct).toBe(80);
+  expect(report.kpi_scorecard.on_target_count).toBe(1);
+  expect(report.qc_summary).toMatchObject({ total_items: 1, layak_count: 1 });
+});

@@ -27,7 +27,17 @@ describe("offline-cache (Event Hub Field Snapshot)", () => {
       eventDate: "2027-01-10",
       detail: {
         stations: [{ id: "st-1", name: "DEMO Pintu A", location: "Graha ITS", ready: true, checked_at: null, checked_by: null }],
-        rundown: [{ id: "rd-1", title: "DEMO Pembukaan", start: "2027-01-10T08:00", end: "2027-01-10T08:30", station_id: "st-1", station: "DEMO Pintu A", note: null }],
+        rundown: [{
+          id: "rd-1",
+          title: "DEMO Pembukaan",
+          start: "2027-01-10T08:00",
+          end: "2027-01-10T08:30",
+          station_id: "st-1",
+          station: "DEMO Pintu A",
+          note: null,
+          division_assignments: { MC: "Buka acara", LTE: "Cek mic utama" },
+          rotation_group: "Kloter A · FTEIC",
+        }],
         tasks: [],
         members: [],
       },
@@ -38,6 +48,8 @@ describe("offline-cache (Event Hub Field Snapshot)", () => {
     saveEventFieldSnapshot(storage, snap1);
     expect(listEventFieldSnapshots(storage)).toHaveLength(1);
     expect(listEventFieldSnapshots(storage)[0].rundown[0].title).toBe("DEMO Pembukaan");
+    expect(listEventFieldSnapshots(storage)[0].rundown[0].division_assignments?.MC).toBe("Buka acara");
+    expect(listEventFieldSnapshots(storage)[0].rundown[0].rotation_group).toBe("Kloter A · FTEIC");
 
     // Update untuk eventId yang sama tidak menduplikasi entri
     saveEventFieldSnapshot(storage, { ...snap1, eventName: "DEMO Safari Rev 2" });

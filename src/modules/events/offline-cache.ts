@@ -1,4 +1,4 @@
-import type { EventDetail, VipTracker } from "./types";
+import type { DivisionAssignments, EventDetail, VipTracker } from "./types";
 
 export const EVENT_SNAPSHOT_STORAGE_KEY = "ilits_event_field_snapshots_v1";
 const MAX_CACHED_EVENTS = 20;
@@ -10,7 +10,15 @@ export interface EventFieldSnapshot {
   eventName: string;
   eventDate: string | null;
   savedAt: string;
-  rundown: Array<{ title: string; start: string; end: string | null; station: string | null; note: string | null }>;
+  rundown: Array<{
+    title: string;
+    start: string;
+    end: string | null;
+    station: string | null;
+    note: string | null;
+    division_assignments?: DivisionAssignments | null;
+    rotation_group?: string | null;
+  }>;
   stations: Array<{ name: string; location: string | null; ready: boolean }>;
   vips: Array<{ name: string; role: string; lo_name: string | null; location: string | null; status: VipTracker["status"] }>;
 }
@@ -39,6 +47,8 @@ export function buildEventFieldSnapshot(params: {
       end: slot.end,
       station: slot.station,
       note: slot.note,
+      division_assignments: slot.division_assignments ?? null,
+      rotation_group: slot.rotation_group ?? null,
     })),
     stations: params.detail.stations.map((station) => ({
       name: station.name,

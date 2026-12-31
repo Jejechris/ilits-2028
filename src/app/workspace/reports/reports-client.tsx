@@ -152,6 +152,40 @@ function buildPerformanceCsv(report: OrgPerformanceReport): string {
     ]),
   ];
 
+  if (report.kpi_scorecard) {
+    lines.push(
+      "",
+      csvRow(["6B. KPI CAPAIAN SUB-EVENT & QC LOGISTIK"]),
+      csvRow(["Indikator", "Nilai"]),
+      csvRow(["Total Indikator KPI", report.kpi_scorecard.total_indicators]),
+      csvRow(["Indikator Mencapai Target", report.kpi_scorecard.on_target_count]),
+      csvRow(["Capaian KPI Berbobot (%)", `${report.kpi_scorecard.weighted_achievement_pct}%`]),
+    );
+    if (report.qc_summary) {
+      lines.push(
+        csvRow(["Total Item QC Logistik", report.qc_summary.total_items]),
+        csvRow(["QC Layak Pakai", report.qc_summary.layak_count]),
+        csvRow(["QC Rusak Ringan", report.qc_summary.rusak_ringan_count]),
+        csvRow(["QC Tidak Layak", report.qc_summary.tidak_layak_count]),
+      );
+    }
+    if (report.kpi_scorecard.by_sub_event.length > 0) {
+      lines.push(
+        "",
+        csvRow(["Sub-Event", "Unit", "Indikator", "Total Bobot (%)", "Capaian Berbobot (%)"]),
+        ...report.kpi_scorecard.by_sub_event.map((row) =>
+          csvRow([
+            row.sub_event_name,
+            row.workspace_name,
+            row.indicator_count,
+            row.total_weight_pct,
+            `${row.weighted_achievement_pct}%`,
+          ]),
+        ),
+      );
+    }
+  }
+
   if (report.can_see_finance && report.finance !== null) {
     lines.push(
       "",
@@ -769,6 +803,67 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
             </div>
           </div>
         </article>
+
+        {/* KPI Capaian Sub-Event & QC Barang Pinjaman (Migrasi 30) */}
+        {(report.kpi_scorecard || report.qc_summary) && (
+          <article className="rpt-bento-card cv-auto">
+            <div className="rpt-bento-head">
+              <h2>KPI Sub-Event &amp; QC Logistik</h2>
+              <RouteLink href="/workspace" className="rpt-panel-link">
+                Buka Event Hub →
+              </RouteLink>
+            </div>
+
+            <dl className="rpt-mini-grid">
+              <div>
+                <dt>KPI Berbobot</dt>
+                <dd>{(report.kpi_scorecard?.weighted_achievement_pct ?? 0).toFixed(1)}%</dd>
+              </div>
+              <div>
+                <dt>KPI Tercapai</dt>
+                <dd>
+                  {report.kpi_scorecard?.on_target_count ?? 0}/{report.kpi_scorecard?.total_indicators ?? 0}
+                </dd>
+              </div>
+              <div>
+                <dt>QC Layak</dt>
+                <dd>
+                  {report.qc_summary?.layak_count ?? 0}/{report.qc_summary?.total_items ?? 0}
+                </dd>
+              </div>
+              <div>
+                <dt>QC Catatan/Rusak</dt>
+                <dd>
+                  {(report.qc_summary?.rusak_ringan_count ?? 0) + (report.qc_summary?.tidak_layak_count ?? 0)}
+                </dd>
+              </div>
+            </dl>
+
+            {report.kpi_scorecard && report.kpi_scorecard.by_sub_event.length > 0 ? (
+              <div className="rpt-progress-group">
+                {report.kpi_scorecard.by_sub_event.map((sub) => (
+                  <div key={sub.sub_event_id} className="rpt-progress-item">
+                    <div className="rpt-progress-label">
+                      <span>{sub.sub_event_name}</span>
+                      <strong>
+                        {sub.weighted_achievement_pct.toFixed(1)}% ({sub.indicator_count} KPI)
+                      </strong>
+                    </div>
+                    <MiniSvgBar
+                      percent={sub.weighted_achievement_pct}
+                      tone={sub.weighted_achievement_pct >= 80 ? "emerald" : "amber"}
+                      label={`KPI ${sub.sub_event_name}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rpt-bento-foot">
+                Belum ada indikator KPI sub-event yang diisi. Tambahkan KPI melalui tab <strong>KPI Capaian</strong> di Event Hub.
+              </p>
+            )}
+          </article>
+        )}
       </section>
 
       {/* Section 3: Kesehatan Kas & Realisasi Anggaran — TERISOLASI KETAT (hanya jika can_see_finance && finance !== null) */}

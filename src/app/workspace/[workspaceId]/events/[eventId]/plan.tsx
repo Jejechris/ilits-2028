@@ -1,17 +1,34 @@
 import { randomUUID } from "node:crypto";
-import { jakartaDateTime, type EventDetail, type EventScope, type RundownItem, type Station } from "@/modules/events/types";
+import {
+  jakartaDateTime,
+  jukjukDivisionLabels,
+  jukjukDivisions,
+  type EventDetail,
+  type EventScope,
+  type RundownItem,
+  type Station,
+} from "@/modules/events/types";
 import { EventForm } from "./event-form";
 import { EventDisclosure } from "./disclosure";
 import { RundownBoard } from "./rundown-board";
 
 function RundownForm({ scope, detail, item }: { scope: EventScope; detail: EventDetail; item?: RundownItem }) {
+  const assignments = item?.division_assignments ?? {};
   return <EventForm scope={scope} command="RUNDOWN_SAVE" request={randomUUID()} label="Simpan rundown"
     hidden={item ? { id: item.id } : undefined} fields={[
       { key: "title", label: "Nama agenda", value: item?.title },
       { key: "start", label: "Mulai (WIB)", type: "datetime-local", value: item?.start },
       { key: "end", label: "Selesai (WIB, opsional)", type: "datetime-local", value: item?.end, optional: true },
       { key: "station", label: "Pos lapangan (opsional)", choices: detail.stations, value: item?.station_id, optional: true },
-      { key: "note", label: "Catatan rundown (opsional)", value: item?.note, optional: true, length: 500 },
+      { key: "rotation_group", label: "Grup rotasi paralel (opsional, mis. Kloter A · FTEIC)", value: item?.rotation_group, optional: true, length: 80 },
+      { key: "note", label: "Catatan umum rundown (opsional)", value: item?.note, optional: true, length: 500 },
+      ...jukjukDivisions.map((div) => ({
+        key: `div_${div}`,
+        label: `Jukjuk ${div} (${jukjukDivisionLabels[div]}) — opsional`,
+        value: assignments[div] ?? "",
+        optional: true,
+        length: 350,
+      })),
     ]} />;
 }
 

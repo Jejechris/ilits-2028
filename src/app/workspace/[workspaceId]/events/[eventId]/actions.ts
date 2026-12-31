@@ -2,7 +2,17 @@
 
 import { randomUUID } from "node:crypto";
 import { requireItsSession } from "@/modules/access/server";
-import { eventFields, vipStatuses, type EventCommand, type EventScope, type VipStatus } from "@/modules/events/types";
+import {
+  eventFields,
+  jukjukDivisions,
+  qcFeasibilityStatuses,
+  vipStatuses,
+  type EventCommand,
+  type EventScope,
+  type QcFeasibilityStatus,
+  type VipStatus,
+} from "@/modules/events/types";
+import { isValidReferenceUrl } from "@/modules/requests/types";
 
 export interface EventFormState {
   request: string;
@@ -29,8 +39,19 @@ export async function saveEvent(
   const values = Object.fromEntries(
     eventFields[command].map((key) => [key, String(form.get(key) ?? "").trim()]),
   );
-  const input: Record<string, string | boolean | number> = { ...values };
+  const input: Record<string, unknown> = { ...values };
   const failure = { request: state.request, attempt: (state.attempt ?? 0) + 1, values };
+  if (command === "RUNDOWN_SAVE") {
+    const assignments: Record<string, string> = {};
+    for (const div of jukjukDivisions) {
+      const val = String(form.get(`div_${div}`) ?? "").trim();
+      values[`div_${div}`] = val;
+      if (val) {
+        assignments[div] = val.slice(0, 350);
+      }
+    }
+    input.division_assignments = assignments;
+  }
   if (command === "PROGRESS_PROPOSE") {
     const mode = String(form.get("progress_mode") ?? "");
     values.progress_mode = mode;
@@ -116,4 +137,150 @@ export async function saveVip(
   }
 
   return { attempt: (state.attempt ?? 0) + 1, message: id ? "Status VIP diperbarui." : "Tamu VIP ditambahkan." };
+}
+
+export async function saveKpi(
+  scope: EventScope,
+  state: VipFormState,
+  form: FormData,
+): Promise<VipFormState> {
+  const { supabase } = await requireItsSession();
+  const action = String(form.get("action") ?? "SAVE").trim().toUpperCase();
+  const id = String(form.get("id") ?? "").trim();
+  const indicatorName = String(form.get("indicator_name") ?? "").trim();
+  const weightPct = String(form.get("weight_pct") ?? "0").trim();
+  const targetValue = String(form.get("target_value") ?? "").trim();
+  const actualValue = String(form.get("actual_value") ?? "0").trim();
+  const unitLabel = String(form.get("unit_label") ?? "unit").trim();
+  const notes = String(form.get("notes") ?? "").trim();
+  const values = {
+    id,
+    indicator_name: indicatorName,
+    weight_pct: weightPct,
+    target_value: targetValue,
+    actual_value: actualValue,
+    unit_label: unitLabel,
+    notes,
+  };
+  const failure = { attempt: (state.attempt ?? 0) + 1, values };
+
+  if (action === "DELETE") {
+    const { error } = await supabase.rpc("event_kpi_save", {
+      p_workspace: scope.workspace,
+      p_event: scope.event,
+      p_input: { action: "DELETE", id },
+    });
+    if (error) {
+      return {
+        ...failure,
+        error: ["P0001", "42501"].includes(error.code) ? error.message : "Indikator KPI gagal dihapus.",
+      };
+    }
+    return { attempt: (state.attempt ?? 0) + 1, message: "Indikator KPI dihapus." };
+  }
+
+  const { error } = await supabase.rpc("event_kpi_save", {
+    p_workspace: scope.workspace,
+    p_event: scope.event,
+    p_input: {
+      action: "SAVE",
+      id: id || null,
+      indicator_name: indicatorName,
+      weight_pct: weightPct,
+      target_value: targetValue,
+      actual_value: actualValue,
+      unit_label: unitLabel || "unit",
+      notes: notes || null,
+    },
+  });
+  if (error) {
+    return {
+      ...failure,
+      error: ["P0001", "42501"].includes(error.code) ? error.message : "Indikator KPI gagal disimpan.",
+    };
+  }
+  return { attempt: (state.attempt ?? 0) + 1, message: id ? "Indikator KPI diperbarui." : "Indikator KPI ditambahkan." };
+}
+
+export async function saveQcLog(
+  scope: EventScope,
+  state: VipFormState,
+  form: FormData,
+): Promise<VipFormState> {
+  const { supabase } = await requireItsSession();
+  const action = String(form.get("action") ?? "SAVE").trim().toUpperCase();
+  const id = String(form.get("id") ?? "").trim();
+  const departmentOrVendor = String(form.get("department_or_vendor") ?? "").trim();
+  const itemName = String(form.get("item_name") ?? "").trim();
+  const specification = String(form.get("specification") ?? "").trim();
+  const quantity = String(form.get("quantity") ?? "1").trim();
+  const conditionBefore = String(form.get("condition_before") ?? "").trim();
+  const conditionAfter = String(form.get("condition_after") ?? "").trim();
+  const feasibilityStatus = String(form.get("feasibility_status") ?? "LAYAK").trim().toUpperCase();
+  const beforePhotoUrl = String(form.get("before_photo_url") ?? "").trim();
+  const afterPhotoUrl = String(form.get("after_photo_url") ?? "").trim();
+
+  const values = {
+    id,
+    department_or_vendor: departmentOrVendor,
+    item_name: itemName,
+    specification,
+    quantity,
+    condition_before: conditionBefore,
+    condition_after: conditionAfter,
+    feasibility_status: feasibilityStatus,
+    before_photo_url: beforePhotoUrl,
+    after_photo_url: afterPhotoUrl,
+  };
+  const failure = { attempt: (state.attempt ?? 0) + 1, values };
+
+  if (action === "DELETE") {
+    const { error } = await supabase.rpc("event_qc_save", {
+      p_workspace: scope.workspace,
+      p_event: scope.event,
+      p_input: { action: "DELETE", id },
+    });
+    if (error) {
+      return {
+        ...failure,
+        error: ["P0001", "42501"].includes(error.code) ? error.message : "Log QC gagal dihapus.",
+      };
+    }
+    return { attempt: (state.attempt ?? 0) + 1, message: "Log QC dihapus." };
+  }
+
+  if (!qcFeasibilityStatuses.includes(feasibilityStatus as QcFeasibilityStatus)) {
+    return { ...failure, error: "Pilih status kelayakan barang yang valid." };
+  }
+  if (beforePhotoUrl && !isValidReferenceUrl(beforePhotoUrl)) {
+    return { ...failure, error: "Tautan foto sebelum pakai harus dari Google Drive, Docs, atau Canva." };
+  }
+  if (afterPhotoUrl && !isValidReferenceUrl(afterPhotoUrl)) {
+    return { ...failure, error: "Tautan foto sesudah pakai harus dari Google Drive, Docs, atau Canva." };
+  }
+
+  const { error } = await supabase.rpc("event_qc_save", {
+    p_workspace: scope.workspace,
+    p_event: scope.event,
+    p_input: {
+      action: "SAVE",
+      id: id || null,
+      department_or_vendor: departmentOrVendor,
+      item_name: itemName,
+      specification: specification || null,
+      quantity,
+      condition_before: conditionBefore || null,
+      condition_after: conditionAfter || null,
+      feasibility_status: feasibilityStatus,
+      before_photo_url: beforePhotoUrl || null,
+      after_photo_url: afterPhotoUrl || null,
+    },
+  });
+  if (error) {
+    return {
+      ...failure,
+      error: ["P0001", "42501"].includes(error.code) ? error.message : "Log QC gagal disimpan.",
+    };
+  }
+  return { attempt: (state.attempt ?? 0) + 1, message: id ? "Log QC diperbarui." : "Log QC dicatat." };
 }
