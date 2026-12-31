@@ -577,3 +577,88 @@
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Migrasi 29: Matriks Ruangan/Lab 39 Departemen & Asistensi Stakeholder
+   ========================================================================== */
+.ops-inline-select {
+  width: auto !important;
+  min-width: 9.5rem;
+  min-height: 2.75rem !important;
+  padding: .38rem .75rem !important;
+  border-radius: 9999px !important;
+  font-size: .82rem !important;
+  font-weight: 640;
+}
+
+.ops-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.ops-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.5rem;
+  padding: .35rem .75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: .84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ops-check-pill input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--brand);
+}
+
+.ops-quorum-box {
+  display: grid;
+  gap: .55rem;
+  margin: 0;
+  padding: .85rem .95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.ops-quorum-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.ops-q-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: .16rem .56rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 660;
+}
+
+.ops-q-chip[data-ok="true"] {
+  border-color: rgba(15, 110, 86, .28);
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.ops-pill-ppe {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: #e7b8a6;
+}
+
+.ops-divider {
+  height: 1px;
+  background: var(--line);
+  margin-block: .5rem;
+}

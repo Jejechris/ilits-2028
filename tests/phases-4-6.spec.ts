@@ -1858,3 +1858,108 @@ test("Migrasi 28: Kalkulator SLA hari kerja, Persuratan/SPK, dan Pengajuan Dana 
     ]),
   );
 });
+
+test("Migrasi 29: Matriks Ruangan/Lab 39 Departemen, Direktori Stakeholder, & Asistensi HMD/BEM-F terintegrasi ke Estafet", async () => {
+  const { workspace, admin, kasubdiv, expert, staff } = await setup();
+
+  // STAFF biasa ditolak menulis ruangan/asistensi (42501)
+  await expect(
+    asUser(staff, "select public.ops_venue_save($1, $2) as result", [
+      workspace,
+      JSON.stringify({
+        faculty_code: "FTEIC",
+        department_name: "Teknik Informatika",
+        sub_event_type: "SAFARI_FACULTY",
+        primary_room: "Lab Percobaan Staff",
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // STAFF_AHLI dapat menyimpan ruangan, stakeholder, dan asistensi
+  const venueId = (await asUser(expert, "select public.ops_venue_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      faculty_code: "FTEIC",
+      department_name: "Teknik Informatika",
+      sub_event_type: "SAFARI_FACULTY",
+      primary_room: "Lab RPL Tower 2",
+      backup_room: "Ruang IF-104",
+      capacity: 60,
+      can_enter_lab: true,
+      requires_ppe: true,
+      lab_sop_notes: "Wajib sepatu tertutup dan maksimal 20 peserta per kloter.",
+      survey_status: "FIKSASI",
+    }),
+  ])) as string;
+  expect(venueId).toBeTruthy();
+
+  const stakeholderId = (await asUser(expert, "select public.ops_assistance_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      record_type: "STAKEHOLDER",
+      role_type: "DEKAN",
+      full_name_with_title: "Prof. Dr. DEMO Dekan FTEIC, M.T.",
+      faculty_code: "FTEIC",
+      department_or_org: "Dekanat FTEIC",
+      sub_event_type: "ODL",
+      confirmation_status: "TERKONFIRMASI",
+    }),
+  ])) as string;
+  expect(stakeholderId).toBeTruthy();
+
+  const assistanceId = (await asUser(expert, "select public.ops_assistance_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      record_type: "ASSISTANCE",
+      stakeholder_id: stakeholderId,
+      organization_name: "HMTC",
+      faculty_code: "FTEIC",
+      scheduled_at: "2027-01-06T19:00",
+      mode: "OFFLINE",
+      location_or_link: "Sekre HMTC",
+      staffli_joined: true,
+      pic_pr_joined: true,
+      pic_odl_joined: true,
+      pic_tcp_joined: true,
+      pic_spep_joined: true,
+      pic_sf_joined: true,
+      ppt_canva_url: "https://www.canva.com/design/DAGAssistTest/view",
+      minutes_doc_url: "https://docs.google.com/document/d/1DemoAssistMin/edit",
+      status: "SELESAI",
+    }),
+  ])) as string;
+  expect(assistanceId).toBeTruthy();
+
+  // STAFF_AHLI ditolak menghapus (42501); hanya admin organisasi
+  await expect(
+    asUser(expert, "select public.ops_venue_save($1, $2) as result", [
+      workspace,
+      JSON.stringify({ action: "DELETE", id: venueId }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // ops_overview dan handoff_snapshot mengembalikan seluruh data Migrasi 29
+  const overview = (await asUser(staff, "select public.ops_overview($1) as result", [workspace])) as {
+    venues: Array<{ id: string; requires_ppe: boolean }>;
+    stakeholders: Array<{ id: string }>;
+    assistance_sessions: Array<{ id: string; quorum_met: boolean; joined_pic_count: number }>;
+  };
+  expect(overview.venues).toEqual(expect.arrayContaining([expect.objectContaining({ id: venueId, requires_ppe: true })]));
+  expect(overview.stakeholders).toEqual(expect.arrayContaining([expect.objectContaining({ id: stakeholderId })]));
+  expect(overview.assistance_sessions).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: assistanceId, quorum_met: true, joined_pic_count: 5 })]),
+  );
+
+  const handoff = (await asUser(kasubdiv, "select public.handoff_snapshot($1) as result", [workspace])) as {
+    ops: { venues: unknown[]; stakeholders: unknown[]; assistance_sessions: unknown[] };
+  };
+  expect(handoff.ops.venues).toHaveLength(1);
+  expect(handoff.ops.stakeholders).toHaveLength(1);
+  expect(handoff.ops.assistance_sessions).toHaveLength(1);
+
+  // Admin dapat menghapus kembali
+  await asUser(admin, "select public.ops_venue_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({ action: "DELETE", id: venueId }),
+  ]);
+});

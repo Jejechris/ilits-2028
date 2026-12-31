@@ -4,7 +4,7 @@ import { resolveApiWorkspace } from "@/modules/access/server";
 import type { OpsEntity } from "@/modules/ops/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const VALID_ENTITIES: OpsEntity[] = ["FORDA", "PERMIT", "SPONSOR"];
+const VALID_ENTITIES: OpsEntity[] = ["FORDA", "PERMIT", "SPONSOR", "VENUE", "STAKEHOLDER", "ASSISTANCE"];
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -54,7 +54,7 @@ export async function POST(
 
   const body = (await request.json().catch(() => null)) as {
     entity?: string;
-    input?: Record<string, string | number | null>;
+    input?: Record<string, string | number | boolean | null>;
   } | null;
 
   if (
@@ -88,6 +88,7 @@ export async function POST(
     !isValidOptionalUuid(body.input.id) ||
     !isValidOptionalUuid(body.input.sub_event_id) ||
     !isValidOptionalUuid(body.input.transaction_id) ||
+    !isValidOptionalUuid(body.input.stakeholder_id) ||
     (isDelete && (typeof body.input.id !== "string" || !UUID_PATTERN.test(body.input.id)))
   ) {
     return NextResponse.json(
@@ -96,11 +97,37 @@ export async function POST(
     );
   }
 
-  const { data: savedId, error } = await auth.supabase.rpc("ops_save", {
-    p_workspace: workspaceId,
-    p_entity: body.entity as OpsEntity,
-    p_input: body.input,
-  });
+  const entity = body.entity as OpsEntity;
+  let savedId: string | null = null;
+  let error: { code?: string; message?: string } | null = null;
+
+  if (entity === "VENUE") {
+    const res = await auth.supabase.rpc("ops_venue_save", {
+      p_workspace: workspaceId,
+      p_input: body.input,
+    });
+    savedId = res.data;
+    error = res.error;
+  } else if (entity === "STAKEHOLDER" || entity === "ASSISTANCE") {
+    const res = await auth.supabase.rpc("ops_assistance_save", {
+      p_workspace: workspaceId,
+      p_input: { ...body.input, record_type: entity },
+    });
+    savedId = res.data;
+    error = res.error;
+  } else {
+    const scalarInput: Record<string, string | number | null> = {};
+    for (const [k, v] of Object.entries(body.input)) {
+      scalarInput[k] = typeof v === "boolean" ? String(v) : v;
+    }
+    const res = await auth.supabase.rpc("ops_save", {
+      p_workspace: workspaceId,
+      p_entity: entity,
+      p_input: scalarInput,
+    });
+    savedId = res.data;
+    error = res.error;
+  }
 
   if (error) {
     const status = error.code === "42501" ? 403 : 400;

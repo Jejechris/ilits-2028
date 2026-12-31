@@ -170,4 +170,64 @@ describe("handoff-export", () => {
     expect(md).not.toContain("\ninjected");
     expect(md).not.toContain("\nline2");
   });
+
+  it("menyertakan matriks ruangan/lab, direktori stakeholder, dan readiness asistensi ke Paket Estafet 2029", () => {
+    const extendedSnapshot: HandoffSnapshot = {
+      ...sampleSnapshot,
+      ops: {
+        ...sampleSnapshot.ops,
+        venues: [
+          {
+            faculty_code: "FTEIC",
+            department_name: "Teknik Informatika",
+            sub_event_type: "SAFARI_FACULTY",
+            primary_room: "Lab RPL Tower 2",
+            backup_room: "IF-105",
+            capacity: 60,
+            can_enter_lab: true,
+            requires_ppe: true,
+            lab_sop_notes: "Wajib sepatu tertutup",
+            survey_status: "TERSURVEY",
+          },
+        ],
+        stakeholders: [
+          {
+            role_type: "DEKAN",
+            full_name_with_title: "Prof. Dr. Contoh Dekan, M.T.",
+            faculty_code: "FTEIC",
+            department_or_org: "Dekanat FTEIC",
+            sub_event_type: "ODL",
+            confirmation_status: "TERKONFIRMASI",
+          },
+        ],
+        assistance_sessions: [
+          {
+            organization_name: "HMTC",
+            faculty_code: "FTEIC",
+            scheduled_at: "2027-01-05T12:00:00Z",
+            mode: "OFFLINE",
+            location_or_link: "Sekre HMTC",
+            staffli_joined: true,
+            pic_pr_joined: true,
+            pic_odl_joined: true,
+            pic_tcp_joined: true,
+            pic_spep_joined: false,
+            pic_sf_joined: true,
+            quorum_met: false,
+            ppt_canva_url: "https://www.canva.com/design/DAGAssist01/view",
+            minutes_doc_url: "https://docs.google.com/document/d/1DemoMinutes01/edit",
+            status: "TERJADWAL",
+          },
+        ],
+      },
+    };
+
+    const md = buildHandoffMarkdown(extendedSnapshot);
+    expect(md).toContain("## 7. Matriks Ruangan/Lab Departemen & Asistensi Stakeholder HMD/BEM-F");
+    expect(md).toContain("Lab RPL Tower 2");
+    expect(md).toContain("Prof. Dr. Contoh Dekan, M.T.");
+    expect(md).toContain("HMTC");
+    expect(md).toContain("Fiksasi survei lapangan pada 1 ruangan/lab departemen");
+    expect(md).toContain("Tuntaskan 1 sesi asistensi HMD/BEM-F beserta kuorum 1 Staffli + 5 PIC");
+  });
 });

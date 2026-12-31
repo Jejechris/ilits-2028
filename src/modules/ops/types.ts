@@ -5,7 +5,25 @@ export type FordaPermitStatus = "NOT_STARTED" | "IN_PROGRESS" | "APPROVED";
 export type SubsidyStatus = "NONE" | "PROPOSED" | "APPROVED" | "DISBURSED";
 export type PermitStage = "DRAFT" | "PARAF_PO" | "DIRMAWA" | "DEKANAT" | "TERBIT";
 export type DeliverableStatus = "BELUM" | "PROSES" | "SELESAI";
-export type OpsEntity = "FORDA" | "PERMIT" | "SPONSOR";
+export type VenueSubEventType =
+  | "START_POINT"
+  | "ODL"
+  | "TCP"
+  | "SAFARI_FACULTY"
+  | "END_POINT"
+  | "MUSHOLLA"
+  | "RUANG_PANITIA";
+export type VenueSurveyStatus = "BELUM_SURVEY" | "PERLU_SURVEY" | "TERSURVEY" | "FIKSASI";
+export type StakeholderRoleType = "DEKAN" | "DOSEN_ODL" | "PERWAKILAN_HMD" | "PERWAKILAN_BEMF";
+export type StakeholderSubEventType = "START_POINT" | "ODL" | "TCP" | "SAFARI_FACULTY" | "END_POINT" | "UMUM";
+export type StakeholderConfirmationStatus =
+  | "BELUM_DIHUBUNGI"
+  | "DIHUBUNGI"
+  | "TERKONFIRMASI"
+  | "BERHALANGAN";
+export type AssistanceMode = "ONLINE" | "OFFLINE";
+export type AssistanceStatus = "BELUM" | "TERJADWAL" | "SELESAI";
+export type OpsEntity = "FORDA" | "PERMIT" | "SPONSOR" | "VENUE" | "STAKEHOLDER" | "ASSISTANCE";
 
 export interface FordaRegion {
   id: string;
@@ -66,11 +84,69 @@ export interface SponsorDeliverable {
   updated_at: string;
 }
 
+export interface VenueAllocation {
+  id: string;
+  faculty_code: string;
+  department_name: string;
+  sub_event_type: VenueSubEventType;
+  primary_room: string;
+  backup_room: string | null;
+  capacity: number;
+  can_enter_lab: boolean;
+  requires_ppe: boolean;
+  lab_sop_notes: string | null;
+  survey_status: VenueSurveyStatus;
+  surveyed_at: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface StakeholderEntry {
+  id: string;
+  role_type: StakeholderRoleType;
+  full_name_with_title: string;
+  faculty_code: string;
+  department_or_org: string;
+  sub_event_type: StakeholderSubEventType;
+  confirmation_status: StakeholderConfirmationStatus;
+  notes: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface AssistanceSession {
+  id: string;
+  stakeholder_id: string | null;
+  stakeholder_name: string | null;
+  organization_name: string;
+  faculty_code: string;
+  scheduled_at: string | null;
+  mode: AssistanceMode;
+  location_or_link: string | null;
+  staffli_joined: boolean;
+  pic_pr_joined: boolean;
+  pic_odl_joined: boolean;
+  pic_tcp_joined: boolean;
+  pic_spep_joined: boolean;
+  pic_sf_joined: boolean;
+  quorum_met: boolean;
+  joined_pic_count: number;
+  ppt_canva_url: string | null;
+  minutes_doc_url: string | null;
+  status: AssistanceStatus;
+  notes: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
 export interface OpsOverview {
   forda: FordaRegion[];
   permits: PermitItem[];
   sponsors: SponsorDeliverable[];
   sponsor_incomes?: SponsorIncomeOption[];
+  venues?: VenueAllocation[];
+  stakeholders?: StakeholderEntry[];
+  assistance_sessions?: AssistanceSession[];
   sub_events: Array<{ id: string; name: string; event_date: string | null }>;
 }
 
@@ -129,6 +205,25 @@ export interface HandoffSnapshot {
     forda: Array<Omit<FordaRegion, "id" | "updated_by" | "updated_at">>;
     permits: Array<Omit<PermitItem, "id" | "sub_event_id" | "updated_by" | "updated_at">>;
     sponsors: Array<Omit<SponsorDeliverable, "id" | "updated_by" | "updated_at">>;
+    venues?: Array<Omit<VenueAllocation, "id" | "surveyed_at" | "updated_by" | "updated_at">>;
+    stakeholders?: Array<Omit<StakeholderEntry, "id" | "notes" | "updated_by" | "updated_at">>;
+    assistance_sessions?: Array<{
+      organization_name: string;
+      faculty_code: string;
+      scheduled_at: string | null;
+      mode: AssistanceMode;
+      location_or_link: string | null;
+      staffli_joined: boolean;
+      pic_pr_joined: boolean;
+      pic_odl_joined: boolean;
+      pic_tcp_joined: boolean;
+      pic_spep_joined: boolean;
+      pic_sf_joined: boolean;
+      quorum_met: boolean;
+      ppt_canva_url: string | null;
+      minutes_doc_url: string | null;
+      status: AssistanceStatus;
+    }>;
   };
   requests_summary?: {
     total_incoming: number;
@@ -183,6 +278,137 @@ export const deliverableStatusLabels: Record<DeliverableStatus, string> = {
   PROSES: "Sedang jalan",
   SELESAI: "Selesai",
 };
+
+export const itsFacultyCodes: readonly string[] = [
+  "FSAD",
+  "FTIRS",
+  "FTSPK",
+  "FTK",
+  "FTEIC",
+  "FKK",
+  "CREABIZ",
+  "FV",
+  "PUSAT",
+];
+
+export const venueSubEventTypes: readonly VenueSubEventType[] = [
+  "START_POINT",
+  "ODL",
+  "TCP",
+  "SAFARI_FACULTY",
+  "END_POINT",
+  "MUSHOLLA",
+  "RUANG_PANITIA",
+];
+
+export const venueSubEventLabels: Record<VenueSubEventType, string> = {
+  START_POINT: "Start Point",
+  ODL: "One Day Lecture (ODL)",
+  TCP: "Technocraft Playhouse (TCP)",
+  SAFARI_FACULTY: "Safari Faculty",
+  END_POINT: "End Point",
+  MUSHOLLA: "Musholla / Ibadah",
+  RUANG_PANITIA: "Ruang Panitia / Sekre",
+};
+
+export const venueSurveyOrder: readonly VenueSurveyStatus[] = [
+  "BELUM_SURVEY",
+  "PERLU_SURVEY",
+  "TERSURVEY",
+  "FIKSASI",
+];
+
+export const venueSurveyLabels: Record<VenueSurveyStatus, string> = {
+  BELUM_SURVEY: "Belum Survei",
+  PERLU_SURVEY: "Perlu Survei Ulang",
+  TERSURVEY: "Tersurvei",
+  FIKSASI: "Fiksasi Ruangan",
+};
+
+export const stakeholderRoleTypes: readonly StakeholderRoleType[] = [
+  "DEKAN",
+  "DOSEN_ODL",
+  "PERWAKILAN_HMD",
+  "PERWAKILAN_BEMF",
+];
+
+export const stakeholderRoleLabels: Record<StakeholderRoleType, string> = {
+  DEKAN: "Dekan / Pimpinan Fakultas",
+  DOSEN_ODL: "Dosen Pemateri ODL",
+  PERWAKILAN_HMD: "Perwakilan HMD",
+  PERWAKILAN_BEMF: "Perwakilan BEM-F",
+};
+
+export const stakeholderSubEventTypes: readonly StakeholderSubEventType[] = [
+  "START_POINT",
+  "ODL",
+  "TCP",
+  "SAFARI_FACULTY",
+  "END_POINT",
+  "UMUM",
+];
+
+export const stakeholderSubEventLabels: Record<StakeholderSubEventType, string> = {
+  START_POINT: "Start Point",
+  ODL: "One Day Lecture",
+  TCP: "Technocraft Playhouse",
+  SAFARI_FACULTY: "Safari Faculty",
+  END_POINT: "End Point",
+  UMUM: "Koordinasi Umum",
+};
+
+export const stakeholderConfirmationOrder: readonly StakeholderConfirmationStatus[] = [
+  "BELUM_DIHUBUNGI",
+  "DIHUBUNGI",
+  "TERKONFIRMASI",
+  "BERHALANGAN",
+];
+
+export const stakeholderConfirmationLabels: Record<StakeholderConfirmationStatus, string> = {
+  BELUM_DIHUBUNGI: "Belum Dihubungi",
+  DIHUBUNGI: "Sudah Dihubungi",
+  TERKONFIRMASI: "Terkonfirmasi",
+  BERHALANGAN: "Berhalangan",
+};
+
+export const assistanceStatusOrder: readonly AssistanceStatus[] = ["BELUM", "TERJADWAL", "SELESAI"];
+
+export const assistanceStatusLabels: Record<AssistanceStatus, string> = {
+  BELUM: "Belum Dijadwalkan",
+  TERJADWAL: "Terjadwal",
+  SELESAI: "Selesai Asistensi",
+};
+
+/** Memeriksa kuorum wajib asistensi HMD/BEM-F: minimal 1 Staffli + 5 PIC lintas sub-event. */
+export function computeAssistanceQuorum(session: {
+  staffli_joined: boolean;
+  pic_pr_joined: boolean;
+  pic_odl_joined: boolean;
+  pic_tcp_joined: boolean;
+  pic_spep_joined: boolean;
+  pic_sf_joined: boolean;
+}): { quorumMet: boolean; joinedPicCount: number; missingRoles: string[] } {
+  const missingRoles: string[] = [];
+  if (!session.staffli_joined) missingRoles.push("Staff Ahli");
+  if (!session.pic_pr_joined) missingRoles.push("PIC PR");
+  if (!session.pic_odl_joined) missingRoles.push("PIC ODL");
+  if (!session.pic_tcp_joined) missingRoles.push("PIC TCP");
+  if (!session.pic_spep_joined) missingRoles.push("PIC Start/End Point");
+  if (!session.pic_sf_joined) missingRoles.push("PIC Safari Faculty");
+
+  const joinedPicCount =
+    Number(session.pic_pr_joined)
+    + Number(session.pic_odl_joined)
+    + Number(session.pic_tcp_joined)
+    + Number(session.pic_spep_joined)
+    + Number(session.pic_sf_joined);
+
+  return {
+    quorumMet: session.staffli_joined && joinedPicCount === 5,
+    joinedPicCount,
+    missingRoles,
+  };
+}
 
 /** Mengembalikan tahap perizinan berikutnya atau null jika sudah TERBIT. */
 export function getNextPermitStage(stage: PermitStage): PermitStage | null {

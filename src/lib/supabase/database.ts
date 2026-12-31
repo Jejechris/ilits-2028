@@ -270,6 +270,14 @@ export interface Database {
         Args: { p_workspace: string; p_entity: OpsEntity; p_input: Record<string, string | number | null> };
         Returns: string;
       };
+      ops_venue_save: {
+        Args: { p_workspace: string; p_input: Record<string, unknown> };
+        Returns: string;
+      };
+      ops_assistance_save: {
+        Args: { p_workspace: string; p_input: Record<string, unknown> };
+        Returns: string;
+      };
       handoff_snapshot: { Args: { p_workspace: string }; Returns: HandoffSnapshot };
       event_hub_detail: { Args: { p_workspace: string; p_event: string }; Returns: EventDetail };
       event_hub_write: {

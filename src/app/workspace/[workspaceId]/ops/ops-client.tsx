@@ -30,7 +30,9 @@ import {
   type SubsidyStatus,
 } from "@/modules/ops/types";
 
-export type OpsTab = "forda" | "perizinan" | "sponsor" | "estafet";
+import { AssistanceStakeholdersPanel, VenueAllocationsPanel } from "./venues-assistance-panels";
+
+export type OpsTab = "forda" | "perizinan" | "ruangan" | "asistensi" | "sponsor" | "estafet";
 
 function formatRupiah(raw: string): string {
   const num = Number(raw);
@@ -256,7 +258,12 @@ export function OpsClient({
     return { opsOk, handoffOk: true };
   }
 
-  async function saveEntity(entity: OpsEntity, input: Record<string, string | number | null>, key: string, okText: string) {
+  async function saveEntity(
+    entity: OpsEntity,
+    input: Record<string, string | number | boolean | null>,
+    key: string,
+    okText: string,
+  ) {
     setNotice(null);
     setBusyKey(key);
     try {
@@ -497,6 +504,18 @@ export function OpsClient({
     }
   }
 
+  const venues = useMemo(() => overview.venues ?? [], [overview.venues]);
+  const stakeholders = useMemo(() => overview.stakeholders ?? [], [overview.stakeholders]);
+  const assistanceSessions = useMemo(() => overview.assistance_sessions ?? [], [overview.assistance_sessions]);
+  const fixedVenuesCount = useMemo(
+    () => venues.filter((v) => v.survey_status === "FIKSASI").length,
+    [venues],
+  );
+  const completedAssistCount = useMemo(
+    () => assistanceSessions.filter((a) => a.status === "SELESAI" && a.quorum_met).length,
+    [assistanceSessions],
+  );
+
   return (
     <div className="ops-shell">
       <div role="tablist" aria-label="Modul koordinasi" className="overview-strip ops-kpi-tabs stagger-children">
@@ -538,6 +557,42 @@ export function OpsClient({
           <span className="overview-stat-hint">
             {metrics.permitsInProgress} surat masih berproses
           </span>
+        </button>
+
+        <button
+          id="ops-tab-ruangan"
+          type="button"
+          role="tab"
+          aria-selected={tab === "ruangan"}
+          aria-controls="ops-panel-ruangan"
+          data-tone="event"
+          className="overview-stat ops-kpi-btn"
+          onClick={() => setTab("ruangan")}
+        >
+          <div className="stat-head-row">
+            <span className="overview-stat-label">Ruangan &amp; Lab</span>
+            <span className="ops-tab-count">{venues.length}</span>
+          </div>
+          <strong className="overview-stat-value">{fixedVenuesCount}/{venues.length} fiksasi</strong>
+          <span className="overview-stat-hint">Matriks 39 departemen &amp; SOP lab</span>
+        </button>
+
+        <button
+          id="ops-tab-asistensi"
+          type="button"
+          role="tab"
+          aria-selected={tab === "asistensi"}
+          aria-controls="ops-panel-asistensi"
+          data-tone="docs"
+          className="overview-stat ops-kpi-btn"
+          onClick={() => setTab("asistensi")}
+        >
+          <div className="stat-head-row">
+            <span className="overview-stat-label">Asistensi &amp; Stakeholder</span>
+            <span className="ops-tab-count">{assistanceSessions.length}</span>
+          </div>
+          <strong className="overview-stat-value">{completedAssistCount}/{assistanceSessions.length} kuorum</strong>
+          <span className="overview-stat-hint">{stakeholders.length} stakeholder terdaftar</span>
         </button>
 
         <button
@@ -1075,6 +1130,31 @@ export function OpsClient({
             </ul>
           )}
         </section>
+      )}
+
+      {/* TAB 2B: MATRIKS RUANGAN & LAB 39 DEPARTEMEN */}
+      {tab === "ruangan" && (
+        <VenueAllocationsPanel
+          venues={venues}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          busyKey={busyKey}
+          saveEntity={saveEntity}
+          onError={(msg) => setNotice({ kind: "error", text: msg })}
+        />
+      )}
+
+      {/* TAB 2C: ASISTENSI HMD/BEM-F & DIREKTORI STAKEHOLDER */}
+      {tab === "asistensi" && (
+        <AssistanceStakeholdersPanel
+          stakeholders={stakeholders}
+          sessions={assistanceSessions}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          busyKey={busyKey}
+          saveEntity={saveEntity}
+          onError={(msg) => setNotice({ kind: "error", text: msg })}
+        />
       )}
 
       {/* TAB 3: DELIVERABLES SPONSOR */}

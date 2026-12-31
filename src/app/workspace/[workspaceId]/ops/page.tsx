@@ -13,10 +13,13 @@ const EMPTY_OVERVIEW: OpsOverview = {
   permits: [],
   sponsors: [],
   sponsor_incomes: [],
+  venues: [],
+  stakeholders: [],
+  assistance_sessions: [],
   sub_events: [],
 };
 
-const VALID_TABS: OpsTab[] = ["forda", "perizinan", "sponsor", "estafet"];
+const VALID_TABS: OpsTab[] = ["forda", "perizinan", "ruangan", "asistensi", "sponsor", "estafet"];
 
 export default async function OpsPage({
   params,
@@ -57,7 +60,7 @@ export default async function OpsPage({
         <RouteLink className="workspace-link" href={`/workspace/${workspaceId}`}>{name}</RouteLink>
         <h1>Koordinasi &amp; Estafet</h1>
         <p className="team-muted">
-          {positionLabels[membership.position]} · Forda &amp; Regional, Perizinan 39 HMD/Gedung, Deliverables Sponsor, dan Paket Estafet ILITS 2029
+          {positionLabels[membership.position]} · Forda &amp; Regional, Perizinan 39 HMD, Matriks Ruangan/Lab, Asistensi Stakeholder, Deliverables Sponsor, dan Paket Estafet ILITS 2029
         </p>
       </header>
 

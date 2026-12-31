@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeAssistanceQuorum,
   computeOpsMetrics,
   getNextDeliverableStatus,
   getNextPermitStage,
@@ -127,6 +128,34 @@ describe("ops domain helpers", () => {
       sponsorsTotal: 1,
       sponsorsDone: 1,
       readinessPercent: 75,
+    });
+  });
+
+  it("memverifikasi kuorum wajib asistensi HMD/BEM-F (minimal 1 Staffli + 5 PIC lintas sub-event)", () => {
+    expect(
+      computeAssistanceQuorum({
+        staffli_joined: true,
+        pic_pr_joined: true,
+        pic_odl_joined: true,
+        pic_tcp_joined: true,
+        pic_spep_joined: true,
+        pic_sf_joined: true,
+      }),
+    ).toEqual({ quorumMet: true, joinedPicCount: 5, missingRoles: [] });
+
+    expect(
+      computeAssistanceQuorum({
+        staffli_joined: false,
+        pic_pr_joined: true,
+        pic_odl_joined: true,
+        pic_tcp_joined: false,
+        pic_spep_joined: true,
+        pic_sf_joined: true,
+      }),
+    ).toEqual({
+      quorumMet: false,
+      joinedPicCount: 4,
+      missingRoles: ["Staff Ahli", "PIC TCP"],
     });
   });
 });

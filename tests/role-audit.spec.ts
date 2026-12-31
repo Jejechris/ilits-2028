@@ -765,10 +765,15 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.waitForTimeout(200);
           await page.screenshot({ path: "test-results/layout/preview-11-offline.png", fullPage: true, timeout: 8000 });
 
-          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di Requests & Finance Pengajuan
+          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di Requests, Finance Pengajuan, & Ops Ruangan/Asistensi
           for (const width of [320, 390, 1024, 1366]) {
             await page.setViewportSize({ width, height: 850 });
-            for (const targetUrl of ["/workspace/requests", `/workspace/${workspace}/finance?view=pengajuan`]) {
+            for (const targetUrl of [
+              "/workspace/requests",
+              `/workspace/${workspace}/finance?view=pengajuan`,
+              `/workspace/${workspace}/ops?tab=ruangan`,
+              `/workspace/${workspace}/ops?tab=asistensi`,
+            ]) {
               await page.goto(targetUrl, { waitUntil: "networkidle" });
               const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
               expect(overflow, `Viewport ${width}px pada ${targetUrl} tidak boleh overflow`).toBeLessThanOrEqual(0);

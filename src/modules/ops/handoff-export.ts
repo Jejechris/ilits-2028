@@ -1,10 +1,15 @@
 import { positionLabels } from "../access/policy";
 import { feedKindLabels } from "../feed/types";
 import {
+  assistanceStatusLabels,
   deliverableStatusLabels,
   fordaPermitLabels,
   permitStageLabels,
+  stakeholderConfirmationLabels,
+  stakeholderRoleLabels,
   subsidyLabels,
+  venueSubEventLabels,
+  venueSurveyLabels,
   type HandoffSnapshot,
 } from "./types";
 
@@ -189,8 +194,57 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   }
   lines.push("");
 
-  // 7. Ringkasan Feed & Konfirmasi Hari-H
-  lines.push("## 7. Log Pengumuman & Konfirmasi Baca Pos Hari-H");
+  // 7. Matriks Alokasi Ruangan/Lab 39 Departemen & Asistensi Stakeholder
+  const venues = snapshot.ops.venues ?? [];
+  const stakeholders = snapshot.ops.stakeholders ?? [];
+  const assistanceSessions = snapshot.ops.assistance_sessions ?? [];
+
+  if (venues.length > 0 || stakeholders.length > 0 || assistanceSessions.length > 0) {
+    lines.push("## 7. Matriks Ruangan/Lab Departemen & Asistensi Stakeholder HMD/BEM-F");
+    lines.push("");
+
+    if (venues.length > 0) {
+      lines.push("### Alokasi Ruangan Utama/Cadangan & Kriteria Lab");
+      lines.push("");
+      lines.push("| Fakultas | Departemen | Sub-Event | Ruang Utama | Ruang Cadangan | Kapasitas | Masuk Lab | Wajib APD | Status Survei | SOP Lab |");
+      lines.push("| --- | --- | --- | --- | --- | ---: | --- | --- | --- | --- |");
+      for (const v of venues) {
+        lines.push(
+          `| ${sanitizeCell(v.faculty_code)} | ${sanitizeCell(v.department_name)} | ${venueSubEventLabels[v.sub_event_type]} | ${sanitizeCell(v.primary_room)} | ${sanitizeCell(v.backup_room)} | ${v.capacity} | ${v.can_enter_lab ? "Ya" : "Tidak"} | ${v.requires_ppe ? "Ya" : "Tidak"} | ${venueSurveyLabels[v.survey_status]} | ${sanitizeCell(v.lab_sop_notes)} |`,
+        );
+      }
+      lines.push("");
+    }
+
+    if (stakeholders.length > 0) {
+      lines.push("### Direktori Stakeholder Resmi (Dekan, Dosen ODL, HMD/BEM-F)");
+      lines.push("");
+      lines.push("| Peran | Nama Lengkap & Gelar | Fakultas | Departemen / Lembaga | Konfirmasi |");
+      lines.push("| --- | --- | --- | --- | --- |");
+      for (const st of stakeholders) {
+        lines.push(
+          `| ${stakeholderRoleLabels[st.role_type]} | ${sanitizeCell(st.full_name_with_title)} | ${sanitizeCell(st.faculty_code)} | ${sanitizeCell(st.department_or_org)} | ${stakeholderConfirmationLabels[st.confirmation_status]} |`,
+        );
+      }
+      lines.push("");
+    }
+
+    if (assistanceSessions.length > 0) {
+      lines.push("### Readiness Asistensi HMD / BEM-F");
+      lines.push("");
+      lines.push("| Lembaga | Fakultas | Mode | Status | Kuorum (1 Staffli + 5 PIC) | PPT Canva | Notulensi |");
+      lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+      for (const a of assistanceSessions) {
+        lines.push(
+          `| ${sanitizeCell(a.organization_name)} | ${sanitizeCell(a.faculty_code)} | ${a.mode} | ${assistanceStatusLabels[a.status]} | ${a.quorum_met ? "Terpenuhi" : "Belum Lengkap"} | ${sanitizeCell(a.ppt_canva_url)} | ${sanitizeCell(a.minutes_doc_url)} |`,
+        );
+      }
+      lines.push("");
+    }
+  }
+
+  // 8. Ringkasan Feed & Konfirmasi Hari-H
+  lines.push("## 8. Log Pengumuman & Konfirmasi Baca Pos Hari-H");
   lines.push("");
   lines.push(`- **Total pengumuman diterbitkan:** ${snapshot.feed.total_items}`);
   lines.push(`- **Total konfirmasi baca pos:** ${snapshot.feed.total_acks}`);
@@ -206,7 +260,7 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   }
   lines.push("");
 
-  // 8. Ringkasan Request Lintas Divisi & Rapat Koordinasi
+  // 9. Ringkasan Request Lintas Divisi & Rapat Koordinasi
   const requestsSummary = snapshot.requests_summary;
   const meetingsSummary = snapshot.meetings_summary;
   const reqTotal = requestsSummary?.total_incoming ?? 0;
@@ -217,7 +271,7 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   const totalMeetings = meetingsSummary?.total_meetings ?? 0;
   const totalAttendances = meetingsSummary?.total_attendances ?? 0;
 
-  lines.push("## 8. Ringkasan Request Lintas Divisi & Rapat Koordinasi");
+  lines.push("## 9. Ringkasan Request Lintas Divisi & Rapat Koordinasi");
   lines.push("");
   lines.push(
     `- **Request layanan lintas divisi (masuk):** ${reqTotal} total · ${reqCompleted} selesai${reqTotal > 0 ? ` (${reqRate}%)` : ""} · ${reqRevised} pernah direvisi`,
@@ -226,7 +280,7 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   lines.push(`- **Total kehadiran rapat tercatat:** ${totalAttendances} kehadiran`);
   lines.push("");
 
-  // 9. Daftar Tindak Lanjut Estafet
+  // 10. Daftar Tindak Lanjut Estafet
   const openItems: string[] = [];
   if (pendingTx > 0) openItems.push(`Selesaikan ${pendingTx} transaksi kas yang masih berstatus PENDING sebelum tutup buku LPJ.`);
   const unissuedPermits = snapshot.ops.permits.filter((item) => item.stage !== "TERBIT").length;
@@ -235,11 +289,15 @@ export function buildHandoffMarkdown(snapshot: HandoffSnapshot): string {
   if (openSponsors > 0) openItems.push(`Lengkapi bukti eksekusi untuk ${openSponsors} deliverables sponsor yang belum selesai.`);
   const unapprovedForda = snapshot.ops.forda.filter((item) => item.school_permit_status !== "APPROVED").length;
   if (unapprovedForda > 0) openItems.push(`Follow up izin sekolah pada ${unapprovedForda} Forda/daerah.`);
+  const unfixedVenues = venues.filter((item) => item.survey_status !== "FIKSASI").length;
+  if (unfixedVenues > 0) openItems.push(`Fiksasi survei lapangan pada ${unfixedVenues} ruangan/lab departemen yang belum final.`);
+  const incompleteAssistance = assistanceSessions.filter((item) => item.status !== "SELESAI" || !item.quorum_met).length;
+  if (incompleteAssistance > 0) openItems.push(`Tuntaskan ${incompleteAssistance} sesi asistensi HMD/BEM-F beserta kuorum 1 Staffli + 5 PIC.`);
   if (requestsSummary && reqPending > 0) {
     openItems.push(`Selesaikan ${reqPending} request layanan lintas divisi yang masih belum tuntas.`);
   }
 
-  lines.push("## 9. Catatan Tindak Lanjut untuk Estafet 2029");
+  lines.push("## 10. Catatan Tindak Lanjut untuk Estafet 2029");
   lines.push("");
   if (openItems.length === 0) {
     lines.push("- Seluruh item audit kas, perizinan, sponsor, dan Forda sudah tuntas. Siap diarsipkan ke folder Google Drive LPJ resmi.");
