@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useDeferredValue, useMemo, useState } from "react";
 import { IndonesiaFordaMap } from "@/components/indonesia-forda-map";
 import { RouteLink } from "@/components/route-link";
 import { orgUnitShortLabels } from "@/modules/access/policy";
@@ -92,7 +92,13 @@ function barPercent(score: number, maxScore: number): number {
   return Math.min(100, Math.max(8, Math.round((score / ceiling) * 100)));
 }
 
-function WorkloadCard({ unit, maxScore }: { unit: UnitWorkloadItem; maxScore: number }) {
+const WorkloadCard = memo(function WorkloadCard({
+  unit,
+  maxScore,
+}: {
+  unit: UnitWorkloadItem;
+  maxScore: number;
+}) {
   const fillPct = barPercent(unit.load_score, maxScore);
   const totalActive =
     unit.pending_requests
@@ -102,7 +108,7 @@ function WorkloadCard({ unit, maxScore }: { unit: UnitWorkloadItem; maxScore: nu
     + unit.pending_sponsors;
 
   return (
-    <article className="tl-workload-card" data-level={unit.load_level}>
+    <article className="tl-workload-card cv-auto" data-level={unit.load_level}>
       <div className="tl-workload-head">
         <div className="tl-workload-identity">
           <div className="tl-workload-pills">
@@ -176,7 +182,7 @@ function WorkloadCard({ unit, maxScore }: { unit: UnitWorkloadItem; maxScore: nu
       </div>
     </article>
   );
-}
+});
 
 export function TimelineClient({ initialData }: { initialData: CommandTimelineResponse }) {
   const [data, setData] = useState<CommandTimelineResponse>(initialData);
@@ -184,6 +190,7 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
   const [kindFilter, setKindFilter] = useState<KindFilter>("ALL");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(
     initialData.forda_regions[0]?.id ?? null,
   );
@@ -193,11 +200,22 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
   const collisions = useMemo(() => detectTimelineCollisions(data.timeline_items), [data.timeline_items]);
 
   const summaryStats = useMemo(() => {
-    const overloadCount = data.units_workload.filter((u) => u.load_level === "OVERLOAD").length;
-    const padatCount = data.units_workload.filter((u) => u.load_level === "PADAT").length;
-    const overdueItems = data.timeline_items.filter((i) => i.overdue).length;
-    const fordaApproved = data.forda_regions.filter((r) => r.school_permit_status === "APPROVED").length;
-    const maxScore = data.units_workload.reduce((max, u) => Math.max(max, u.load_score), 0);
+    let overloadCount = 0;
+    let padatCount = 0;
+    let maxScore = 0;
+    for (const u of data.units_workload) {
+      if (u.load_level === "OVERLOAD") overloadCount += 1;
+      else if (u.load_level === "PADAT") padatCount += 1;
+      if (u.load_score > maxScore) maxScore = u.load_score;
+    }
+    let overdueItems = 0;
+    for (const i of data.timeline_items) {
+      if (i.overdue) overdueItems += 1;
+    }
+    let fordaApproved = 0;
+    for (const r of data.forda_regions) {
+      if (r.school_permit_status === "APPROVED") fordaApproved += 1;
+    }
     return {
       overloadCount,
       padatCount,
@@ -208,7 +226,7 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
   }, [data]);
 
   const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return data.timeline_items.filter((item) => {
       if (kindFilter !== "ALL" && item.kind !== kindFilter) return false;
       if (overdueOnly && !item.overdue) return false;
@@ -218,11 +236,16 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
       }
       return true;
     });
-  }, [data.timeline_items, kindFilter, overdueOnly, searchQuery]);
+  }, [data.timeline_items, kindFilter, overdueOnly, deferredSearchQuery]);
+
+  const regionsById = useMemo(
+    () => new Map(data.forda_regions.map((region) => [region.id, region])),
+    [data.forda_regions],
+  );
 
   const selectedRegion = useMemo(
-    () => data.forda_regions.find((region) => region.id === selectedRegionId) ?? null,
-    [data.forda_regions, selectedRegionId],
+    () => (selectedRegionId ? (regionsById.get(selectedRegionId) ?? null) : null),
+    [regionsById, selectedRegionId],
   );
 
   async function handleRefresh() {
@@ -255,7 +278,7 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
   return (
     <div className="tl-shell" aria-busy={refreshing}>
       {/* Strip Telemetri Ringkas */}
-      <section className="tl-kpi-strip" aria-label="Ringkasan radar beban dan linimasa">
+      <section className="tl-kpi-strip stagger-children" aria-label="Ringkasan radar beban dan linimasa">
         <button
           type="button"
           className="tl-kpi-card"
@@ -409,7 +432,7 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
                 {collisions.map((bucket) => (
                   <article
                     key={bucket.weekStart}
-                    className="tl-collision-card"
+                    className="tl-collision-card cv-auto"
                     data-has-overdue={bucket.overdueCount > 0 ? "true" : "false"}
                   >
                     <div className="tl-collision-head">
@@ -592,7 +615,7 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
                   return (
                     <li
                       key={`${item.kind}-${item.id}`}
-                      className="tl-stream-item"
+                      className="tl-stream-item cv-auto"
                       data-kind={item.kind}
                       data-overdue={item.overdue ? "true" : "false"}
                     >

@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/motion-primitives";
 import { RouteLink } from "@/components/route-link";
 import type { AccessibleWorkspaceItem, WorkspaceHighlights } from "@/lib/supabase/database";
 import { can, orgUnitShortLabels, positionLabels, type Position } from "@/modules/access/policy";
@@ -100,7 +101,7 @@ function SubDivisionNode({
 }) {
   const pendingCount = getPendingCount(item);
   return (
-    <li className={standalone ? "workspace-unit-card workspace-sub-standalone" : "workspace-sub-row"}>
+    <li className={standalone ? "workspace-unit-card workspace-sub-standalone cv-auto" : "workspace-sub-row"}>
       <div className="unit-card-head">
         <div className="unit-card-title-wrap">
           <div className="unit-pill-row">
@@ -138,7 +139,7 @@ function DivisionNode({
 }) {
   const pendingCount = getPendingCount(item);
   return (
-    <article className="workspace-unit-card workspace-division-card">
+    <article className="workspace-unit-card workspace-division-card cv-auto">
       <div className="unit-card-head">
         <div className="unit-card-title-wrap">
           <div className="unit-pill-row">
@@ -290,77 +291,91 @@ export default async function WorkspacePage() {
 
   return (
     <main id="konten" className="workspace page-surface" tabIndex={-1}>
-      <header className="hub-hero">
-        <div className="hub-hero-main">
-          <div className="hub-hero-eyebrow">
-            <span className="hub-hero-kicker">
-              <span className="hub-hero-dot" data-alert={needsAck || inboxPending > 0 ? "true" : "false"} aria-hidden="true" />
-              Mission Control · ILITS 2028
-            </span>
-            {primaryOrg && (
-              <span className="hub-hero-role">
-                {positionLabels[primaryOrg.position]}
-                {primaryOrg.unit_type ? ` · ${orgUnitShortLabels[primaryOrg.unit_type]}` : ""}
+      <div className="bezel-shell-dark hub-hero-bezel">
+        <header className="hub-hero">
+          <div className="hub-hero-main">
+            <div className="hub-hero-eyebrow">
+              <span className="hub-hero-kicker">
+                <span className="hub-hero-dot" data-alert={needsAck || inboxPending > 0 ? "true" : "false"} aria-hidden="true" />
+                Mission Control · ILITS 2028
               </span>
+              {primaryOrg && (
+                <span className="hub-hero-role">
+                  {positionLabels[primaryOrg.position]}
+                  {primaryOrg.unit_type ? ` · ${orgUnitShortLabels[primaryOrg.unit_type]}` : ""}
+                </span>
+              )}
+            </div>
+
+            <h1>Workspace panitia</h1>
+
+            {profile && (
+              <p className="hub-hero-greeting">
+                {profile.full_name ? (
+                  <>
+                    Halo, <strong>{profile.full_name}</strong>{" "}
+                    <span className="hub-hero-username">@{profile.username}</span>
+                  </>
+                ) : (
+                  <>
+                    Masuk sebagai <span className="hub-hero-username">@{profile.username}</span>
+                  </>
+                )}
+              </p>
+            )}
+            <p className="hub-hero-summary">{heroRoleSummary}</p>
+          </div>
+
+          <div className="hub-hero-actions">
+            <div className="hub-hero-btn-group">
+              <RouteLink href="/workspace/announcements" className="hub-hero-btn hub-hero-btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+                  <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" />
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" />
+                  <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
+                </svg>
+                <span>Pengumuman Pusat</span>
+                {needsAck && <span className="hub-hero-pill-alert">Baru</span>}
+                <span className="btn-trail-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 17 17 7" />
+                    <path d="M8 7h9v9" />
+                  </svg>
+                </span>
+              </RouteLink>
+              <RouteLink href="/workspace/requests" className="hub-hero-btn hub-hero-btn-secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  <path d="M8 9h8M8 13h5" />
+                </svg>
+                <span>Request Divisi</span>
+                {inboxPending > 0 && <span className="hub-hero-pill-count">{inboxPending}</span>}
+                <span className="btn-trail-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 17 17 7" />
+                    <path d="M8 7h9v9" />
+                  </svg>
+                </span>
+              </RouteLink>
+            </div>
+            {!error && orgWorkspaces.length > 0 && (
+              <p className="hub-hero-telemetry">
+                <span>{orgWorkspaces.length} unit aktif</span>
+                <span aria-hidden="true">·</span>
+                <span>{highlights.global_announcements_count} pengumuman pusat</span>
+                {inboxPending > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="hub-hero-telemetry-amber">{inboxPending} request menunggu</span>
+                  </>
+                )}
+              </p>
             )}
           </div>
-
-          <h1>Workspace panitia</h1>
-
-          {profile && (
-            <p className="hub-hero-greeting">
-              {profile.full_name ? (
-                <>
-                  Halo, <strong>{profile.full_name}</strong>{" "}
-                  <span className="hub-hero-username">@{profile.username}</span>
-                </>
-              ) : (
-                <>
-                  Masuk sebagai <span className="hub-hero-username">@{profile.username}</span>
-                </>
-              )}
-            </p>
-          )}
-          <p className="hub-hero-summary">{heroRoleSummary}</p>
-        </div>
-
-        <div className="hub-hero-actions">
-          <div className="hub-hero-btn-group">
-            <RouteLink href="/workspace/announcements" className="hub-hero-btn hub-hero-btn-primary">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
-                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" />
-                <circle cx="12" cy="12" r="2" />
-                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" />
-                <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
-              </svg>
-              <span>Pengumuman Pusat</span>
-              {needsAck && <span className="hub-hero-pill-alert">Baru</span>}
-            </RouteLink>
-            <RouteLink href="/workspace/requests" className="hub-hero-btn hub-hero-btn-secondary">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                <path d="M8 9h8M8 13h5" />
-              </svg>
-              <span>Request Divisi</span>
-              {inboxPending > 0 && <span className="hub-hero-pill-count">{inboxPending}</span>}
-            </RouteLink>
-          </div>
-          {!error && orgWorkspaces.length > 0 && (
-            <p className="hub-hero-telemetry">
-              <span>{orgWorkspaces.length} unit aktif</span>
-              <span aria-hidden="true">·</span>
-              <span>{highlights.global_announcements_count} pengumuman pusat</span>
-              {inboxPending > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="hub-hero-telemetry-amber">{inboxPending} request menunggu</span>
-                </>
-              )}
-            </p>
-          )}
-        </div>
-      </header>
+        </header>
+      </div>
 
       {!error && profile && !profile.password_configured && (
         <aside className="password-banner" aria-label="Pengaturan password akun">
@@ -374,7 +389,7 @@ export default async function WorkspacePage() {
       )}
 
       {!error && orgWorkspaces.length > 0 && (
-        <section aria-label="Sorotan langsung lintas divisi" className="hub-highlight-strip">
+        <section aria-label="Sorotan langsung lintas divisi" className="hub-highlight-strip stagger-children">
           <article className="hub-highlight-card hub-highlight-announce" data-urgent={needsAck ? "true" : "false"}>
             <div className="hub-highlight-head">
               <span className="hub-highlight-label">
@@ -488,22 +503,14 @@ export default async function WorkspacePage() {
       )}
 
       {!error && orgWorkspaces.length > 0 && (
-        <nav
-          aria-label="Pusat Modul Lintas Divisi"
-          className="mb-5 box-border flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-xl)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 shadow-[var(--elevation-sm)]"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-            <span className="text-xs font-bold tracking-[0.04em] uppercase text-[var(--muted)]">
-              Pusat Modul Lintas Divisi
-            </span>
+        <nav aria-label="Pusat Modul Lintas Divisi" className="hub-module-dock">
+          <div className="hub-module-dock-head">
+            <span className="hub-module-dock-dot" aria-hidden="true" />
+            <span className="hub-module-dock-label">Pusat Modul Lintas Divisi</span>
           </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <RouteLink
-              href="/workspace/meetings"
-              className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
-            >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <div className="hub-module-dock-links">
+            <RouteLink href="/workspace/meetings" className="hub-module-pill">
+              <svg className="hub-module-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="7" height="7" rx="1" />
                 <rect x="14" y="3" width="7" height="7" rx="1" />
                 <rect x="3" y="14" width="7" height="7" rx="1" />
@@ -511,22 +518,16 @@ export default async function WorkspacePage() {
               </svg>
               <span>Rapat QR &amp; Notulensi</span>
             </RouteLink>
-            <RouteLink
-              href="/workspace/timeline"
-              className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
-            >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <RouteLink href="/workspace/timeline" className="hub-module-pill">
+              <svg className="hub-module-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 7v5l3.5 2" />
                 <path d="M12 3v2M21 12h-2M12 19v2M5 12H3" />
               </svg>
               <span>Timeline &amp; Radar Beban</span>
             </RouteLink>
-            <RouteLink
-              href="/workspace/reports"
-              className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
-            >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <RouteLink href="/workspace/reports" className="hub-module-pill">
+              <svg className="hub-module-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 3v18h18" />
                 <rect x="7" y="12" width="3" height="6" rx=".75" />
                 <rect x="12" y="8" width="3" height="10" rx=".75" />
@@ -535,11 +536,8 @@ export default async function WorkspacePage() {
               <span>Laporan Kinerja</span>
             </RouteLink>
             {canAccessRecruitment && (
-              <RouteLink
-                href="/workspace/recruitment"
-                className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-1.5 text-sm font-semibold text-[var(--ink)] no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out hover:border-[var(--navy)] hover:bg-[var(--navy)] hover:text-[#fffdfa] active:scale-[0.98]"
-              >
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <RouteLink href="/workspace/recruitment" className="hub-module-pill">
+                <svg className="hub-module-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                   <circle cx="9" cy="7" r="4" />
                   <path d="m16 11 2 2 4-4" />
@@ -585,7 +583,7 @@ export default async function WorkspacePage() {
       )}
 
       {!error && orgWorkspaces.length > 0 && (
-        <section aria-label="Ringkasan eksekutif lintas workspace" className="overview-strip">
+        <section aria-label="Ringkasan eksekutif lintas workspace" className="overview-strip stagger-children">
           {canSeeOrgFinance && (
             <div className="overview-stat" data-tone="finance">
               <div className="stat-head-row">
@@ -648,20 +646,21 @@ export default async function WorkspacePage() {
       {error ? (
         <p role="alert" className="error">Daftar workspace belum dapat dimuat. Muat ulang halaman.</p>
       ) : workspaces.length > 0 ? (
-        <div className="workspace-hub-sections">
-          {orgWorkspaces.length > 0 && (
-            <section className="workspace-tree" aria-label="Struktur hierarki workspace organisasi">
-              <div className="hub-section-header">
-                <h2>{isExecutiveUser ? "Struktur organisasi & unit" : "Unit penugasan kamu"}</h2>
-                <span className="section-count">{orgWorkspaces.length}</span>
-              </div>
+        <Reveal>
+          <div className="workspace-hub-sections">
+            {orgWorkspaces.length > 0 && (
+              <section className="workspace-tree" aria-label="Struktur hierarki workspace organisasi">
+                <div className="hub-section-header">
+                  <h2>{isExecutiveUser ? "Struktur organisasi & unit" : "Unit penugasan kamu"}</h2>
+                  <span className="section-count">{orgWorkspaces.length}</span>
+                </div>
 
-              {executiveNodes.map((exec) => {
-                const childDivisions = divisionsByExec.get(exec.workspace_id) ?? [];
-                const pendingCount = getPendingCount(exec);
-                return (
-                  <div key={exec.workspace_id} className="workspace-exec-group">
-                    <article className="workspace-unit-card workspace-exec-card">
+                {executiveNodes.map((exec) => {
+                  const childDivisions = divisionsByExec.get(exec.workspace_id) ?? [];
+                  const pendingCount = getPendingCount(exec);
+                  return (
+                    <div key={exec.workspace_id} className="workspace-exec-group">
+                      <article className="workspace-unit-card workspace-exec-card cv-auto">
                       <div className="unit-card-head">
                         <div className="unit-card-title-wrap">
                           <div className="unit-pill-row">
@@ -747,7 +746,8 @@ export default async function WorkspacePage() {
               </ul>
             </section>
           )}
-        </div>
+          </div>
+        </Reveal>
       ) : (
         <p className="empty">
           <strong>Belum ada workspace yang ditugaskan</strong>

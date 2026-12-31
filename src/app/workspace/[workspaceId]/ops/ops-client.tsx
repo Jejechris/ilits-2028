@@ -499,7 +499,7 @@ export function OpsClient({
 
   return (
     <div className="ops-shell">
-      <div role="tablist" aria-label="Modul koordinasi" className="overview-strip ops-kpi-tabs">
+      <div role="tablist" aria-label="Modul koordinasi" className="overview-strip ops-kpi-tabs stagger-children">
         <button
           id="ops-tab-forda"
           type="button"
@@ -735,7 +735,7 @@ export function OpsClient({
                 return (
                   <li
                     key={item.id}
-                    className={isHighlighted ? "ops-card ops-card-highlighted" : "ops-card"}
+                    className={isHighlighted ? "ops-card ops-card-highlighted cv-auto" : "ops-card cv-auto"}
                   >
                     <div className="ops-card-head">
                       <div>

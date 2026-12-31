@@ -244,23 +244,34 @@ export function RequestsClient({
 
   const todayIso = useMemo(() => getTodayJakartaIso(), []);
   const currentSopTemplate = sopTemplatesByCategory[category];
-  const requiredSopTotal = useMemo(
-    () => sopChecklist.filter((item) => item.required).length,
-    [sopChecklist],
+  const sopTemplateByKey = useMemo(
+    () => new Map(currentSopTemplate.checklist.map((item) => [item.key, item])),
+    [currentSopTemplate],
   );
-  const requiredSopDone = useMemo(
-    () => sopChecklist.filter((item) => item.required && item.checked).length,
-    [sopChecklist],
-  );
+  const { requiredSopTotal, requiredSopDone } = useMemo(() => {
+    let total = 0;
+    let done = 0;
+    for (const item of sopChecklist) {
+      if (item.required) {
+        total += 1;
+        if (item.checked) done += 1;
+      }
+    }
+    return { requiredSopTotal: total, requiredSopDone: done };
+  }, [sopChecklist]);
 
   const groupedUnits = useMemo(() => groupUnitsByType(data.units), [data.units]);
+  const unitsById = useMemo(
+    () => new Map(data.units.map((u) => [u.id, u])),
+    [data.units],
+  );
   const memberUnitIds = useMemo(
     () => new Set(data.units.filter((u) => u.is_member).map((u) => u.id)),
     [data.units],
   );
   const selectedTargetUnit = useMemo(
-    () => data.units.find((u) => u.id === targetWorkspaceId) ?? null,
-    [data.units, targetWorkspaceId],
+    () => (targetWorkspaceId ? (unitsById.get(targetWorkspaceId) ?? null) : null),
+    [unitsById, targetWorkspaceId],
   );
 
   const slaAlertCount = data.counts.sla_alert ?? 0;
@@ -642,7 +653,7 @@ export function RequestsClient({
   return (
     <div className="requests-shell">
       {/* Ringkasan Cepat */}
-      <section aria-label="Ringkasan antrean request lintas divisi" className="req-summary-grid">
+      <section aria-label="Ringkasan antrean request lintas divisi" className="req-summary-grid stagger-children">
         <button
           type="button"
           className="req-metric-card"
@@ -1078,7 +1089,7 @@ export function RequestsClient({
 
               <ul className="req-sop-checklist">
                 {sopChecklist.map((item) => {
-                  const templateItem = currentSopTemplate.checklist.find((t) => t.key === item.key);
+                  const templateItem = sopTemplateByKey.get(item.key);
                   const checkboxId = `req-sop-check-${category}-${item.key}`;
                   const detailId = `req-sop-detail-${category}-${item.key}`;
                   return (
@@ -1335,7 +1346,7 @@ export function RequestsClient({
               );
 
               return (
-                <li key={req.id} className="req-list-item">
+                <li key={req.id} className="req-list-item cv-auto">
                   <article className="req-card" data-status={req.status} data-sla={slaState}>
                     {/* Meta Header */}
                     <div className="req-card-meta">

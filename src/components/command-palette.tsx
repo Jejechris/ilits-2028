@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { RouteLink } from "@/components/route-link";
 
@@ -194,18 +194,20 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
   const pathname = usePathname();
   const router = useRouter();
 
+  const deferredQuery = useDeferredValue(query);
+
   const resolvedItems = useMemo(
     () => items ?? defaultWorkspaceItems(pathname, scope),
     [items, pathname, scope],
   );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return resolvedItems;
     return resolvedItems.filter(
       (item) => item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q),
     );
-  }, [query, resolvedItems]);
+  }, [deferredQuery, resolvedItems]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

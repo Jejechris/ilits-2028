@@ -92,8 +92,14 @@ export function DocsExplorer({
     };
   }, []);
 
-  const filtered = filterKind === "ALL" ? resources : resources.filter((item) => item.kind === filterKind);
-  const activeResource = resources.find((item) => item.id === selectedId) ?? null;
+  const filtered = useMemo(
+    () => (filterKind === "ALL" ? resources : resources.filter((item) => item.kind === filterKind)),
+    [filterKind, resources],
+  );
+  const activeResource = useMemo(
+    () => resources.find((item) => item.id === selectedId) ?? null,
+    [resources, selectedId],
+  );
 
   const sheetDrafts = useMemo(() => {
     if (!preview || preview.resource.kind !== "SPREADSHEET") return [];
@@ -222,7 +228,7 @@ export function DocsExplorer({
           ) : (
             <ul className="docs-list">
               {filtered.map((item) => (
-                <li key={item.id} className={selectedId === item.id ? "docs-item docs-item-active" : "docs-item"}>
+                <li key={item.id} className={selectedId === item.id ? "docs-item docs-item-active cv-auto" : "docs-item cv-auto"}>
                   <div className="docs-item-meta">
                     <span className="docs-badge">{kindLabel[item.kind]}</span>
                     {item.sub_event && <span className="docs-scope">{item.sub_event}</span>}

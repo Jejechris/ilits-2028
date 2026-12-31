@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { memo, useDeferredValue, useMemo, useRef, useState, type FormEvent } from "react";
 import { orgUnitShortLabels, positionLabels, type OrgUnitType, type Position } from "@/modules/access/policy";
 import {
   candidateStageLabels,
@@ -233,7 +233,7 @@ function createDefaultEvaluationForm(
   };
 }
 
-function ScorePicker({
+const ScorePicker = memo(function ScorePicker({
   idPrefix,
   label,
   hint,
@@ -292,7 +292,7 @@ function ScorePicker({
       </div>
     </fieldset>
   );
-}
+});
 
 function LoadingSkeletonGrid({ count = 3 }: { count?: number }) {
   return (
@@ -329,6 +329,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   const [oprecUnitFilter, setOprecUnitFilter] = useState<string>("ALL");
   const [oprecStageFilter, setOprecStageFilter] = useState<CandidateStage | "ALL">("ALL");
   const [oprecSearch, setOprecSearch] = useState("");
+  const deferredOprecSearch = useDeferredValue(oprecSearch);
   const [showCandidateForm, setShowCandidateForm] = useState(false);
   const [candidateForm, setCandidateForm] = useState<CandidateFormState>(() =>
     createEmptyCandidateForm(initialData.units[0]?.id ?? ""),
@@ -347,6 +348,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   const [evalUnitFilter, setEvalUnitFilter] = useState<string>("ALL");
   const [evalPeriodFilter, setEvalPeriodFilter] = useState<EvaluationPeriod | "ALL">("ALL");
   const [evalSearch, setEvalSearch] = useState("");
+  const deferredEvalSearch = useDeferredValue(evalSearch);
   const [showEvalForm, setShowEvalForm] = useState(false);
   const [evalForm, setEvalForm] = useState<EvaluationFormState>(() => {
     const firstUnit = initialData.units.find((u) => u.can_evaluate)?.id ?? "";
@@ -431,8 +433,13 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
     };
   }, [unitScopedCandidates]);
 
+  const unitsById = useMemo(
+    () => new Map(data.units.map((u) => [u.id, u])),
+    [data.units],
+  );
+
   const filteredCandidates = useMemo(() => {
-    const query = oprecSearch.trim().toLowerCase();
+    const query = deferredOprecSearch.trim().toLowerCase();
     return unitScopedCandidates.filter((candidate) => {
       if (oprecStageFilter !== "ALL" && candidate.stage !== oprecStageFilter) return false;
       if (!query) return true;
@@ -445,7 +452,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
         candidate.minutes_notes.toLowerCase().includes(query)
       );
     });
-  }, [unitScopedCandidates, oprecStageFilter, oprecSearch]);
+  }, [unitScopedCandidates, oprecStageFilter, deferredOprecSearch]);
 
   const acceptedForCsv = useMemo(
     () => unitScopedCandidates.filter((c) => c.stage === "ACCEPTED"),
@@ -453,8 +460,8 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   );
 
   const selectedTargetUnit = useMemo(
-    () => data.units.find((u) => u.id === candidateForm.targetWorkspaceId) ?? null,
-    [data.units, candidateForm.targetWorkspaceId],
+    () => (candidateForm.targetWorkspaceId ? (unitsById.get(candidateForm.targetWorkspaceId) ?? null) : null),
+    [unitsById, candidateForm.targetWorkspaceId],
   );
   const canDecideSelectedUnit = selectedTargetUnit?.can_decide ?? false;
 
@@ -481,10 +488,31 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   }, [candidateForm.portfolioUrl]);
 
   // --- Computed values: Tab 2 (Evaluations) ---
+  const staffByWorkspace = useMemo(() => {
+    const map = new Map<string, RecruitmentOverviewResponse["evaluable_staff"]>();
+    for (const staff of data.evaluable_staff) {
+      const list = map.get(staff.workspace_id);
+      if (list) list.push(staff);
+      else map.set(staff.workspace_id, [staff]);
+    }
+    return map;
+  }, [data.evaluable_staff]);
+
+  const evaluationsByCompositeKey = useMemo(
+    () =>
+      new Map(
+        data.evaluations.map((ev) => [
+          `${ev.workspace_id}:${ev.staff_user_id}:${ev.period}`,
+          ev,
+        ]),
+      ),
+    [data.evaluations],
+  );
+
   const staffOptionsForSelectedUnit = useMemo(() => {
     if (!evalForm.workspaceId) return [];
-    return data.evaluable_staff.filter((s) => s.workspace_id === evalForm.workspaceId);
-  }, [data.evaluable_staff, evalForm.workspaceId]);
+    return staffByWorkspace.get(evalForm.workspaceId) ?? [];
+  }, [staffByWorkspace, evalForm.workspaceId]);
 
   const selectedStaffTelemetry = useMemo(
     () =>
@@ -494,13 +522,10 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
 
   const existingEvaluationMatch = useMemo(
     () =>
-      data.evaluations.find(
-        (ev) =>
-          ev.workspace_id === evalForm.workspaceId &&
-          ev.staff_user_id === evalForm.staffUserId &&
-          ev.period === evalForm.period,
+      evaluationsByCompositeKey.get(
+        `${evalForm.workspaceId}:${evalForm.staffUserId}:${evalForm.period}`,
       ) ?? null,
-    [data.evaluations, evalForm.workspaceId, evalForm.staffUserId, evalForm.period],
+    [evaluationsByCompositeKey, evalForm.workspaceId, evalForm.staffUserId, evalForm.period],
   );
 
   const evalPreviewAvg = useMemo(
@@ -520,7 +545,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   );
 
   const filteredEvaluations = useMemo(() => {
-    const query = evalSearch.trim().toLowerCase();
+    const query = deferredEvalSearch.trim().toLowerCase();
     return data.evaluations.filter((ev) => {
       if (evalUnitFilter !== "ALL" && ev.workspace_id !== evalUnitFilter) return false;
       if (evalPeriodFilter !== "ALL" && ev.period !== evalPeriodFilter) return false;
@@ -532,7 +557,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
         (ev.farewell_award_tag ?? "").toLowerCase().includes(query)
       );
     });
-  }, [data.evaluations, evalUnitFilter, evalPeriodFilter, evalSearch]);
+  }, [data.evaluations, evalUnitFilter, evalPeriodFilter, deferredEvalSearch]);
 
   // --- Computed values: Tab 3 (Farewell Shortlist) ---
   const farewellUnitNames = useMemo(() => {
@@ -588,7 +613,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   }
 
   function handleTargetUnitChange(nextUnitId: string) {
-    const unit = data.units.find((u) => u.id === nextUnitId);
+    const unit = unitsById.get(nextUnitId);
     setCandidateForm((prev) => {
       const nextStage =
         !unit?.can_decide && DECISION_STAGES.has(prev.stage) ? "INTERVIEW" : prev.stage;
@@ -794,9 +819,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
   }
 
   function handleEvalUnitChange(nextWorkspaceId: string) {
-    const matchingStaff = data.evaluable_staff.filter(
-      (s) => s.workspace_id === nextWorkspaceId,
-    );
+    const matchingStaff = staffByWorkspace.get(nextWorkspaceId) ?? [];
     setEvalForm((prev) => ({
       ...prev,
       workspaceId: nextWorkspaceId,
@@ -990,7 +1013,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
           className="recruitment-panel"
         >
           {/* Strip KPI Oprec */}
-          <div className="recruitment-kpi-strip">
+          <div className="recruitment-kpi-strip stagger-children">
             <article className="recruitment-kpi-card recruitment-kpi-total">
               <span className="recruitment-kpi-label">Total Pendaftar</span>
               <strong className="recruitment-kpi-value">{oprecStats.total}</strong>
@@ -1626,7 +1649,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                 return (
                   <article
                     key={candidate.id}
-                    className="recruitment-candidate-card"
+                    className="recruitment-candidate-card cv-auto"
                     data-stage={candidate.stage}
                   >
                     <header className="recruitment-card-head">
@@ -2367,7 +2390,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                 return (
                   <article
                     key={ev.id}
-                    className="recruitment-eval-card"
+                    className="recruitment-eval-card cv-auto"
                     data-nominee={ev.farewell_nominee}
                   >
                     <header className="recruitment-card-head">
@@ -2472,7 +2495,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
           className="recruitment-panel"
         >
           {/* Strip KPI Shortlist */}
-          <div className="recruitment-kpi-strip recruitment-kpi-strip-3">
+          <div className="recruitment-kpi-strip recruitment-kpi-strip-3 stagger-children">
             <article className="recruitment-kpi-card recruitment-kpi-total">
               <span className="recruitment-kpi-label">Staff Terevaluasi</span>
               <strong className="recruitment-kpi-value">{farewellSummary.totalEvaluated}</strong>
@@ -2618,7 +2641,7 @@ export function RecruitmentClient({ initialData }: RecruitmentClientProps) {
                   return (
                     <li
                       key={item.staff_user_id}
-                      className="recruitment-shortlist-row"
+                      className="recruitment-shortlist-row cv-auto"
                       data-rank-medal={rankMedal}
                     >
                       <div className="recruitment-rank-cell">

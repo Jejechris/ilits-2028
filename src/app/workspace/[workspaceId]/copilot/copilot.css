@@ -1,6 +1,8 @@
 .copilot-layout {
   display: grid;
   gap: 1.25rem;
+  min-width: 0;
+  font-family: var(--font-body);
 }
 
 .copilot-status-note {
@@ -9,13 +11,14 @@
   gap: .5rem;
   justify-self: start;
   margin: 0;
-  padding: .35rem .75rem;
+  padding: .36rem .78rem;
   border-radius: 9999px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(51, 78, 155, .24);
   background: var(--tone-copilot-bg);
   color: var(--tone-copilot);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 250, .7);
   font-size: .84rem;
-  font-weight: 600;
+  font-weight: 620;
 }
 
 .copilot-status-note::before {
@@ -29,28 +32,43 @@
 
 .copilot-card {
   display: grid;
-  gap: .9rem;
+  gap: .95rem;
+  min-width: 0;
   padding: 1.35rem;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: .5rem;
-  box-shadow: 0 1px 2px rgba(20, 33, 58, .04);
+  border: 1px solid rgba(217, 209, 194, .92);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-sm), inset 0 1px 0 rgba(255, 253, 250, .86);
+  animation: ilits-card-in var(--motion-enter) both;
 }
 
 .copilot-chips {
   display: flex;
   flex-wrap: wrap;
   gap: .5rem;
+  min-width: 0;
 }
 
 .copilot-chips .secondary {
   font-size: .875rem;
   min-height: 2.75rem;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  border-radius: 9999px;
+  padding: .45rem .95rem;
 }
 
 .copilot-form {
   display: grid;
   gap: .85rem;
+  min-width: 0;
+}
+
+.copilot-form textarea:focus-visible {
+  border-color: var(--tone-copilot);
+  box-shadow: 0 0 0 3px rgba(51, 78, 155, .15), inset 0 1px 2px rgba(15, 31, 56, .02);
+  outline: none;
 }
 
 .copilot-history {
@@ -65,26 +83,42 @@
   display: grid;
   gap: .65rem;
   padding: 1.1rem 1.2rem;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(51, 78, 155, .2);
   border-left: 3px solid var(--tone-copilot);
-  border-radius: .375rem;
+  border-radius: var(--radius-md);
   background: var(--tone-copilot-bg);
+  box-shadow: var(--elevation-sm);
 }
 
 .copilot-entry {
   display: grid;
-  gap: .6rem;
-  padding: 1.1rem 1.2rem;
+  gap: .62rem;
+  min-width: 0;
+  padding: 1.12rem 1.22rem;
   border: 1px solid var(--line);
   border-left: 3px solid var(--tone-copilot);
-  border-radius: .375rem;
+  border-radius: var(--radius-md);
   background: linear-gradient(155deg, var(--tone-copilot-bg) 0%, var(--surface) 44%);
+  box-shadow: var(--elevation-sm), inset 0 1px 0 rgba(255, 253, 250, .82);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 184px;
+  animation: ilits-card-in var(--motion-enter) both;
+  transition:
+    border-color var(--motion-state),
+    box-shadow var(--motion-state);
 }
+
+.copilot-entry:nth-child(1) { animation-delay: 0ms; }
+.copilot-entry:nth-child(2) { animation-delay: 40ms; }
+.copilot-entry:nth-child(3) { animation-delay: 80ms; }
+.copilot-entry:nth-child(4) { animation-delay: 120ms; }
+.copilot-entry:nth-child(n+5) { animation-delay: 160ms; }
 
 .copilot-question {
   font-family: var(--heading);
-  font-size: 1.05rem;
-  font-weight: 720;
+  font-size: 1.06rem;
+  font-weight: 730;
+  letter-spacing: -.015em;
   overflow-wrap: anywhere;
 }
 
@@ -93,22 +127,59 @@
   flex-wrap: wrap;
   gap: .45rem .75rem;
   align-items: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .copilot-badge {
-  font-size: .75rem;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-code);
+  font-size: .72rem;
   font-weight: 680;
-  padding: .18rem .58rem;
+  font-variant-numeric: tabular-nums;
+  padding: .2rem .6rem;
   border-radius: 9999px;
+  border: 1px solid rgba(51, 78, 155, .22);
   background: var(--tone-copilot-bg);
   color: var(--tone-copilot);
 }
 
 .copilot-answer {
   margin: 0;
+  min-width: 0;
   max-width: 72ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   line-height: 1.65;
+  color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .copilot-chips .secondary:hover:not(:disabled) {
+    border-color: rgba(51, 78, 155, .48);
+    background: var(--tone-copilot-bg);
+    color: var(--tone-copilot);
+  }
+  .copilot-entry:hover {
+    border-color: rgba(51, 78, 155, .36);
+    box-shadow: var(--elevation-hover);
+  }
+}
+
+@media (max-width: 36rem) {
+  .copilot-card {
+    padding: 1rem;
+  }
+  .copilot-entry {
+    padding: .95rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copilot-card,
+  .copilot-entry {
+    animation: none !important;
+  }
 }

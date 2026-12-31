@@ -7,15 +7,15 @@ import { amount, ChangeForm, day, Expand, reason } from "./forms";
 const auditTime = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 const fallbackWindow = 24 * 60 * 60 * 1000;
 
-function Entry({ workspace, entry, user, admin, personal }: {
-  workspace: string; entry: LedgerEntry; user: string; admin: boolean; personal: boolean;
+function Entry({ workspace, entry, user, admin, personal, nowMs }: {
+  workspace: string; entry: LedgerEntry; user: string; admin: boolean; personal: boolean; nowMs: number;
 }) {
   const own = entry.created_by === user;
-  const canFallback = Date.now() >= Date.parse(entry.created_at) + fallbackWindow;
+  const canFallback = nowMs >= Date.parse(entry.created_at) + fallbackWindow;
   const hidden = { id: entry.id };
 
   return (
-    <li className="ledger-entry cash-entry">
+    <li className="ledger-entry cash-entry cv-auto">
       <div className="ledger-line">
         <div className="ledger-date">
           <time dateTime={entry.day}>{calendarDay(entry.day)}</time>
@@ -82,6 +82,7 @@ export function Ledger({ workspace, data, user, admin, personal, page, showForm 
   const pageQuery = page ? `&page=${page}` : "";
   const entries = [...data.transactions].sort((left, right) =>
     Number(right.status === "PENDING") - Number(left.status === "PENDING"));
+  const nowMs = Date.now();
   return (
     <section aria-labelledby="ledger-heading" className="finance-stack">
       <div className="finance-section-head">
@@ -116,7 +117,7 @@ export function Ledger({ workspace, data, user, admin, personal, page, showForm 
       </p>}
       {entries.length ? (
         <ul className="finance-list">
-          {entries.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} personal={personal} />)}
+          {entries.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} personal={personal} nowMs={nowMs} />)}
         </ul>
       ) : <p className="finance-empty">Belum ada transaksi di halaman ini.</p>}
       {(page > 0 || data.has_next) && <nav className="finance-pages" aria-label="Halaman transaksi">

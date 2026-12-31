@@ -12,11 +12,22 @@
   padding: clamp(1.2rem, 3vw, 2rem);
   margin-bottom: 1.5rem;
   border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 58%, var(--navy-mid) 100%);
+  background:
+    radial-gradient(rgba(255, 253, 250, .05) 1px, transparent 1px),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 253, 250, .03) 0,
+      rgba(255, 253, 250, .03) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 58%, var(--navy-mid) 100%);
+  background-size: 20px 20px, auto, auto;
   color: #fffdfa;
   border: 1px solid rgba(255, 253, 250, .12);
-  box-shadow: 0 12px 30px rgba(11, 22, 40, .16);
+  box-shadow: var(--elevation-dark);
   overflow: hidden;
+  min-width: 0;
 }
 
 .meetings-hero::before {
@@ -62,7 +73,7 @@
   font-size: .84rem;
   font-weight: 640;
   text-decoration: none;
-  transition: background-color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
 .meetings-back-link svg {
@@ -71,13 +82,16 @@
   flex-shrink: 0;
 }
 
-.meetings-back-link:hover {
-  background: rgba(255, 253, 250, .16);
-  border-color: rgba(246, 210, 122, .55);
+@media (hover: hover) and (pointer: fine) {
+  .meetings-back-link:hover {
+    background: rgba(255, 253, 250, .16);
+    border-color: rgba(246, 210, 122, .55);
+    transform: translateY(-1px);
+  }
 }
 
 .meetings-back-link:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .meetings-back-link:focus-visible {
@@ -158,16 +172,19 @@
   font-size: .85rem;
   font-weight: 660;
   text-decoration: none;
-  transition: background-color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.meetings-hero-link:hover {
-  background: rgba(246, 210, 122, .22);
-  border-color: #f6d27a;
+@media (hover: hover) and (pointer: fine) {
+  .meetings-hero-link:hover {
+    background: rgba(246, 210, 122, .22);
+    border-color: #f6d27a;
+    transform: translateY(-1px);
+  }
 }
 
 .meetings-hero-link:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 /* Layout utama */
@@ -242,7 +259,8 @@
   border-radius: 9999px;
   background: var(--navy);
   color: #f6d27a;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
   font-size: .74rem;
   font-weight: 760;
   letter-spacing: .08em;
@@ -286,7 +304,8 @@
 }
 
 .meetings-code-input {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(1.35rem, 3vw, 1.7rem) !important;
   font-weight: 800;
   letter-spacing: .24em;
@@ -314,9 +333,11 @@
   min-width: 12rem;
 }
 
-.meetings-checkin-submit:hover:not(:disabled) {
-  background: #0b5a46;
-  box-shadow: 0 4px 12px rgba(15, 110, 86, .28);
+@media (hover: hover) and (pointer: fine) {
+  .meetings-checkin-submit:hover:not(:disabled) {
+    background: #0b5a46;
+    box-shadow: 0 4px 12px rgba(15, 110, 86, .28);
+  }
 }
 
 /* Ringkasan & Aksi Kanan */
@@ -386,9 +407,11 @@
   background: var(--navy);
 }
 
-.meetings-create-trigger:hover:not(:disabled) {
-  background: var(--navy-mid);
-  box-shadow: 0 4px 12px rgba(15, 31, 56, .28);
+@media (hover: hover) and (pointer: fine) {
+  .meetings-create-trigger:hover:not(:disabled) {
+    background: var(--navy-mid);
+    box-shadow: 0 4px 12px rgba(15, 31, 56, .28);
+  }
 }
 
 .meetings-role-note {
@@ -404,7 +427,8 @@
   gap: 1rem;
   padding: clamp(1rem, 3vw, 1.5rem);
   border-top: 3px solid var(--navy);
-  animation: ilits-fade-up var(--motion-enter) both;
+  box-shadow: var(--elevation-hover);
+  animation: ilits-card-in var(--motion-enter) both;
 }
 
 .meetings-create-head {
@@ -477,16 +501,19 @@
   font-size: .85rem;
   font-weight: 640;
   cursor: pointer;
-  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.meetings-tab:hover:not(.meetings-tab-active) {
-  background: var(--surface-subtle);
-  border-color: var(--field-line);
+@media (hover: hover) and (pointer: fine) {
+  .meetings-tab:hover:not(.meetings-tab-active) {
+    background: var(--surface-subtle);
+    border-color: var(--field-line);
+    transform: translateY(-1px);
+  }
 }
 
 .meetings-tab:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .meetings-tab-count {
@@ -550,11 +577,18 @@
   font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
+  transition: background-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.meetings-search-clear:hover {
-  background: var(--surface-subtle);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .meetings-search-clear:hover {
+    background: var(--surface-subtle);
+    color: var(--ink);
+  }
+}
+
+.meetings-search-clear:active {
+  transform: scale(.97);
 }
 
 /* Master-Detail Grid */
@@ -616,17 +650,19 @@
   color: var(--ink);
   cursor: pointer;
   box-shadow: var(--elevation-sm);
-  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform 90ms ease, background-color var(--motion-state);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-press), background-color var(--motion-state);
 }
 
-.meetings-item-card:hover {
-  border-color: var(--field-line);
-  box-shadow: var(--elevation-hover);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .meetings-item-card:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+    transform: translateY(-1px);
+  }
 }
 
 .meetings-item-card:active {
-  transform: scale(.99);
+  transform: scale(.985);
 }
 
 .meetings-item-open {
@@ -672,6 +708,10 @@
   background: var(--success-surface);
   color: var(--success);
   border: 1px solid #a8d4c2;
+}
+
+.meetings-status-open::before {
+  animation: ilits-pulse-ring 2.8s var(--ease-out-quint) infinite;
 }
 
 .meetings-status-closed {
@@ -787,7 +827,7 @@
 .meetings-detail-meta {
   display: grid;
   gap: .65rem 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   margin: 0;
   padding: .85rem 1rem;
   border-radius: var(--radius-md);
@@ -858,9 +898,13 @@
   gap: 1rem;
   padding: 1rem 1.1rem;
   border-radius: var(--radius-lg);
-  background: linear-gradient(145deg, var(--navy-deep) 0%, var(--navy) 100%);
+  background:
+    radial-gradient(rgba(255, 253, 250, .045) 1px, transparent 1px),
+    linear-gradient(145deg, var(--navy-deep) 0%, var(--navy) 100%);
+  background-size: 18px 18px, auto;
   color: #fffdfa;
   border: 1px solid rgba(255, 253, 250, .14);
+  box-shadow: var(--elevation-dark);
   min-width: 0;
 }
 
@@ -879,12 +923,19 @@
   background: #ffffff;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 120ms ease, box-shadow 140ms ease;
+  transition: transform var(--motion-press), box-shadow var(--motion-state), border-color var(--motion-state);
 }
 
-.meetings-qr-thumb-btn:hover {
-  transform: scale(1.03);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
+@media (hover: hover) and (pointer: fine) {
+  .meetings-qr-thumb-btn:hover {
+    transform: scale(1.03);
+    border-color: #f6d27a;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .32);
+  }
+}
+
+.meetings-qr-thumb-btn:active {
+  transform: scale(.97);
 }
 
 .meetings-qr-thumb-svg {
@@ -909,7 +960,8 @@
 }
 
 .meetings-inline-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(1.45rem, 3vw, 2rem);
   font-weight: 800;
   letter-spacing: .24em;
@@ -933,20 +985,22 @@
   color: var(--navy-deep);
 }
 
-.meetings-organizer-actions .primary:hover:not(:disabled) {
-  background: #e6b95c;
-  box-shadow: 0 4px 12px rgba(216, 166, 72, .35);
-}
-
 .meetings-organizer-actions .secondary {
   background: rgba(255, 253, 250, .1);
   color: #fffdfa;
   border-color: rgba(255, 253, 250, .24);
 }
 
-.meetings-organizer-actions .secondary:hover:not(:disabled) {
-  background: rgba(255, 253, 250, .18);
-  border-color: #f6d27a;
+@media (hover: hover) and (pointer: fine) {
+  .meetings-organizer-actions .primary:hover:not(:disabled) {
+    background: #e6b95c;
+    box-shadow: 0 4px 12px rgba(216, 166, 72, .35);
+  }
+
+  .meetings-organizer-actions .secondary:hover:not(:disabled) {
+    background: rgba(255, 253, 250, .18);
+    border-color: #f6d27a;
+  }
 }
 
 .meetings-toggle-close {
@@ -1047,6 +1101,7 @@
   font-family: var(--heading);
   font-size: .98rem;
   font-weight: 720;
+  font-variant-numeric: tabular-nums;
   color: var(--navy);
 }
 
@@ -1093,6 +1148,11 @@
   margin-top: .18rem;
   flex-shrink: 0;
   accent-color: var(--success);
+  transition: transform var(--motion-press);
+}
+
+.meetings-action-check input:active {
+  transform: scale(.92);
 }
 
 .meetings-action-readonly-row {
@@ -1178,17 +1238,11 @@
   font-size: .82rem;
   font-weight: 700;
   text-decoration: none;
-  transition: background-color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
-}
-
-.meetings-convert-link:hover {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #ffffff;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
 .meetings-convert-link:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .meetings-action-delete {
@@ -1201,12 +1255,26 @@
   font-size: .8rem;
   font-weight: 680;
   cursor: pointer;
-  transition: background-color var(--motion-state), color var(--motion-state);
+  transition: background-color var(--motion-state), color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.meetings-action-delete:hover {
-  background: var(--danger);
-  color: #ffffff;
+.meetings-action-delete:active {
+  transform: scale(.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .meetings-convert-link:hover {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  .meetings-action-delete:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #ffffff;
+  }
 }
 
 /* Tambah Action Item */
@@ -1289,7 +1357,8 @@
 }
 
 .meetings-attendee-nrp {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
   font-size: .8rem;
   font-weight: 700;
   color: var(--brand);
@@ -1330,6 +1399,11 @@
 }
 
 /* Modal Layar Proyektor QR Code */
+@keyframes meetings-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .meetings-projector-backdrop {
   position: fixed;
   inset: 0;
@@ -1338,8 +1412,9 @@
   place-items: center;
   padding: .75rem;
   background: rgba(7, 15, 28, .82);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: meetings-backdrop-in 180ms var(--ease-out-quint) both;
 }
 
 .meetings-projector-modal {
@@ -1352,11 +1427,15 @@
   gap: 1.25rem;
   padding: clamp(1.1rem, 3vw, 2rem);
   border-radius: var(--radius-xl);
-  background: linear-gradient(145deg, var(--navy-deep) 0%, var(--navy) 100%);
+  background:
+    radial-gradient(rgba(255, 253, 250, .04) 1px, transparent 1px),
+    linear-gradient(145deg, var(--navy-deep) 0%, var(--navy) 100%);
+  background-size: 20px 20px, auto;
   color: #fffdfa;
   border: 1px solid rgba(246, 210, 122, .32);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .48);
-  animation: ilits-fade-up 200ms var(--ease-spring) both;
+  box-shadow: 0 28px 68px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 253, 250, .14);
+  transform-origin: center;
+  animation: ilits-modal-in 200ms var(--ease-out-quint) both;
 }
 
 .meetings-projector-top {
@@ -1384,11 +1463,18 @@
   font-size: .85rem;
   font-weight: 680;
   cursor: pointer;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.meetings-projector-close:hover {
-  background: rgba(255, 253, 250, .2);
-  border-color: #f6d27a;
+@media (hover: hover) and (pointer: fine) {
+  .meetings-projector-close:hover {
+    background: rgba(255, 253, 250, .2);
+    border-color: #f6d27a;
+  }
+}
+
+.meetings-projector-close:active {
+  transform: scale(.97);
 }
 
 .meetings-projector-header h2 {
@@ -1402,6 +1488,7 @@
   margin: .3rem 0 0;
   color: #c8d6eb;
   font-size: .92rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .meetings-projector-stage {
@@ -1455,7 +1542,8 @@
   border-radius: var(--radius-md);
   background: rgba(255, 253, 250, .08);
   border: 1px solid rgba(246, 210, 122, .45);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(1.9rem, 6vw, 3.35rem);
   font-weight: 850;
   letter-spacing: .28em;
@@ -1467,7 +1555,7 @@
 
 .meetings-projector-url {
   margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
   font-size: .8rem;
   color: #b7c8e4;
   overflow-wrap: anywhere;
@@ -1485,19 +1573,21 @@
   color: var(--navy-deep);
 }
 
-.meetings-projector-actions .primary:hover:not(:disabled) {
-  background: #e6b95c;
-}
-
 .meetings-projector-actions .secondary {
   background: rgba(255, 253, 250, .1);
   color: #fffdfa;
   border-color: rgba(255, 253, 250, .24);
 }
 
-.meetings-projector-actions .secondary:hover:not(:disabled) {
-  background: rgba(255, 253, 250, .2);
-  border-color: #f6d27a;
+@media (hover: hover) and (pointer: fine) {
+  .meetings-projector-actions .primary:hover:not(:disabled) {
+    background: #e6b95c;
+  }
+
+  .meetings-projector-actions .secondary:hover:not(:disabled) {
+    background: rgba(255, 253, 250, .2);
+    border-color: #f6d27a;
+  }
 }
 
 /* Shimmer Loading Skeleton */
@@ -1511,7 +1601,7 @@
   border-radius: var(--radius-sm);
   background: linear-gradient(90deg, #eae4d9 25%, #f6f2ea 50%, #eae4d9 75%);
   background-size: 200% 100%;
-  animation: meetings-shimmer 1.35s ease-in-out infinite;
+  animation: meetings-shimmer 1.35s linear infinite;
 }
 
 .meetings-skeleton-grid {
@@ -1639,6 +1729,7 @@
   .meetings-save-bar > button,
   .meetings-form-actions > button {
     width: 100%;
+    min-width: 0;
   }
 
   .meetings-giant-code {
@@ -1649,5 +1740,15 @@
 
   .meetings-attendee-time {
     white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meetings-create-card,
+  .meetings-projector-backdrop,
+  .meetings-projector-modal,
+  .meetings-shimmer,
+  .meetings-status-open::before {
+    animation: none;
   }
 }

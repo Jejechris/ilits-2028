@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "react";
 import { RouteLink } from "@/components/route-link";
 import { orgUnitShortLabels, positionLabels, type OrgUnitType } from "@/modules/access/policy";
 import { renderQrSvgData } from "@/modules/meetings/qr";
@@ -146,6 +146,7 @@ export function MeetingsClient({
   );
   const [filter, setFilter] = useState<MeetingFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
 
@@ -219,8 +220,13 @@ export function MeetingsClient({
     };
   }, [data.meetings]);
 
+  const meetingsById = useMemo(
+    () => new Map(data.meetings.map((m) => [m.id, m])),
+    [data.meetings],
+  );
+
   const filteredMeetings = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return data.meetings.filter((meeting) => {
       if (filter === "open" && !meeting.checkin_open) return false;
       if (filter === "attended" && !meeting.checked_in_by_me) return false;
@@ -232,23 +238,23 @@ export function MeetingsClient({
         (meeting.agenda ?? "").toLowerCase().includes(q)
       );
     });
-  }, [data.meetings, filter, searchQuery]);
+  }, [data.meetings, filter, deferredSearchQuery]);
 
   const selectedMeeting = useMemo(() => {
     return (
-      data.meetings.find((m) => m.id === selectedMeetingId) ??
+      (selectedMeetingId ? meetingsById.get(selectedMeetingId) : undefined) ??
       filteredMeetings[0] ??
       data.meetings[0] ??
       null
     );
-  }, [data.meetings, filteredMeetings, selectedMeetingId]);
+  }, [meetingsById, data.meetings, filteredMeetings, selectedMeetingId]);
 
   const projectorMeeting = useMemo(() => {
     if (!projectorMeetingId) return null;
-    const found = data.meetings.find((m) => m.id === projectorMeetingId);
+    const found = meetingsById.get(projectorMeetingId);
     if (!found || !found.can_manage || !found.checkin_code) return null;
     return found;
-  }, [data.meetings, projectorMeetingId]);
+  }, [meetingsById, projectorMeetingId]);
 
   const activeDraft: MeetingDraft | null = useMemo(() => {
     if (!selectedMeeting) return null;
@@ -750,7 +756,7 @@ export function MeetingsClient({
         </article>
 
         <aside className="meetings-summary-card" aria-label="Ringkasan operasional rapat">
-          <div className="meetings-metrics-grid">
+          <div className="meetings-metrics-grid stagger-children">
             <div className="meetings-metric-box">
               <span className="meetings-metric-label">Total Rapat</span>
               <strong className="meetings-metric-value">{counts.total}</strong>
@@ -1083,7 +1089,7 @@ export function MeetingsClient({
                 const totalActions = (meeting.action_items ?? []).length;
 
                 return (
-                  <li key={meeting.id} className="meetings-list-item">
+                  <li key={meeting.id} className="meetings-list-item cv-auto">
                     <button
                       type="button"
                       className={`meetings-item-card ${
@@ -1554,7 +1560,7 @@ export function MeetingsClient({
                       return (
                         <li
                           key={attendee.user_id}
-                          className={`meetings-attendee-row ${
+                          className={`meetings-attendee-row cv-auto ${
                             isSelf ? "meetings-attendee-self" : ""
                           }`}
                         >

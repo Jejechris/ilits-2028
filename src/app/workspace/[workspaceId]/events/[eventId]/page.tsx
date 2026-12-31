@@ -112,7 +112,7 @@ export default async function EventPage({ params, searchParams }: {
           )}
         </div>
       </header>
-      {detail && <dl className="event-overview" aria-label="Ringkasan sub-event">
+      {detail && <dl className="event-overview stagger-children" aria-label="Ringkasan sub-event">
         <div><dt>Tugas selesai</dt><dd>{complete}/{detail.tasks.length}</dd></div>
         <div><dt>Pos siap</dt><dd>{ready}/{detail.stations.length}</dd></div>
         <div data-alert={pending > 0 ? "true" : undefined}><dt>Menunggu tinjauan</dt><dd>{pending}</dd></div>

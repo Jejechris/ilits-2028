@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { RouteLink } from "@/components/route-link";
 import { rupiah } from "@/modules/finance/types";
 import { requestCategoryLabels, type RequestCategory } from "@/modules/requests/types";
@@ -170,7 +170,7 @@ function buildPerformanceCsv(report: OrgPerformanceReport): string {
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
-function RadialGauge({
+const RadialGauge = memo(function RadialGauge({
   percent,
   tone,
   label,
@@ -200,9 +200,9 @@ function RadialGauge({
       <span className="rpt-gauge-value">{clamped}%</span>
     </div>
   );
-}
+});
 
-function MiniSvgBar({
+const MiniSvgBar = memo(function MiniSvgBar({
   percent,
   tone = "blue",
   label,
@@ -222,10 +222,17 @@ function MiniSvgBar({
       data-tone={tone}
     >
       <rect className="rpt-svg-bar-track" x="0" y="0" width="200" height="10" rx="5" />
-      <rect className="rpt-svg-bar-fill" x="0" y="0" width={Math.max(clamped > 0 ? 6 : 0, clamped * 2)} height="10" rx="5" />
+      <rect
+        className="rpt-svg-bar-fill rpt-bar-grow"
+        x="0"
+        y="0"
+        width={Math.max(clamped > 0 ? 6 : 0, clamped * 2)}
+        height="10"
+        rx="5"
+      />
     </svg>
   );
-}
+});
 
 export function ReportsClient({ initialReport }: { initialReport: OrgPerformanceReport }) {
   const [report, setReport] = useState<OrgPerformanceReport>(initialReport);
@@ -354,7 +361,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
       )}
 
       {/* Scorecard Utama (4 Radial KPI Cards) */}
-      <section className="rpt-scorecard-grid" aria-label="Scorecard KPI kinerja utama">
+      <section className="rpt-scorecard-grid stagger-children" aria-label="Scorecard KPI kinerja utama">
         <article className="rpt-score-card" data-tone="blue">
           <div className="rpt-score-top">
             <div className="rpt-score-copy">
@@ -476,7 +483,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
           </RouteLink>
         </div>
 
-        <div className="rpt-status-strip" aria-label="Sebaran status request">
+        <div className="rpt-status-strip stagger-children" aria-label="Sebaran status request">
           <div className="rpt-status-box">
             <span>Total</span>
             <strong>{report.requests.total}</strong>
@@ -526,7 +533,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
                     div.overdue > 0 ? Math.max(6, Math.round((div.overdue / div.total) * totalWidth)) : 0;
 
                   return (
-                    <li key={div.unit_id} className="rpt-bar-row">
+                    <li key={div.unit_id} className="rpt-bar-row cv-auto">
                       <div className="rpt-bar-row-top">
                         <strong className="rpt-bar-name">{div.unit_name}</strong>
                         <span className="rpt-bar-numbers">
@@ -543,30 +550,32 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
                         aria-label={`${div.unit_name}: ${div.completed} selesai dari ${div.total} request, ${div.active} aktif, ${div.overdue} lewat tenggat`}
                       >
                         <rect className="rpt-svg-bar-track" x="0" y="0" width="200" height="12" rx="6" />
-                        <rect className="rpt-bar-total-ghost" x="0" y="0" width={totalWidth} height="12" rx="6" />
-                        {doneWidth > 0 && (
-                          <rect className="rpt-bar-seg-done" x="0" y="0" width={doneWidth} height="12" rx="4" />
-                        )}
-                        {activeWidth > 0 && (
-                          <rect
-                            className="rpt-bar-seg-active"
-                            x={doneWidth}
-                            y="0"
-                            width={Math.min(activeWidth, 200 - doneWidth)}
-                            height="12"
-                            rx="3"
-                          />
-                        )}
-                        {overdueWidth > 0 && (
-                          <rect
-                            className="rpt-bar-seg-overdue"
-                            x={Math.min(doneWidth + activeWidth, 200 - overdueWidth)}
-                            y="0"
-                            width={overdueWidth}
-                            height="12"
-                            rx="3"
-                          />
-                        )}
+                        <g className="rpt-bar-grow">
+                          <rect className="rpt-bar-total-ghost" x="0" y="0" width={totalWidth} height="12" rx="6" />
+                          {doneWidth > 0 && (
+                            <rect className="rpt-bar-seg-done" x="0" y="0" width={doneWidth} height="12" rx="4" />
+                          )}
+                          {activeWidth > 0 && (
+                            <rect
+                              className="rpt-bar-seg-active"
+                              x={doneWidth}
+                              y="0"
+                              width={Math.min(activeWidth, 200 - doneWidth)}
+                              height="12"
+                              rx="3"
+                            />
+                          )}
+                          {overdueWidth > 0 && (
+                            <rect
+                              className="rpt-bar-seg-overdue"
+                              x={Math.min(doneWidth + activeWidth, 200 - overdueWidth)}
+                              y="0"
+                              width={overdueWidth}
+                              height="12"
+                              rx="3"
+                            />
+                          )}
+                        </g>
                       </svg>
                     </li>
                   );
@@ -592,7 +601,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
                   const pct = cat.total > 0 ? Math.round((cat.completed / cat.total) * 100) : 0;
 
                   return (
-                    <li key={cat.category} className="rpt-bar-row">
+                    <li key={cat.category} className="rpt-bar-row cv-auto">
                       <div className="rpt-bar-row-top">
                         <strong className="rpt-bar-name">{categoryLabel(cat.category)}</strong>
                         <span className="rpt-bar-numbers">
@@ -607,10 +616,12 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
                         aria-label={`${categoryLabel(cat.category)}: ${cat.completed} selesai dari ${cat.total}`}
                       >
                         <rect className="rpt-svg-bar-track" x="0" y="0" width="200" height="12" rx="6" />
-                        <rect className="rpt-bar-seg-cat-total" x="0" y="0" width={totalWidth} height="12" rx="6" />
-                        {doneWidth > 0 && (
-                          <rect className="rpt-bar-seg-done" x="0" y="0" width={doneWidth} height="12" rx="4" />
-                        )}
+                        <g className="rpt-bar-grow">
+                          <rect className="rpt-bar-seg-cat-total" x="0" y="0" width={totalWidth} height="12" rx="6" />
+                          {doneWidth > 0 && (
+                            <rect className="rpt-bar-seg-done" x="0" y="0" width={doneWidth} height="12" rx="4" />
+                          )}
+                        </g>
                       </svg>
                     </li>
                   );
@@ -625,7 +636,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
 
       {/* Section 2: Kesiapan Event Hub, Rapat, & Koordinasi Eksternal */}
       <section className="rpt-bento-grid" aria-label="Rincian kesiapan operasional lintas modul">
-        <article className="rpt-bento-card">
+        <article className="rpt-bento-card cv-auto">
           <div className="rpt-bento-head">
             <h2>Kesiapan Event Hub &amp; Pos</h2>
             <span className="rpt-bento-tag">{report.events.total_sub_events} sub-event</span>
@@ -665,7 +676,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
           </p>
         </article>
 
-        <article className="rpt-bento-card">
+        <article className="rpt-bento-card cv-auto">
           <div className="rpt-bento-head">
             <h2>Tata Kelola Rapat</h2>
             <RouteLink href="/workspace/meetings" className="rpt-panel-link">
@@ -707,7 +718,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
           </div>
         </article>
 
-        <article className="rpt-bento-card">
+        <article className="rpt-bento-card cv-auto">
           <div className="rpt-bento-head">
             <h2>Forda, 39 HMD, &amp; Sponsor</h2>
             <RouteLink href="/workspace/timeline" className="rpt-panel-link">
@@ -776,7 +787,7 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
             )}
           </div>
 
-          <div className="rpt-finance-grid">
+          <div className="rpt-finance-grid stagger-children">
             <div className="rpt-fin-card" data-tone="emerald">
               <span>Total Pemasukan Terverifikasi</span>
               <strong>{rupiah(report.finance.total_income)}</strong>

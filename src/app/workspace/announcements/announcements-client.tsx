@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { isOrgAdminPosition, orgUnitShortLabels, type OrgUnitType, type Position } from "@/modules/access/policy";
 import {
   feedKindLabels,
@@ -101,11 +101,16 @@ export function AnnouncementsClient({
   const [feedData, setFeedData] = useState<GlobalFeedResponse>(initialData);
   const [activeTab, setActiveTab] = useState<FilterTab>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [reloading, setReloading] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
 
   const workspaceOptions = useMemo(() => buildWorkspaceOptions(feedData), [feedData]);
+  const workspaceById = useMemo(
+    () => new Map(workspaceOptions.map((ws) => [ws.id, ws])),
+    [workspaceOptions],
+  );
   const primaryExecWorkspace = useMemo(
     () => workspaceOptions.find((ws) => ws.isExecutive) ?? null,
     [workspaceOptions],
@@ -150,8 +155,8 @@ export function AnnouncementsClient({
   }, []);
 
   const selectedWorkspace = useMemo(
-    () => workspaceOptions.find((ws) => ws.id === selectedWorkspaceId) ?? workspaceOptions[0] ?? null,
-    [workspaceOptions, selectedWorkspaceId],
+    () => workspaceById.get(selectedWorkspaceId) ?? workspaceOptions[0] ?? null,
+    [workspaceById, workspaceOptions, selectedWorkspaceId],
   );
   const canOverrideTarget = selectedWorkspace ? isOrgAdminPosition(selectedWorkspace.position) : false;
 
@@ -170,7 +175,7 @@ export function AnnouncementsClient({
 
   function handleWorkspaceChange(nextWorkspaceId: string) {
     setSelectedWorkspaceId(nextWorkspaceId);
-    const nextWorkspace = workspaceOptions.find((ws) => ws.id === nextWorkspaceId);
+    const nextWorkspace = workspaceById.get(nextWorkspaceId);
     if (feedData.can_post_global) {
       // Default aktif ketika memilih workspace Executive; nonaktif ketika memilih unit/divisi spesifik.
       setIsGlobal(Boolean(nextWorkspace?.isExecutive));
@@ -389,7 +394,7 @@ export function AnnouncementsClient({
     return { all: items.length, global, unit, urgent, unread };
   }, [items, currentUserId]);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const normalizedQuery = deferredSearchQuery.trim().toLowerCase();
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
       if (activeTab === "GLOBAL" && !item.is_global) return false;
@@ -411,7 +416,7 @@ export function AnnouncementsClient({
     });
   }, [items, activeTab, normalizedQuery]);
 
-  const hasActiveFilter = activeTab !== "ALL" || normalizedQuery.length > 0;
+  const hasActiveFilter = activeTab !== "ALL" || searchQuery.trim().length > 0;
 
   return (
     <div className="ann-layout">
@@ -784,7 +789,7 @@ export function AnnouncementsClient({
           <div className="ann-stream-meta-group">
             <p className="ann-stream-meta">
               Menampilkan <strong>{visibleItems.length}</strong> dari {items.length} pengumuman
-              {normalizedQuery ? ` untuk “${searchQuery.trim()}”` : ""}
+              {normalizedQuery ? ` untuk “${deferredSearchQuery.trim()}”` : ""}
             </p>
             {items.length > 0 && (
               <span
@@ -896,6 +901,7 @@ export function AnnouncementsClient({
 
               const cardClass = [
                 "ann-card",
+                "cv-auto",
                 isGlobalItem ? "ann-card-global" : "ann-card-unit",
                 isEmergency ? "ann-card-urgent" : "",
               ]

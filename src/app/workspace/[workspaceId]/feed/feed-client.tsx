@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { feedKindLabels, feedKinds, type FeedChannel, type FeedItem, type FeedKind } from "@/modules/feed/types";
 
 const POS_LABEL_STORAGE_KEY = "ilits_feed_pos_label";
@@ -266,10 +266,14 @@ export function FeedClient({
     }
   }
 
-  const urgentCount = items.filter((item) => isEmergencyKind(item.kind)).length;
-  const visibleItems = filterMode === "URGENT"
-    ? items.filter((item) => isEmergencyKind(item.kind))
-    : items;
+  const urgentCount = useMemo(
+    () => items.filter((item) => isEmergencyKind(item.kind)).length,
+    [items],
+  );
+  const visibleItems = useMemo(
+    () => (filterMode === "URGENT" ? items.filter((item) => isEmergencyKind(item.kind)) : items),
+    [filterMode, items],
+  );
 
   const presetButtons = (
     <div className="feed-presets" role="group" aria-label="Preset pesan cepat">
@@ -589,6 +593,7 @@ export function FeedClient({
               const isAcking = ackingIds.has(item.id);
               const itemClass = [
                 "feed-item",
+                "cv-auto",
                 isGlobalItem ? "feed-item-global" : "",
                 isEmergency ? "feed-item-urgent" : "",
               ]

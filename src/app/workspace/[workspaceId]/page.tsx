@@ -14,14 +14,16 @@ import { feedKindLabels } from "@/modules/feed/types";
 import { MemberForm, NameForm, RemoveMemberForm, UnitWorkspaceForm } from "../workspace-forms";
 import { RosterImportPanel } from "./roster-import";
 
+const shortRupiahFormatter = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0,
+});
+
 function formatShortRupiah(raw: string): string {
   const value = Number(raw);
   if (!Number.isFinite(value)) return "Rp0";
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return shortRupiahFormatter.format(value);
 }
 
 export default async function OrganizationWorkspace({ params, searchParams }: {
@@ -91,7 +93,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
         </div>
       </header>
 
-      <section aria-label="Ringkasan operasional" className="overview-strip">
+      <section aria-label="Ringkasan operasional" className="overview-strip stagger-children">
         {canFinance && (
           <RouteLink className="overview-stat" data-tone="finance" href={`/workspace/${workspaceId}/finance`}>
             <div className="stat-head-row">
@@ -156,11 +158,11 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
             <span className="section-count">{context.children.length}</span>
           </div>
           {context.children.length > 0 ? (
-            <ul className="unit-children-list">
+            <ul className="unit-children-list stagger-children">
               {context.children.map((child) => {
                 const pendingCount = (child.can_access_finance ? child.pending_finance_count : 0) + child.pending_progress_count;
                 return (
-                  <li key={child.id} className="unit-child-item" data-unit={child.unit_type}>
+                  <li key={child.id} className="unit-child-item cv-auto" data-unit={child.unit_type}>
                     <div className="unit-child-head">
                       <div className="unit-child-title-wrap">
                         <span className="unit-pill" data-unit={child.unit_type}>
@@ -260,7 +262,7 @@ export default async function OrganizationWorkspace({ params, searchParams }: {
               {roster?.data?.map((member) => {
                 const canManageMember = canManagePosition(membership.position, member.position as OrganizationPosition);
                 return (
-                  <li key={member.id} className="team-member">
+                  <li key={member.id} className="team-member cv-auto">
                     <div className="team-row">
                       <div>
                         <strong>{member.full_name || member.email || "Akun tanpa email"}</strong>

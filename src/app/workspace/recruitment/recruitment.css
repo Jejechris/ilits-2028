@@ -12,11 +12,22 @@
   padding: clamp(1.2rem, 3vw, 2rem);
   margin-bottom: 1.5rem;
   border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 58%, var(--navy-mid) 100%);
+  background:
+    radial-gradient(rgba(255, 253, 250, .05) 1px, transparent 1px),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 253, 250, .03) 0,
+      rgba(255, 253, 250, .03) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 58%, var(--navy-mid) 100%);
+  background-size: 20px 20px, auto, auto;
   color: #fffdfa;
   border: 1px solid rgba(255, 253, 250, .12);
-  box-shadow: 0 12px 30px rgba(11, 22, 40, .16);
+  box-shadow: var(--elevation-dark);
   overflow: hidden;
+  min-width: 0;
 }
 
 .recruitment-hero::before {
@@ -62,7 +73,7 @@
   font-size: .84rem;
   font-weight: 640;
   text-decoration: none;
-  transition: background-color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
 .recruitment-back-link svg {
@@ -71,13 +82,16 @@
   flex-shrink: 0;
 }
 
-.recruitment-back-link:hover {
-  background: rgba(255, 253, 250, .16);
-  border-color: rgba(246, 210, 122, .55);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-back-link:hover {
+    background: rgba(255, 253, 250, .16);
+    border-color: rgba(246, 210, 122, .55);
+    transform: translateY(-1px);
+  }
 }
 
 .recruitment-back-link:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .recruitment-back-link:focus-visible {
@@ -164,16 +178,19 @@
   font-size: .85rem;
   font-weight: 660;
   text-decoration: none;
-  transition: background-color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.recruitment-hero-link:hover {
-  background: rgba(246, 210, 122, .22);
-  border-color: #f6d27a;
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-hero-link:hover {
+    background: rgba(246, 210, 122, .22);
+    border-color: #f6d27a;
+    transform: translateY(-1px);
+  }
 }
 
 .recruitment-hero-link:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 /* Layout Utama & Tabs */
@@ -215,16 +232,19 @@
   text-align: left;
   cursor: pointer;
   box-shadow: var(--elevation-sm);
-  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-press);
 }
 
-.recruitment-tab:hover:not(.recruitment-tab-active) {
-  border-color: var(--navy);
-  background: var(--paper);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-tab:hover:not(.recruitment-tab-active) {
+    border-color: var(--navy);
+    background: var(--paper);
+    transform: translateY(-1px);
+  }
 }
 
 .recruitment-tab:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .recruitment-tab-count {
@@ -306,6 +326,14 @@
   border-top: 3px solid var(--navy);
   background: var(--surface);
   box-shadow: var(--elevation-sm);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-kpi-card:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+  }
 }
 
 .recruitment-kpi-interview {
@@ -414,7 +442,7 @@
 }
 
 .recruitment-privacy-copy code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
   font-size: .82rem;
   padding: .08rem .32rem;
   border-radius: var(--radius-sm);
@@ -495,11 +523,18 @@
   font-size: 1.2rem;
   line-height: 1;
   cursor: pointer;
+  transition: background-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.recruitment-search-clear:hover {
-  background: var(--surface-subtle);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-search-clear:hover {
+    background: var(--surface-subtle);
+    color: var(--ink);
+  }
+}
+
+.recruitment-search-clear:active {
+  transform: scale(.97);
 }
 
 .recruitment-toolbar-actions {
@@ -514,9 +549,11 @@
   background: var(--navy);
 }
 
-.recruitment-primary-navy:hover:not(:disabled) {
-  background: var(--navy-mid);
-  box-shadow: 0 4px 12px rgba(15, 31, 56, .28);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-primary-navy:hover:not(:disabled) {
+    background: var(--navy-mid);
+    box-shadow: 0 4px 12px rgba(15, 31, 56, .28);
+  }
 }
 
 .recruitment-stage-pills {
@@ -540,16 +577,19 @@
   font-size: .81rem;
   font-weight: 640;
   cursor: pointer;
-  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.recruitment-pill-btn:hover:not(.recruitment-pill-active) {
-  background: var(--surface-subtle);
-  border-color: var(--field-line);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-pill-btn:hover:not(.recruitment-pill-active) {
+    background: var(--surface-subtle);
+    border-color: var(--field-line);
+    transform: translateY(-1px);
+  }
 }
 
 .recruitment-pill-btn:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .recruitment-pill-count {
@@ -590,6 +630,11 @@
   font-weight: 640;
   color: var(--ink);
   cursor: pointer;
+  transition: border-color var(--motion-state), background-color var(--motion-state), transform var(--motion-press);
+}
+
+.recruitment-toggle-chip:active {
+  transform: scale(.97);
 }
 
 .recruitment-toggle-chip input[type="checkbox"] {
@@ -597,6 +642,11 @@
   height: 1.05rem;
   accent-color: var(--navy);
   flex-shrink: 0;
+  transition: transform var(--motion-press);
+}
+
+.recruitment-toggle-chip input[type="checkbox"]:active {
+  transform: scale(.92);
 }
 
 /* Form Tambah/Edit & Form Evaluasi */
@@ -611,7 +661,7 @@
   border-top: 3px solid var(--navy);
   background: var(--surface);
   box-shadow: var(--elevation-hover);
-  animation: ilits-fade-up var(--motion-enter) both;
+  animation: ilits-card-in var(--motion-enter) both;
 }
 
 .recruitment-eval-form-card {
@@ -828,17 +878,11 @@
   font-weight: 740;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform 90ms ease;
-}
-
-.recruitment-score-btn:hover:not(.recruitment-score-btn-active) {
-  border-color: var(--navy);
-  background: var(--info-surface);
-  color: var(--navy);
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-press);
 }
 
 .recruitment-score-btn:active {
-  transform: scale(.96);
+  transform: scale(.97);
 }
 
 .recruitment-score-btn-active {
@@ -858,12 +902,26 @@
   font-size: .78rem;
   font-weight: 640;
   cursor: pointer;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.recruitment-score-clear:hover {
-  border-color: var(--danger);
-  color: var(--danger);
-  background: var(--danger-surface);
+.recruitment-score-clear:active {
+  transform: scale(.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-score-btn:hover:not(.recruitment-score-btn-active) {
+    border-color: var(--navy);
+    background: var(--info-surface);
+    color: var(--navy);
+    transform: translateY(-1px);
+  }
+
+  .recruitment-score-clear:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+    background: var(--danger-surface);
+  }
 }
 
 /* Referensi Data Riil Staff (Tab 2 Form) */
@@ -907,7 +965,8 @@
 
 .recruitment-mono,
 .recruitment-mono-muted {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
   font-size: .85em;
   font-weight: 600;
 }
@@ -929,7 +988,8 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--line);
   background: var(--surface);
-  min-width: 7.5rem;
+  flex: 1 1 7.5rem;
+  min-width: 0;
 }
 
 .recruitment-telemetry-stat span {
@@ -975,6 +1035,11 @@
   margin-top: .15rem;
   accent-color: #b47711;
   flex-shrink: 0;
+  transition: transform var(--motion-press);
+}
+
+.recruitment-checkbox-row input[type="checkbox"]:active {
+  transform: scale(.92);
 }
 
 .recruitment-checkbox-row span {
@@ -1018,12 +1083,15 @@
   font-size: .79rem;
   font-weight: 660;
   cursor: pointer;
-  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.recruitment-award-chip:hover {
-  background: #fef0d5;
-  border-color: #b47711;
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-award-chip:hover {
+    background: #fef0d5;
+    border-color: #b47711;
+    transform: translateY(-1px);
+  }
 }
 
 .recruitment-award-chip:active {
@@ -1062,12 +1130,16 @@
   border-left: 4px solid var(--navy);
   background: var(--surface);
   box-shadow: var(--elevation-sm);
-  transition: border-color var(--motion-state), box-shadow var(--motion-state);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-state);
 }
 
-.recruitment-candidate-card:hover,
-.recruitment-eval-card:hover {
-  box-shadow: var(--elevation-hover);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-candidate-card:hover,
+  .recruitment-eval-card:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+    transform: translateY(-1px);
+  }
 }
 
 .recruitment-candidate-card[data-stage="SCREENING"] {
@@ -1266,6 +1338,7 @@
   margin: 0;
   font-size: .84rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
@@ -1375,10 +1448,13 @@
   color: var(--brand);
   text-decoration: underline;
   text-underline-offset: 3px;
+  transition: color var(--motion-state);
 }
 
-.recruitment-portfolio-link:hover {
-  color: var(--accent-ink);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-portfolio-link:hover {
+    color: var(--accent-ink);
+  }
 }
 
 .recruitment-qr-pill {
@@ -1426,10 +1502,13 @@
   min-height: 2.25rem;
   display: flex;
   align-items: center;
+  transition: color var(--motion-state);
 }
 
-.recruitment-minutes-details summary:hover {
-  color: var(--accent-ink);
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-minutes-details summary:hover {
+    color: var(--accent-ink);
+  }
 }
 
 .recruitment-minutes-body {
@@ -1523,6 +1602,7 @@
   gap: .3rem .85rem;
   font-size: .79rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1540,23 +1620,29 @@
   font-size: .82rem;
 }
 
+.recruitment-btn-sm:active:not(:disabled) {
+  transform: scale(.97);
+}
+
 .recruitment-btn-danger {
   color: var(--danger);
   border-color: #e4b9c1;
-}
-
-.recruitment-btn-danger:hover:not(:disabled) {
-  background: var(--danger-surface);
-  border-color: var(--danger);
-  color: var(--danger);
 }
 
 .recruitment-btn-danger-solid {
   background: var(--danger);
 }
 
-.recruitment-btn-danger-solid:hover:not(:disabled) {
-  background: #871d31;
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-btn-danger:hover:not(:disabled) {
+    background: var(--danger-surface);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .recruitment-btn-danger-solid:hover:not(:disabled) {
+    background: #871d31;
+  }
 }
 
 .recruitment-confirm-delete {
@@ -1607,8 +1693,10 @@
   border-top: 0;
 }
 
-.recruitment-shortlist-row:hover {
-  background: #fbf8f2;
+@media (hover: hover) and (pointer: fine) {
+  .recruitment-shortlist-row:hover {
+    background: #fbf8f2;
+  }
 }
 
 .recruitment-shortlist-row[data-rank-medal="gold"] {
@@ -1736,6 +1824,7 @@
   border-radius: 9999px;
   font-size: .74rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   background: var(--surface-subtle);
   color: var(--muted);
 }

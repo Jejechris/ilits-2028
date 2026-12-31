@@ -2,6 +2,7 @@
   display: grid;
   gap: 1.4rem;
   box-sizing: border-box;
+  min-width: 0;
 }
 
 /* Editorial Deep Navy Hero — selaras dengan sistem warna ILITS 2028 tanpa gradien ungu */
@@ -14,6 +15,7 @@
   border-radius: var(--radius-xl);
   color: #fffdfa;
   background:
+    radial-gradient(rgba(255, 253, 250, .05) 1px, transparent 1px),
     repeating-linear-gradient(
       90deg,
       rgba(255, 253, 250, .03) 0,
@@ -22,8 +24,10 @@
       transparent 44px
     ),
     linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 58%, var(--navy-mid) 100%);
-  border: 1px solid rgba(255, 253, 250, .1);
-  box-shadow: 0 12px 32px rgba(11, 22, 40, .15);
+  background-size: 20px 20px, auto, auto;
+  border: 1px solid rgba(255, 253, 250, .12);
+  box-shadow: var(--elevation-dark);
+  min-width: 0;
 }
 
 .timeline-hero::before {
@@ -56,18 +60,21 @@
   font-size: .85rem;
   font-weight: 620;
   text-decoration: none;
-  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.timeline-back-link:hover {
-  background: rgba(255, 253, 250, .16);
-  border-color: rgba(255, 211, 168, .55);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .timeline-back-link:hover {
+    background: rgba(255, 253, 250, .16);
+    border-color: rgba(255, 211, 168, .55);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
 }
 
 .timeline-back-link:active,
 .timeline-hero-link:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .timeline-back-link:focus-visible,
@@ -138,13 +145,16 @@
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  max-width: 100%;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.timeline-hero-link:hover {
-  background: rgba(255, 253, 250, .18);
-  border-color: rgba(255, 211, 168, .55);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .timeline-hero-link:hover {
+    background: rgba(255, 253, 250, .18);
+    border-color: rgba(255, 211, 168, .55);
+    transform: translateY(-1px);
+  }
 }
 
 /* Shell utama */
@@ -189,13 +199,15 @@
   box-shadow: 0 0 0 1px var(--navy), var(--elevation-hover);
 }
 
-.tl-kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--elevation-hover);
+@media (hover: hover) and (pointer: fine) {
+  .tl-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--elevation-hover);
+  }
 }
 
 .tl-kpi-card:active {
-  transform: scale(.985);
+  transform: scale(.97);
 }
 
 .tl-kpi-label {
@@ -217,6 +229,7 @@
   font-size: .79rem;
   color: var(--muted);
   line-height: 1.38;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Toolbar & Tabs */
@@ -259,16 +272,18 @@
   font-size: .86rem;
   font-weight: 660;
   cursor: pointer;
-  transition: background-color var(--motion-state), color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.tl-tab:hover:not([aria-selected="true"]) {
-  color: var(--ink);
-  background: rgba(255, 253, 250, .75);
+@media (hover: hover) and (pointer: fine) {
+  .tl-tab:hover:not([aria-selected="true"]) {
+    color: var(--ink);
+    background: rgba(255, 253, 250, .75);
+  }
 }
 
 .tl-tab:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .tl-tab[aria-selected="true"] {
@@ -564,11 +579,14 @@
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  transition: color var(--motion-state);
 }
 
-.tl-inline-link:hover {
-  color: var(--accent-ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .tl-inline-link:hover {
+    color: var(--accent-ink);
+    text-decoration: underline;
+  }
 }
 
 /* Workload Radar Cards */
@@ -644,12 +662,15 @@
   border-left: 4px solid var(--brand);
   background: var(--surface);
   box-shadow: var(--elevation-sm);
-  transition: border-color var(--motion-state), box-shadow var(--motion-state);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-state);
 }
 
-.tl-workload-card:hover {
-  border-color: var(--field-line);
-  box-shadow: var(--elevation-hover);
+@media (hover: hover) and (pointer: fine) {
+  .tl-workload-card:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+    transform: translateY(-1px);
+  }
 }
 
 .tl-workload-card[data-level="OVERLOAD"] {
@@ -711,11 +732,14 @@
   color: var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
+  transition: color var(--motion-state);
 }
 
-.tl-unit-link:hover {
-  color: var(--brand);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .tl-unit-link:hover {
+    color: var(--brand);
+    text-decoration: underline;
+  }
 }
 
 /* Horizontal Visual Load Bar */
@@ -735,6 +759,7 @@
 .tl-load-meter-label {
   color: var(--muted);
   font-weight: 560;
+  font-variant-numeric: tabular-nums;
 }
 
 .tl-load-score {
@@ -756,7 +781,7 @@
   height: 100%;
   border-radius: 9999px;
   transform-origin: left center;
-  animation: ilits-bar-grow 500ms var(--ease-spring) both;
+  animation: ilits-bar-grow 520ms var(--ease-out-quint) both;
 }
 
 .tl-load-fill[data-level="OVERLOAD"] { background: linear-gradient(90deg, #b42318, #dc2626); }
@@ -827,11 +852,14 @@
   font-size: .82rem;
   font-weight: 680;
   text-decoration: none;
+  transition: color var(--motion-state);
 }
 
-.tl-foot-link:hover {
-  color: var(--accent-ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .tl-foot-link:hover {
+    color: var(--accent-ink);
+    text-decoration: underline;
+  }
 }
 
 /* Tab 2: Linimasa Terpadu */
@@ -864,15 +892,18 @@
   font-size: .83rem;
   font-weight: 650;
   cursor: pointer;
-  transition: background-color var(--motion-state), color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.tl-filter-pill:hover {
-  border-color: var(--navy);
+@media (hover: hover) and (pointer: fine) {
+  .tl-filter-pill:hover {
+    border-color: var(--navy);
+    transform: translateY(-1px);
+  }
 }
 
 .tl-filter-pill:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .tl-filter-pill[aria-pressed="true"] {
@@ -897,6 +928,7 @@
   min-height: 2.6rem;
   font-size: .86rem;
   font-weight: 660;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   cursor: pointer;
 }
@@ -905,6 +937,11 @@
   width: 1.1rem;
   height: 1.1rem;
   accent-color: var(--danger);
+  transition: transform var(--motion-press);
+}
+
+.tl-check-filter input:active {
+  transform: scale(.92);
 }
 
 .tl-search-box {
@@ -944,12 +981,15 @@
   border-left: 4px solid var(--brand);
   background: var(--surface);
   box-shadow: var(--elevation-sm);
-  transition: border-color var(--motion-state), box-shadow var(--motion-state);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-state);
 }
 
-.tl-stream-item:hover {
-  border-color: var(--field-line);
-  box-shadow: var(--elevation-hover);
+@media (hover: hover) and (pointer: fine) {
+  .tl-stream-item:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+    transform: translateY(-1px);
+  }
 }
 
 .tl-stream-item[data-kind="EVENT"] { border-left-color: #b45309; }
@@ -1182,5 +1222,11 @@
   .tl-tab {
     flex: 1 1 auto;
     justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-load-fill {
+    animation: none;
   }
 }

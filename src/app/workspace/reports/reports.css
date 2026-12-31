@@ -2,6 +2,7 @@
   display: grid;
   gap: 1.4rem;
   box-sizing: border-box;
+  min-width: 0;
 }
 
 /* Editorial Deep Navy Hero — konsisten dengan identitas ILITS 2028 */
@@ -14,6 +15,7 @@
   border-radius: var(--radius-xl);
   color: #fffdfa;
   background:
+    radial-gradient(rgba(255, 253, 250, .05) 1px, transparent 1px),
     repeating-linear-gradient(
       90deg,
       rgba(255, 253, 250, .03) 0,
@@ -22,8 +24,10 @@
       transparent 44px
     ),
     linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 58%, var(--navy-mid) 100%);
-  border: 1px solid rgba(255, 253, 250, .1);
-  box-shadow: 0 12px 32px rgba(11, 22, 40, .15);
+  background-size: 20px 20px, auto, auto;
+  border: 1px solid rgba(255, 253, 250, .12);
+  box-shadow: var(--elevation-dark);
+  min-width: 0;
 }
 
 .reports-hero::before {
@@ -56,18 +60,21 @@
   font-size: .85rem;
   font-weight: 620;
   text-decoration: none;
-  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform 90ms ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
 }
 
-.reports-back-link:hover {
-  background: rgba(255, 253, 250, .16);
-  border-color: rgba(167, 243, 208, .55);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .reports-back-link:hover {
+    background: rgba(255, 253, 250, .16);
+    border-color: rgba(167, 243, 208, .55);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
 }
 
 .reports-back-link:active,
 .reports-hero-link:active {
-  transform: scale(.98);
+  transform: scale(.97);
 }
 
 .reports-back-link:focus-visible,
@@ -138,13 +145,16 @@
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--motion-state), border-color var(--motion-state), transform 90ms ease;
+  max-width: 100%;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
 }
 
-.reports-hero-link:hover {
-  background: rgba(255, 253, 250, .18);
-  border-color: rgba(253, 230, 138, .55);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .reports-hero-link:hover {
+    background: rgba(255, 253, 250, .18);
+    border-color: rgba(253, 230, 138, .55);
+    transform: translateY(-1px);
+  }
 }
 
 /* Shell */
@@ -214,12 +224,18 @@
   font-size: .85rem;
 }
 
+.rpt-btn:active:not(:disabled) {
+  transform: scale(.97);
+}
+
 .rpt-btn-csv {
   background: var(--navy);
 }
 
-.rpt-btn-csv:hover:not(:disabled) {
-  background: var(--brand);
+@media (hover: hover) and (pointer: fine) {
+  .rpt-btn-csv:hover:not(:disabled) {
+    background: var(--brand);
+  }
 }
 
 /* Scorecard Grid */
@@ -240,12 +256,15 @@
   border-top: 3px solid var(--brand);
   background: var(--surface);
   box-shadow: var(--elevation-sm);
-  transition: border-color var(--motion-state), box-shadow var(--motion-state);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-state);
 }
 
-.rpt-score-card:hover {
-  border-color: var(--field-line);
-  box-shadow: var(--elevation-hover);
+@media (hover: hover) and (pointer: fine) {
+  .rpt-score-card:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+    transform: translateY(-1px);
+  }
 }
 
 .rpt-score-card[data-tone="emerald"] { border-top-color: var(--tone-finance); }
@@ -316,7 +335,7 @@
   stroke: var(--brand);
   stroke-width: 7;
   stroke-linecap: round;
-  transition: stroke-dashoffset 450ms var(--ease-spring);
+  transition: stroke-dashoffset 520ms var(--ease-out-quint);
 }
 
 .rpt-gauge[data-tone="emerald"] .rpt-gauge-fill { stroke: var(--tone-finance); }
@@ -418,11 +437,14 @@
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  transition: color var(--motion-state);
 }
 
-.rpt-panel-link:hover {
-  color: var(--accent-ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .rpt-panel-link:hover {
+    color: var(--accent-ink);
+    text-decoration: underline;
+  }
 }
 
 /* Status Breakdown Strip */
@@ -583,6 +605,12 @@
 .rpt-bar-seg-overdue { fill: var(--danger); }
 .rpt-bar-seg-cat-total { fill: #c6d7f2; }
 
+.rpt-bar-grow {
+  transform-box: view-box;
+  transform-origin: 0 50%;
+  animation: ilits-bar-grow 520ms var(--ease-out-quint) both;
+}
+
 .rpt-svg-bar[data-tone="emerald"] .rpt-svg-bar-fill { fill: var(--tone-finance); }
 .rpt-svg-bar[data-tone="blue"] .rpt-svg-bar-fill { fill: var(--brand); }
 .rpt-svg-bar[data-tone="amber"] .rpt-svg-bar-fill { fill: #d97706; }
@@ -613,6 +641,15 @@
   border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--elevation-sm);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-state);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rpt-bento-card:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+    transform: translateY(-1px);
+  }
 }
 
 .rpt-bento-head {
@@ -736,7 +773,16 @@
   border: 1px solid var(--line);
   border-left: 3px solid var(--brand);
   background: var(--surface);
+  box-shadow: var(--elevation-sm);
   min-width: 0;
+  transition: border-color var(--motion-state), box-shadow var(--motion-state);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rpt-fin-card:hover {
+    border-color: var(--field-line);
+    box-shadow: var(--elevation-hover);
+  }
 }
 
 .rpt-fin-card[data-tone="emerald"] { border-left-color: var(--tone-finance); }
@@ -799,5 +845,14 @@
   }
   .rpt-btn {
     flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rpt-bar-grow {
+    animation: none;
+  }
+  .rpt-gauge-fill {
+    transition: none;
   }
 }
