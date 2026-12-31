@@ -1,4 +1,11 @@
-import type { DivisionAssignments, EventDetail, VipTracker } from "./types";
+import type {
+  ContingencyPlaybookItem,
+  DivisionAssignments,
+  EventDetail,
+  FieldZoneItem,
+  MobilizationWaveItem,
+  VipTracker,
+} from "./types";
 
 export const EVENT_SNAPSHOT_STORAGE_KEY = "ilits_event_field_snapshots_v1";
 const MAX_CACHED_EVENTS = 20;
@@ -21,6 +28,9 @@ export interface EventFieldSnapshot {
   }>;
   stations: Array<{ name: string; location: string | null; ready: boolean }>;
   vips: Array<{ name: string; role: string; lo_name: string | null; location: string | null; status: VipTracker["status"] }>;
+  field_zones?: Array<Pick<FieldZoneItem, "zone_code" | "zone_name" | "plan_variant" | "is_active_plan" | "departments" | "pic_label" | "contingency_notes">>;
+  mobilization_waves?: Array<Pick<MobilizationWaveItem, "wave_order" | "corridor_side" | "faculty_code" | "department_count" | "origin_point" | "destination_point" | "transport_mode" | "vehicle_units" | "scheduled_start" | "scheduled_end" | "status" | "field_notes">>;
+  contingency_playbooks?: Array<Pick<ContingencyPlaybookItem, "category" | "trigger_scenario" | "severity" | "owner_division" | "mitigation_steps" | "escalation_contact_role">>;
 }
 
 /** Menyusun snapshot lapangan read-only (hanya rundown, pos, dan VIP — tanpa data kas). */
@@ -61,6 +71,37 @@ export function buildEventFieldSnapshot(params: {
       lo_name: vip.lo_name,
       location: vip.location,
       status: vip.status,
+    })),
+    field_zones: (params.detail.field_zones ?? []).map((zone) => ({
+      zone_code: zone.zone_code,
+      zone_name: zone.zone_name,
+      plan_variant: zone.plan_variant,
+      is_active_plan: zone.is_active_plan,
+      departments: zone.departments ?? [],
+      pic_label: zone.pic_label,
+      contingency_notes: zone.contingency_notes,
+    })),
+    mobilization_waves: (params.detail.mobilization_waves ?? []).map((wave) => ({
+      wave_order: wave.wave_order,
+      corridor_side: wave.corridor_side,
+      faculty_code: wave.faculty_code,
+      department_count: wave.department_count,
+      origin_point: wave.origin_point,
+      destination_point: wave.destination_point,
+      transport_mode: wave.transport_mode,
+      vehicle_units: wave.vehicle_units,
+      scheduled_start: wave.scheduled_start,
+      scheduled_end: wave.scheduled_end,
+      status: wave.status,
+      field_notes: wave.field_notes,
+    })),
+    contingency_playbooks: (params.detail.contingency_playbooks ?? []).map((pb) => ({
+      category: pb.category,
+      trigger_scenario: pb.trigger_scenario,
+      severity: pb.severity,
+      owner_division: pb.owner_division,
+      mitigation_steps: pb.mitigation_steps,
+      escalation_contact_role: pb.escalation_contact_role,
     })),
   };
 }

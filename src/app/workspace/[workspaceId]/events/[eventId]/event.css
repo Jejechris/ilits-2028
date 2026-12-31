@@ -600,3 +600,187 @@
     color: var(--brand);
   }
 }
+
+/* Zona Wilayah Plan A/B, Mobilization Wave Tracker, & Playbook Darurat (Migrasi 33) */
+.field-ops-stack {
+  display: grid;
+  gap: 1.15rem;
+  min-width: 0;
+}
+
+.field-zone-grid,
+.field-wave-list,
+.playbook-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .75rem;
+}
+
+.field-zone-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+
+.field-zone-card,
+.field-wave-card,
+.playbook-card {
+  display: grid;
+  gap: .6rem;
+  padding: .95rem 1.05rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7);
+  min-width: 0;
+}
+
+.field-zone-card[data-active="true"] {
+  border-color: rgba(15, 110, 86, .35);
+  box-shadow: inset 0 0 0 1px rgba(15, 110, 86, .12);
+}
+
+.field-wave-card[data-status="TERHAMBAT"],
+.playbook-card[data-severity="CRITICAL"] {
+  border-left: 3px solid var(--danger);
+}
+
+.playbook-card[data-severity="HIGH"] {
+  border-left: 3px solid var(--warning);
+}
+
+.field-zone-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.field-zone-title,
+.field-zone-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.field-zone-code {
+  font-family: var(--font-code);
+  font-size: .74rem;
+  font-weight: 760;
+  padding: .18rem .52rem;
+  border-radius: .42rem;
+  background: var(--navy);
+  color: #fffdfa;
+}
+
+.field-plan-pill,
+.field-corridor-pill,
+.wave-status-pill,
+.playbook-sev-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .18rem .56rem;
+  border-radius: 9999px;
+  font-size: .74rem;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.wave-status-pill[data-status="TIBA_DI_TUJUAN"] {
+  background: var(--success-surface);
+  color: var(--success);
+  border-color: rgba(15, 110, 86, .25);
+}
+
+.wave-status-pill[data-status="DALAM_PERJALANAN"] {
+  background: var(--info-surface);
+  color: var(--brand);
+  border-color: rgba(26, 75, 156, .25);
+}
+
+.wave-status-pill[data-status="TERHAMBAT"],
+.playbook-sev-pill[data-severity="CRITICAL"] {
+  background: var(--danger-surface);
+  color: var(--danger);
+  border-color: rgba(166, 38, 61, .28);
+}
+
+.playbook-sev-pill[data-severity="HIGH"] {
+  background: var(--warning-surface);
+  color: var(--warning);
+  border-color: rgba(161, 82, 10, .28);
+}
+
+.field-dept-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .32rem;
+}
+
+.field-dept-chip {
+  font-size: .74rem;
+  font-weight: 600;
+  padding: .16rem .5rem;
+  border-radius: .4rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.field-contingency-note {
+  margin: 0;
+  padding: .5rem .7rem;
+  border-radius: var(--radius-sm);
+  background: #fdf9ee;
+  border: 1px solid #e6d6b0;
+  color: var(--ink);
+  font-size: .83rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.field-wave-route {
+  margin: 0;
+  font-size: .92rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.field-wave-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+  font-size: .82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.field-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  padding-top: .35rem;
+  border-top: 1px dashed var(--line);
+}
+
+.playbook-trigger {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.playbook-steps {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: .88rem;
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

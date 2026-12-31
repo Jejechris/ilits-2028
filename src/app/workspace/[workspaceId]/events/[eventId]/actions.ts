@@ -3,12 +3,24 @@
 import { randomUUID } from "node:crypto";
 import { requireItsSession } from "@/modules/access/server";
 import {
+  corridorSides,
   eventFields,
   jukjukDivisions,
+  mobilizationStatuses,
+  mobilizationTransportModes,
+  planVariants,
+  playbookCategories,
+  playbookSeverities,
   qcFeasibilityStatuses,
   vipStatuses,
+  type CorridorSide,
   type EventCommand,
   type EventScope,
+  type MobilizationStatus,
+  type MobilizationTransportMode,
+  type PlanVariant,
+  type PlaybookCategory,
+  type PlaybookSeverity,
   type QcFeasibilityStatus,
   type VipStatus,
 } from "@/modules/events/types";
@@ -283,4 +295,284 @@ export async function saveQcLog(
     };
   }
   return { attempt: (state.attempt ?? 0) + 1, message: id ? "Log QC diperbarui." : "Log QC dicatat." };
+}
+
+export async function saveFieldZone(
+  scope: EventScope,
+  state: VipFormState,
+  form: FormData,
+): Promise<VipFormState> {
+  const { supabase } = await requireItsSession();
+  const action = String(form.get("action") ?? "SAVE").trim().toUpperCase();
+  const id = String(form.get("id") ?? "").trim();
+  const zoneCode = String(form.get("zone_code") ?? "").trim().toUpperCase();
+  const zoneName = String(form.get("zone_name") ?? "").trim();
+  const planVariant = String(form.get("plan_variant") ?? "PLAN_A").trim().toUpperCase();
+  const isActivePlan = String(form.get("is_active_plan") ?? "true").trim() !== "false";
+  const departmentsRaw = String(form.get("departments") ?? "").trim();
+  const picProfileId = String(form.get("pic_profile_id") ?? "").trim();
+  const picLabel = String(form.get("pic_label") ?? "").trim();
+  const contingencyNotes = String(form.get("contingency_notes") ?? "").trim();
+
+  const values = {
+    id,
+    zone_code: zoneCode,
+    zone_name: zoneName,
+    plan_variant: planVariant,
+    departments: departmentsRaw,
+    pic_profile_id: picProfileId,
+    pic_label: picLabel,
+    contingency_notes: contingencyNotes,
+  };
+  const failure = { attempt: (state.attempt ?? 0) + 1, values };
+
+  if (action === "ACTIVATE_PLAN") {
+    if (!planVariants.includes(planVariant as PlanVariant)) {
+      return { ...failure, error: "Pilih varian Plan yang valid." };
+    }
+    const { error } = await supabase.rpc("event_field_zone_save", {
+      p_workspace: scope.workspace,
+      p_event: scope.event,
+      p_input: { action: "ACTIVATE_PLAN", plan_variant: planVariant },
+    });
+    if (error) {
+      return {
+        ...failure,
+        error: ["P0001", "42501"].includes(error.code) ? error.message : "Gagal mengganti plan aktif.",
+      };
+    }
+    return { attempt: (state.attempt ?? 0) + 1, message: `${planVariant} diaktifkan sebagai plan lapangan utama.` };
+  }
+
+  if (action === "DELETE") {
+    const { error } = await supabase.rpc("event_field_zone_save", {
+      p_workspace: scope.workspace,
+      p_event: scope.event,
+      p_input: { action: "DELETE", id },
+    });
+    if (error) {
+      return {
+        ...failure,
+        error: ["P0001", "42501"].includes(error.code) ? error.message : "Zona wilayah gagal dihapus.",
+      };
+    }
+    return { attempt: (state.attempt ?? 0) + 1, message: "Zona wilayah dihapus." };
+  }
+
+  if (!planVariants.includes(planVariant as PlanVariant)) {
+    return { ...failure, error: "Pilih varian Plan yang valid." };
+  }
+
+  const departments = departmentsRaw
+    .split(/[,\r\n;]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 30);
+
+  const { error } = await supabase.rpc("event_field_zone_save", {
+    p_workspace: scope.workspace,
+    p_event: scope.event,
+    p_input: {
+      action: "SAVE",
+      id: id || null,
+      zone_code: zoneCode,
+      zone_name: zoneName,
+      plan_variant: planVariant,
+      is_active_plan: isActivePlan,
+      departments,
+      pic_profile_id: picProfileId || null,
+      pic_label: picLabel || null,
+      contingency_notes: contingencyNotes || null,
+    },
+  });
+  if (error) {
+    return {
+      ...failure,
+      error: ["P0001", "42501"].includes(error.code) ? error.message : "Zona wilayah gagal disimpan.",
+    };
+  }
+  return { attempt: (state.attempt ?? 0) + 1, message: id ? "Zona wilayah diperbarui." : "Zona wilayah ditambahkan." };
+}
+
+export async function saveMobilizationWave(
+  scope: EventScope,
+  state: VipFormState,
+  form: FormData,
+): Promise<VipFormState> {
+  const { supabase } = await requireItsSession();
+  const action = String(form.get("action") ?? "SAVE").trim().toUpperCase();
+  const id = String(form.get("id") ?? "").trim();
+  const status = String(form.get("status") ?? "BELUM_BERANGKAT").trim().toUpperCase();
+  const fieldNotes = String(form.get("field_notes") ?? "").trim();
+
+  if (action === "UPDATE_STATUS") {
+    if (!mobilizationStatuses.includes(status as MobilizationStatus)) {
+      return { attempt: (state.attempt ?? 0) + 1, error: "Status gelombang tidak valid." };
+    }
+    const { error } = await supabase.rpc("event_mobilization_save", {
+      p_workspace: scope.workspace,
+      p_event: scope.event,
+      p_input: { action: "UPDATE_STATUS", id, status, field_notes: fieldNotes || null },
+    });
+    if (error) {
+      return {
+        attempt: (state.attempt ?? 0) + 1,
+        error: ["P0001", "42501"].includes(error.code) ? error.message : "Status gelombang gagal diperbarui.",
+      };
+    }
+    return { attempt: (state.attempt ?? 0) + 1, message: "Status gelombang mobilisasi diperbarui." };
+  }
+
+  if (action === "DELETE") {
+    const { error } = await supabase.rpc("event_mobilization_save", {
+      p_workspace: scope.workspace,
+      p_event: scope.event,
+      p_input: { action: "DELETE", id },
+    });
+    if (error) {
+      return {
+        attempt: (state.attempt ?? 0) + 1,
+        error: ["P0001", "42501"].includes(error.code) ? error.message : "Gelombang mobilisasi gagal dihapus.",
+      };
+    }
+    return { attempt: (state.attempt ?? 0) + 1, message: "Gelombang mobilisasi dihapus." };
+  }
+
+  const waveOrder = String(form.get("wave_order") ?? "1").trim();
+  const corridorSide = String(form.get("corridor_side") ?? "KANAN").trim().toUpperCase();
+  const facultyCode = String(form.get("faculty_code") ?? "").trim().toUpperCase();
+  const departmentCount = String(form.get("department_count") ?? "1").trim();
+  const originPoint = String(form.get("origin_point") ?? "").trim();
+  const destinationPoint = String(form.get("destination_point") ?? "").trim();
+  const transportMode = String(form.get("transport_mode") ?? "JALAN_KAKI").trim().toUpperCase();
+  const vehicleUnits = String(form.get("vehicle_units") ?? "0").trim();
+  const scheduledStart = String(form.get("scheduled_start") ?? "").trim();
+  const scheduledEnd = String(form.get("scheduled_end") ?? "").trim();
+
+  const values = {
+    id,
+    wave_order: waveOrder,
+    corridor_side: corridorSide,
+    faculty_code: facultyCode,
+    department_count: departmentCount,
+    origin_point: originPoint,
+    destination_point: destinationPoint,
+    transport_mode: transportMode,
+    vehicle_units: vehicleUnits,
+    scheduled_start: scheduledStart,
+    scheduled_end: scheduledEnd,
+    status,
+    field_notes: fieldNotes,
+  };
+  const failure = { attempt: (state.attempt ?? 0) + 1, values };
+
+  if (!corridorSides.includes(corridorSide as CorridorSide)) {
+    return { ...failure, error: "Pilih sisi koridor mobilisasi yang valid." };
+  }
+  if (!mobilizationTransportModes.includes(transportMode as MobilizationTransportMode)) {
+    return { ...failure, error: "Pilih moda transportasi mobilisasi yang valid." };
+  }
+  if (!mobilizationStatuses.includes(status as MobilizationStatus)) {
+    return { ...failure, error: "Pilih status gelombang yang valid." };
+  }
+
+  const { error } = await supabase.rpc("event_mobilization_save", {
+    p_workspace: scope.workspace,
+    p_event: scope.event,
+    p_input: {
+      action: "SAVE",
+      id: id || null,
+      wave_order: waveOrder,
+      corridor_side: corridorSide,
+      faculty_code: facultyCode,
+      department_count: departmentCount,
+      origin_point: originPoint,
+      destination_point: destinationPoint,
+      transport_mode: transportMode,
+      vehicle_units: vehicleUnits,
+      scheduled_start: scheduledStart || null,
+      scheduled_end: scheduledEnd || null,
+      status,
+      field_notes: fieldNotes || null,
+    },
+  });
+  if (error) {
+    return {
+      ...failure,
+      error: ["P0001", "42501"].includes(error.code) ? error.message : "Gelombang mobilisasi gagal disimpan.",
+    };
+  }
+  return { attempt: (state.attempt ?? 0) + 1, message: id ? "Gelombang mobilisasi diperbarui." : "Gelombang mobilisasi ditambahkan." };
+}
+
+export async function savePlaybook(
+  scope: EventScope,
+  state: VipFormState,
+  form: FormData,
+): Promise<VipFormState> {
+  const { supabase } = await requireItsSession();
+  const action = String(form.get("action") ?? "SAVE").trim().toUpperCase();
+  const id = String(form.get("id") ?? "").trim();
+
+  if (action === "DELETE") {
+    const { error } = await supabase.rpc("event_playbook_save", {
+      p_workspace: scope.workspace,
+      p_event: scope.event,
+      p_input: { action: "DELETE", id },
+    });
+    if (error) {
+      return {
+        attempt: (state.attempt ?? 0) + 1,
+        error: ["P0001", "42501"].includes(error.code) ? error.message : "Playbook darurat gagal dihapus.",
+      };
+    }
+    return { attempt: (state.attempt ?? 0) + 1, message: "Playbook darurat dihapus." };
+  }
+
+  const category = String(form.get("category") ?? "LAINNYA").trim().toUpperCase();
+  const triggerScenario = String(form.get("trigger_scenario") ?? "").trim();
+  const severity = String(form.get("severity") ?? "MEDIUM").trim().toUpperCase();
+  const ownerDivision = String(form.get("owner_division") ?? "").trim();
+  const mitigationSteps = String(form.get("mitigation_steps") ?? "").trim();
+  const escalationContactRole = String(form.get("escalation_contact_role") ?? "").trim();
+
+  const values = {
+    id,
+    category,
+    trigger_scenario: triggerScenario,
+    severity,
+    owner_division: ownerDivision,
+    mitigation_steps: mitigationSteps,
+    escalation_contact_role: escalationContactRole,
+  };
+  const failure = { attempt: (state.attempt ?? 0) + 1, values };
+
+  if (!playbookCategories.includes(category as PlaybookCategory)) {
+    return { ...failure, error: "Pilih kategori skenario darurat yang valid." };
+  }
+  if (!playbookSeverities.includes(severity as PlaybookSeverity)) {
+    return { ...failure, error: "Pilih tingkat keparahan yang valid." };
+  }
+
+  const { error } = await supabase.rpc("event_playbook_save", {
+    p_workspace: scope.workspace,
+    p_event: scope.event,
+    p_input: {
+      action: "SAVE",
+      id: id || null,
+      category,
+      trigger_scenario: triggerScenario,
+      severity,
+      owner_division: ownerDivision,
+      mitigation_steps: mitigationSteps,
+      escalation_contact_role: escalationContactRole || null,
+    },
+  });
+  if (error) {
+    return {
+      ...failure,
+      error: ["P0001", "42501"].includes(error.code) ? error.message : "Playbook darurat gagal disimpan.",
+    };
+  }
+  return { attempt: (state.attempt ?? 0) + 1, message: id ? "Playbook darurat diperbarui." : "Playbook darurat ditambahkan." };
 }

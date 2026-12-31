@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { RouteLink } from "@/components/route-link";
 import { requireItsSession } from "@/modules/access/server";
-import { normalizeCheckinCode, type MeetingsListResponse } from "@/modules/meetings/types";
+import {
+  normalizeCheckinCode,
+  type MeetingAvailabilityMatrixResponse,
+  type MeetingsListResponse,
+} from "@/modules/meetings/types";
 import { MeetingsClient } from "./meetings-client";
 import "./meetings.css";
 
@@ -14,6 +18,16 @@ export const metadata: Metadata = {
 const EMPTY_MEETINGS: MeetingsListResponse = {
   manageable_workspaces: [],
   meetings: [],
+};
+
+const EMPTY_AVAILABILITY: MeetingAvailabilityMatrixResponse = {
+  active_workspace_id: null,
+  can_view_heatmap: false,
+  workspaces: [],
+  my_slots: [],
+  respondent_count: 0,
+  respondents: [],
+  heatmap: [],
 };
 
 export default async function WorkspaceMeetingsPage({
@@ -32,8 +46,13 @@ export default async function WorkspaceMeetingsPage({
   const initialCheckinCode =
     typeof rawCheckin === "string" ? normalizeCheckinCode(rawCheckin) : "";
 
-  const { data, error } = await supabase.rpc("meetings_list", { p_limit: 40 });
+  const [{ data, error }, availabilityResult] = await Promise.all([
+    supabase.rpc("meetings_list", { p_limit: 40 }),
+    supabase.rpc("meeting_availability_matrix", { p_workspace: null }),
+  ]);
   const initialData: MeetingsListResponse = data ?? EMPTY_MEETINGS;
+  const initialAvailability: MeetingAvailabilityMatrixResponse =
+    availabilityResult.data ?? EMPTY_AVAILABILITY;
 
   const manageableCount = initialData.manageable_workspaces.length;
   const accessScopeLabel =
@@ -91,6 +110,7 @@ export default async function WorkspaceMeetingsPage({
       ) : (
         <MeetingsClient
           initialData={initialData}
+          initialAvailability={initialAvailability}
           initialCheckinCode={initialCheckinCode}
           currentUserId={user.id}
         />

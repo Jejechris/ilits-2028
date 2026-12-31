@@ -50,6 +50,131 @@ export const qcFeasibilityLabels: Record<QcFeasibilityStatus, string> = {
   TIDAK_LAYAK: "Tidak Layak",
 };
 
+export type PlanVariant = "PLAN_A" | "PLAN_B" | "PLAN_ALT";
+export const planVariants: readonly PlanVariant[] = ["PLAN_A", "PLAN_B", "PLAN_ALT"];
+export const planVariantLabels: Record<PlanVariant, string> = {
+  PLAN_A: "Plan A (Utama)",
+  PLAN_B: "Plan B (Alternatif)",
+  PLAN_ALT: "Plan Cadangan",
+};
+
+export type CorridorSide = "KANAN" | "KIRI" | "TENGAH";
+export const corridorSides: readonly CorridorSide[] = ["KANAN", "KIRI", "TENGAH"];
+export const corridorSideLabels: Record<CorridorSide, string> = {
+  KANAN: "Koridor Kanan",
+  KIRI: "Koridor Kiri",
+  TENGAH: "Koridor Tengah",
+};
+
+export type MobilizationTransportMode = "JALAN_KAKI" | "KERKIL" | "BUS" | "CAMPURAN";
+export const mobilizationTransportModes: readonly MobilizationTransportMode[] = [
+  "JALAN_KAKI",
+  "KERKIL",
+  "BUS",
+  "CAMPURAN",
+];
+export const mobilizationTransportLabels: Record<MobilizationTransportMode, string> = {
+  JALAN_KAKI: "Jalan Kaki (Jalur Gaza)",
+  KERKIL: "Kereta Kelinci (Kerkil)",
+  BUS: "Bus Kampus / Shuttle",
+  CAMPURAN: "Campuran (Jalan + Armada)",
+};
+
+export type MobilizationStatus =
+  | "BELUM_BERANGKAT"
+  | "DALAM_PERJALANAN"
+  | "TIBA_DI_TUJUAN"
+  | "TERHAMBAT";
+export const mobilizationStatuses: readonly MobilizationStatus[] = [
+  "BELUM_BERANGKAT",
+  "DALAM_PERJALANAN",
+  "TIBA_DI_TUJUAN",
+  "TERHAMBAT",
+];
+export const mobilizationStatusLabels: Record<MobilizationStatus, string> = {
+  BELUM_BERANGKAT: "Belum Berangkat",
+  DALAM_PERJALANAN: "Dalam Perjalanan",
+  TIBA_DI_TUJUAN: "Tiba di Tujuan",
+  TERHAMBAT: "Terhambat / Antre",
+};
+
+export type PlaybookCategory =
+  | "NARASUMBER"
+  | "RUANGAN_LAB"
+  | "MOBILISASI"
+  | "LOGISTIK_ALAT"
+  | "PESERTA_MEDIS"
+  | "LAINNYA";
+export const playbookCategories: readonly PlaybookCategory[] = [
+  "NARASUMBER",
+  "RUANGAN_LAB",
+  "MOBILISASI",
+  "LOGISTIK_ALAT",
+  "PESERTA_MEDIS",
+  "LAINNYA",
+];
+export const playbookCategoryLabels: Record<PlaybookCategory, string> = {
+  NARASUMBER: "Narasumber / Dosen",
+  RUANGAN_LAB: "Ruangan & Lab",
+  MOBILISASI: "Mobilisasi & Armada",
+  LOGISTIK_ALAT: "Logistik & Alat",
+  PESERTA_MEDIS: "Peserta & Medis",
+  LAINNYA: "Lainnya",
+};
+
+export type PlaybookSeverity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+export const playbookSeverities: readonly PlaybookSeverity[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+export const playbookSeverityLabels: Record<PlaybookSeverity, string> = {
+  CRITICAL: "Kritis (Segera Eskalasi)",
+  HIGH: "Tinggi",
+  MEDIUM: "Sedang",
+  LOW: "Rendah",
+};
+
+export interface FieldZoneItem {
+  id: string;
+  zone_code: string;
+  zone_name: string;
+  plan_variant: PlanVariant;
+  is_active_plan: boolean;
+  departments: string[];
+  pic_profile_id: string | null;
+  pic_label: string | null;
+  contingency_notes: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface MobilizationWaveItem {
+  id: string;
+  wave_order: number;
+  corridor_side: CorridorSide;
+  faculty_code: string;
+  department_count: number;
+  origin_point: string;
+  destination_point: string;
+  transport_mode: MobilizationTransportMode;
+  vehicle_units: number;
+  scheduled_start: string | null;
+  scheduled_end: string | null;
+  status: MobilizationStatus;
+  field_notes: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface ContingencyPlaybookItem {
+  id: string;
+  category: PlaybookCategory;
+  trigger_scenario: string;
+  severity: PlaybookSeverity;
+  owner_division: string;
+  mitigation_steps: string;
+  escalation_contact_role: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
 export type EventCommand = keyof typeof eventFields;
 export type EventScope = { workspace: string; event: string };
 
@@ -168,6 +293,9 @@ export interface EventDetail {
   tasks: EventTask[];
   kpis?: SubEventKpiItem[];
   qc_logs?: LogisticsQcLogItem[];
+  field_zones?: FieldZoneItem[];
+  mobilization_waves?: MobilizationWaveItem[];
+  contingency_playbooks?: ContingencyPlaybookItem[];
   members: Array<{ id: string; label: string }>;
 }
 

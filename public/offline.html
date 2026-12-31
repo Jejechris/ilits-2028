@@ -107,8 +107,8 @@
 <body>
   <header>
     <div><strong>INI LHO ITS! 2028</strong> · Mode Baca Offline Lapangan</div>
-    <h1>Salinan Rundown, Pos, &amp; VIP Tersimpan</h1>
-    <p>Hanya menampilkan arsip lapangan read-only yang pernah kamu buka saat online. Data kas keuangan tidak pernah disimpan offline.</p>
+    <h1>Salinan Rundown, Zona, Mobilisasi, &amp; Playbook Darurat</h1>
+    <p>Hanya menampilkan arsip lapangan read-only yang pernah kamu buka saat online (termasuk Plan A/B, Gelombang Jalur Gaza, &amp; Playbook Worst-Case). Data kas keuangan tidak pernah disimpan offline.</p>
   </header>
   <main>
     <div class="toolbar">
@@ -345,6 +345,88 @@
         grid.appendChild(vipWrap);
 
         card.appendChild(grid);
+
+        var zonesItems = Array.isArray(snap.field_zones) ? snap.field_zones : [];
+        if (zonesItems.length) {
+          var zonesWrap = el("div");
+          zonesWrap.appendChild(el("h3", "", "Zona Wilayah Aktif & Plan A/B"));
+          var zonesList = el("ul");
+          for (var zIdx = 0; zIdx < zonesItems.length; zIdx++) {
+            var z = zonesItems[zIdx] || {};
+            var zLi = el("li");
+            zLi.appendChild(el("strong", "", String(z.zone_code || "") + " \u00B7 " + String(z.zone_name || "")));
+            zLi.appendChild(document.createTextNode(" "));
+            zLi.appendChild(
+              el(
+                "span",
+                "pill " + (z.is_active_plan ? "pill-ready" : "pill-pending"),
+                String(z.plan_variant || "PLAN_A") + (z.is_active_plan ? " (Aktif)" : "")
+              )
+            );
+            if (Array.isArray(z.departments) && z.departments.length) {
+              zLi.appendChild(el("div", "meta", "Departemen: " + z.departments.join(", ")));
+            }
+            if (z.pic_label) {
+              zLi.appendChild(el("div", "meta", "PIC: " + String(z.pic_label)));
+            }
+            if (z.contingency_notes) {
+              zLi.appendChild(el("div", "meta", "Kontingensi: " + String(z.contingency_notes)));
+            }
+            zonesList.appendChild(zLi);
+          }
+          zonesWrap.appendChild(zonesList);
+          card.appendChild(zonesWrap);
+        }
+
+        var waveItems = Array.isArray(snap.mobilization_waves) ? snap.mobilization_waves : [];
+        if (waveItems.length) {
+          var wavesWrap = el("div");
+          wavesWrap.appendChild(el("h3", "", "Gelombang Mobilisasi (Jalur Gaza & Kerkil)"));
+          var wavesList = el("ul");
+          for (var wIdx = 0; wIdx < waveItems.length; wIdx++) {
+            var w = waveItems[wIdx] || {};
+            var wLi = el("li");
+            wLi.appendChild(
+              el(
+                "strong",
+                "",
+                "W" + String(w.wave_order || "") + " [" + String(w.corridor_side || "") + "] " + String(w.faculty_code || "")
+              )
+            );
+            wLi.appendChild(document.createTextNode(" \u00B7 " + String(w.origin_point || "") + " \u2192 " + String(w.destination_point || "") + " "));
+            wLi.appendChild(el("span", "pill " + (w.status === "TIBA_DI_TUJUAN" ? "pill-ready" : "pill-pending"), String(w.status || "")));
+            var wMeta = "Moda: " + String(w.transport_mode || "") +
+              (w.vehicle_units ? " (" + String(w.vehicle_units) + " unit)" : "") +
+              (w.scheduled_start ? " \u00B7 " + String(w.scheduled_start) + (w.scheduled_end ? "–" + String(w.scheduled_end) : "") : "");
+            wLi.appendChild(el("div", "meta", wMeta));
+            if (w.field_notes) {
+              wLi.appendChild(el("div", "meta", String(w.field_notes)));
+            }
+            wavesList.appendChild(wLi);
+          }
+          wavesWrap.appendChild(wavesList);
+          card.appendChild(wavesWrap);
+        }
+
+        var pbItems = Array.isArray(snap.contingency_playbooks) ? snap.contingency_playbooks : [];
+        if (pbItems.length) {
+          var pbWrap = el("div");
+          pbWrap.appendChild(el("h3", "", "Playbook Darurat Worst-Case"));
+          var pbList = el("ul");
+          for (var pIdx = 0; pIdx < pbItems.length; pIdx++) {
+            var pb = pbItems[pIdx] || {};
+            var pbLi = el("li");
+            pbLi.appendChild(el("span", "pill pill-pending", String(pb.severity || "") + " \u00B7 " + String(pb.category || "")));
+            pbLi.appendChild(document.createTextNode(" "));
+            pbLi.appendChild(el("strong", "", String(pb.trigger_scenario || "")));
+            pbLi.appendChild(el("div", "meta", "PIC: " + String(pb.owner_division || "") + (pb.escalation_contact_role ? " \u00B7 Eskalasi: " + String(pb.escalation_contact_role) : "")));
+            pbLi.appendChild(el("div", "", String(pb.mitigation_steps || "")));
+            pbList.appendChild(pbLi);
+          }
+          pbWrap.appendChild(pbList);
+          card.appendChild(pbWrap);
+        }
+
         fragment.appendChild(card);
       }
 

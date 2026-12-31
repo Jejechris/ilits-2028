@@ -5,7 +5,10 @@ import type { EventCommand, EventDetail, VipTracker } from "@/modules/events/typ
 import type { FeedItem, FeedKind, GlobalFeedResponse } from "@/modules/feed/types";
 import type { DisbursementListResponse, FinanceAction, FinanceDetail, Summary } from "@/modules/finance/types";
 import type { HandoffSnapshot, OpsEntity, OpsOverview } from "@/modules/ops/types";
-import type { MeetingsListResponse } from "@/modules/meetings/types";
+import type {
+  MeetingAvailabilityMatrixResponse,
+  MeetingsListResponse,
+} from "@/modules/meetings/types";
 import type { RecruitmentOverviewResponse } from "@/modules/recruitment/types";
 import type { OrgDirectoryUnit, RequestNotifyContext, ServiceRequestsListResponse } from "@/modules/requests/types";
 import type { CommandTimelineResponse, OrgPerformanceReport } from "@/modules/timeline/types";
@@ -245,6 +248,14 @@ export interface Database {
         Args: { p_meeting_id: string; p_input: Record<string, unknown> };
         Returns: string;
       };
+      meeting_availability_matrix: {
+        Args: { p_workspace?: string | null };
+        Returns: MeetingAvailabilityMatrixResponse;
+      };
+      meeting_availability_save: {
+        Args: { p_workspace: string; p_slots: Array<{ day_of_week: number; hour_slot: number; status: string }> };
+        Returns: number;
+      };
       org_command_timeline: {
         Args: Record<never, never>;
         Returns: CommandTimelineResponse;
@@ -293,6 +304,9 @@ export interface Database {
       };
       event_kpi_save: { Args: { p_workspace: string; p_event: string; p_input: Record<string, unknown> }; Returns: string };
       event_qc_save: { Args: { p_workspace: string; p_event: string; p_input: Record<string, unknown> }; Returns: string };
+      event_field_zone_save: { Args: { p_workspace: string; p_event: string; p_input: Record<string, unknown> }; Returns: string };
+      event_mobilization_save: { Args: { p_workspace: string; p_event: string; p_input: Record<string, unknown> }; Returns: string };
+      event_playbook_save: { Args: { p_workspace: string; p_event: string; p_input: Record<string, unknown> }; Returns: string };
       vip_list: { Args: { p_workspace: string; p_sub_event: string }; Returns: VipTracker[] };
       vip_save: { Args: { p_workspace: string; p_sub_event: string; p_input: Record<string, string | null> }; Returns: string };
       workspace_personal_create: { Args: { p_name: string }; Returns: string };

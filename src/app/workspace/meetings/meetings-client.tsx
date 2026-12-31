@@ -8,12 +8,15 @@ import {
   formatMeetingTimeWib,
   normalizeCheckinCode,
   type MeetingActionItem,
+  type MeetingAvailabilityMatrixResponse,
   type MeetingItem,
   type MeetingsListResponse,
 } from "@/modules/meetings/types";
+import { AvailabilityMatrixPanel } from "./availability-matrix-panel";
 
 interface MeetingsClientProps {
   initialData: MeetingsListResponse;
+  initialAvailability: MeetingAvailabilityMatrixResponse;
   initialCheckinCode: string;
   currentUserId: string;
 }
@@ -136,6 +139,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 
 export function MeetingsClient({
   initialData,
+  initialAvailability,
   initialCheckinCode,
   currentUserId,
 }: MeetingsClientProps) {
@@ -1708,6 +1712,9 @@ export function MeetingsClient({
           </div>
         </div>
       )}
+
+      {/* Matriks Kesibukan Bolo (Penjadwalan Rapat/Asistensi Tanpa Bentrok Kuliah) */}
+      <AvailabilityMatrixPanel initialMatrix={initialAvailability} />
     </div>
   );
 }

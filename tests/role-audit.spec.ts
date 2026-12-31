@@ -538,6 +538,56 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               starts_at: "2027-01-14T19:00",
             }),
           ]);
+          await db.query("select public.meeting_availability_save($1, $2)", [
+            workspace,
+            JSON.stringify([
+              { day_of_week: 3, hour_slot: 19, status: "FREE_TIME" },
+              { day_of_week: 5, hour_slot: 20, status: "FREE_TIME" },
+              { day_of_week: 1, hour_slot: 9, status: "AKADEMIK" },
+            ]),
+          ]);
+          await db.query("select public.event_field_zone_save($1, $2, $3)", [
+            workspace,
+            subEvent,
+            JSON.stringify({
+              zone_code: "WILAYAH-1",
+              zone_name: "DEMO Klaster SI & IF — Tower 2",
+              plan_variant: "PLAN_A",
+              is_active_plan: true,
+              departments: ["Teknik Informatika", "Sistem Informasi"],
+              pic_label: "DEMO Korwil 1",
+              contingency_notes: "Plan B: pindah indoor TW3 + Tinkercad",
+            }),
+          ]);
+          await db.query("select public.event_mobilization_save($1, $2, $3)", [
+            workspace,
+            subEvent,
+            JSON.stringify({
+              wave_order: 1,
+              corridor_side: "KANAN",
+              faculty_code: "FTEIC",
+              department_count: 6,
+              origin_point: "DEMO Tower 2 ITS",
+              destination_point: "Graha ITS / Final Show",
+              transport_mode: "KERKIL",
+              vehicle_units: 3,
+              scheduled_start: "14:30 WIB",
+              scheduled_end: "14:50 WIB",
+              status: "BELUM_BERANGKAT",
+            }),
+          ]);
+          await db.query("select public.event_playbook_save($1, $2, $3)", [
+            workspace,
+            subEvent,
+            JSON.stringify({
+              category: "NARASUMBER",
+              trigger_scenario: "DEMO Dosen ODL terlambat > 10 menit tanpa kabar",
+              severity: "CRITICAL",
+              owner_division: "PR + HMD",
+              mitigation_steps: "1. Aktifkan pembicara backup HMD.\n2. MC buka Pre-Test Wooclap.",
+              escalation_contact_role: "Korlap ODL",
+            }),
+          ]);
           await db.query("select public.recruitment_lgd_code_save($1)", [
             JSON.stringify({
               workspace_id: workspace,
@@ -842,7 +892,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.waitForTimeout(200);
           await page.screenshot({ path: "test-results/layout/preview-11-offline.png", fullPage: true, timeout: 8000 });
 
-          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di seluruh modul upgrade (Migrasi 28–31)
+          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di seluruh modul upgrade (Migrasi 28–33)
           for (const width of [320, 390, 1024, 1366]) {
             await page.setViewportSize({ width, height: 850 });
             for (const targetUrl of [
@@ -851,8 +901,11 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
               `/workspace/${workspace}/ops?tab=ruangan`,
               `/workspace/${workspace}/ops?tab=asistensi`,
               `/workspace/${workspace}/events/${subEvent}?view=rundown`,
+              `/workspace/${workspace}/events/${subEvent}?view=zona`,
+              `/workspace/${workspace}/events/${subEvent}?view=playbook`,
               `/workspace/${workspace}/events/${subEvent}?view=kpi`,
               `/workspace/${workspace}/events/${subEvent}?view=qc`,
+              "/workspace/meetings",
               "/workspace/reports",
               "/workspace/recruitment",
             ]) {

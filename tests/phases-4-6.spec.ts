@@ -2419,3 +2419,163 @@ test("Migrasi 32: Audit checklist SPJ Offline/Online ketat, direktori 40 dept + 
     ]),
   );
 });
+
+test("Migrasi 33: Field Zones Plan A/B, Mobilization Waves Jalur Gaza, Playbook Darurat, & Matriks Kesibukan Bolo", async () => {
+  const { workspace, first, admin, kasubdiv, staff } = await setup();
+
+  // 1. Field Zones Plan A / Plan B: STAFF ditolak 42501; KASUBDIV+ membuat Plan A & Plan B lalu switch aktif
+  await expect(
+    asUser(staff, "select public.event_field_zone_save($1, $2, $3) as result", [
+      workspace,
+      first,
+      JSON.stringify({ zone_code: "WILAYAH-9", zone_name: "Percobaan Staff" }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  const zoneA = (await asUser(kasubdiv, "select public.event_field_zone_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      zone_code: "WILAYAH-1",
+      zone_name: "Klaster SI & IF — Tower 2",
+      plan_variant: "PLAN_A",
+      is_active_plan: true,
+      departments: ["Teknik Informatika", "Sistem Informasi"],
+      pic_label: "Korwil 1",
+    }),
+  ])) as string;
+  const zoneB = (await asUser(kasubdiv, "select public.event_field_zone_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      zone_code: "WILAYAH-1",
+      zone_name: "Klaster SI & IF — Indoor TW3",
+      plan_variant: "PLAN_B",
+      is_active_plan: false,
+      departments: ["Teknik Informatika", "Sistem Informasi"],
+      contingency_notes: "Pemindahan lab ke TW3 + simulasi Tinkercad saat hujan",
+    }),
+  ])) as string;
+  expect(zoneA).toBeTruthy();
+  expect(zoneB).toBeTruthy();
+
+  // Aktifkan Plan B
+  await asUser(kasubdiv, "select public.event_field_zone_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({ action: "ACTIVATE_PLAN", plan_variant: "PLAN_B" }),
+  ]);
+
+  // 2. Mobilization Waves: KASUBDIV membuat gelombang, STAFF dapat UPDATE_STATUS lapangan tapi diblokir DELETE
+  const waveId = (await asUser(kasubdiv, "select public.event_mobilization_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      wave_order: 1,
+      corridor_side: "KANAN",
+      faculty_code: "FTEIC",
+      department_count: 6,
+      origin_point: "Tower 2 ITS",
+      destination_point: "Graha ITS / Final Show",
+      transport_mode: "KERKIL",
+      vehicle_units: 3,
+      scheduled_start: "14:30 WIB",
+      scheduled_end: "14:50 WIB",
+    }),
+  ])) as string;
+  expect(waveId).toBeTruthy();
+
+  await asUser(staff, "select public.event_mobilization_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({ action: "UPDATE_STATUS", id: waveId, status: "DALAM_PERJALANAN", field_notes: "Berangkat tepat waktu" }),
+  ]);
+
+  await expect(
+    asUser(staff, "select public.event_mobilization_save($1, $2, $3) as result", [
+      workspace,
+      first,
+      JSON.stringify({ action: "DELETE", id: waveId }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  // 3. Offline Contingency Playbook
+  const pbId = (await asUser(kasubdiv, "select public.event_playbook_save($1, $2, $3) as result", [
+    workspace,
+    first,
+    JSON.stringify({
+      category: "NARASUMBER",
+      trigger_scenario: "Dosen ODL terlambat >10 menit tanpa kabar",
+      severity: "CRITICAL",
+      owner_division: "PR + HMD",
+      mitigation_steps: "1. Aktifkan backup HMD.\n2. MC jalankan Pre-Test Wooclap.",
+      escalation_contact_role: "Korlap ODL",
+    }),
+  ])) as string;
+  expect(pbId).toBeTruthy();
+
+  const detail = (await asUser(staff, "select public.event_hub_detail($1, $2) as result", [
+    workspace,
+    first,
+  ])) as {
+    field_zones: Array<{ id: string; plan_variant: string; is_active_plan: boolean }>;
+    mobilization_waves: Array<{ id: string; status: string }>;
+    contingency_playbooks: Array<{ id: string; severity: string }>;
+  };
+  expect(detail.field_zones).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: zoneA, plan_variant: "PLAN_A", is_active_plan: false }),
+      expect.objectContaining({ id: zoneB, plan_variant: "PLAN_B", is_active_plan: true }),
+    ]),
+  );
+  expect(detail.mobilization_waves).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: waveId, status: "DALAM_PERJALANAN" })]),
+  );
+  expect(detail.contingency_playbooks).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: pbId, severity: "CRITICAL" })]),
+  );
+
+  // 4. Matriks Kesibukan Bolo: STAFF & KASUBDIV mengisi jadwal sendiri; heatmap hanya terlihat oleh pimpinan unit
+  const savedStaff = (await asUser(staff, "select public.meeting_availability_save($1, $2) as result", [
+    workspace,
+    JSON.stringify([
+      { day_of_week: 3, hour_slot: 19, status: "FREE_TIME" },
+      { day_of_week: 1, hour_slot: 10, status: "AKADEMIK" },
+    ]),
+  ])) as number;
+  expect(savedStaff).toBe(2);
+
+  await asUser(kasubdiv, "select public.meeting_availability_save($1, $2) as result", [
+    workspace,
+    JSON.stringify([
+      { day_of_week: 3, hour_slot: 19, status: "FREE_TIME" },
+      { day_of_week: 1, hour_slot: 10, status: "NON_AKADEMIK" },
+    ]),
+  ]);
+
+  const staffMatrix = (await asUser(staff, "select public.meeting_availability_matrix($1) as result", [
+    workspace,
+  ])) as {
+    can_view_heatmap: boolean;
+    my_slots: Array<{ day_of_week: number; hour_slot: number; status: string }>;
+    heatmap: unknown[];
+  };
+  expect(staffMatrix.can_view_heatmap).toBe(false);
+  expect(staffMatrix.heatmap).toEqual([]);
+  expect(staffMatrix.my_slots).toHaveLength(2);
+
+  const adminMatrix = (await asUser(admin, "select public.meeting_availability_matrix($1) as result", [
+    workspace,
+  ])) as {
+    can_view_heatmap: boolean;
+    respondent_count: number;
+    heatmap: Array<{ day_of_week: number; hour_slot: number; free_count: number; akademik_count: number }>;
+  };
+  expect(adminMatrix.can_view_heatmap).toBe(true);
+  expect(adminMatrix.respondent_count).toBe(2);
+  expect(adminMatrix.heatmap).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ day_of_week: 3, hour_slot: 19, free_count: 2, akademik_count: 0 }),
+    ]),
+  );
+});

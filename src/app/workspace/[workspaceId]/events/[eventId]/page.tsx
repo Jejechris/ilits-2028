@@ -9,6 +9,7 @@ import { buildEventFieldSnapshot } from "@/modules/events/offline-cache";
 import { computeWeightedKpiSummary } from "@/modules/events/types";
 import { EventDisclosure } from "./disclosure";
 import { EventForm } from "./event-form";
+import { ContingencyPlaybookSection, FieldZonesAndMobilizationSection } from "./field-ops-panels";
 import { KpiScorecardSection, LogisticsQcSection } from "./kpi-qc-panels";
 import { EventOfflineSync } from "./offline-sync";
 import { Progress } from "./progress";
@@ -20,6 +21,8 @@ const tabs = [
   { id: "progres", label: "Progres tugas" },
   { id: "rundown", label: "Rundown & Jukjuk" },
   { id: "pos", label: "Pos lapangan" },
+  { id: "zona", label: "Zona & Mobilisasi" },
+  { id: "playbook", label: "Playbook Darurat" },
   { id: "vip", label: "VIP & Tamu" },
   { id: "kpi", label: "KPI Capaian" },
   { id: "qc", label: "QC Logistik" },
@@ -60,6 +63,9 @@ export default async function EventPage({ params, searchParams }: {
   const pending = detail?.tasks.filter((task) => task.history.some(({ status }) => status === "PENDING")).length ?? 0;
   const kpis = detail?.kpis ?? [];
   const qcLogs = detail?.qc_logs ?? [];
+  const fieldZones = detail?.field_zones ?? [];
+  const mobilizationWaves = detail?.mobilization_waves ?? [];
+  const playbooks = detail?.contingency_playbooks ?? [];
   const kpiSummary = computeWeightedKpiSummary(kpis);
   const countdown = event.data.event_date ? getJakartaCountdown(event.data.event_date) : null;
 
@@ -129,6 +135,8 @@ export default async function EventPage({ params, searchParams }: {
       {detail ? (
         tab === "rundown" ? <Rundown scope={scope} eventName={event.data.name} detail={detail} admin={admin} opened={open} /> :
         tab === "pos" ? <Stations scope={scope} detail={detail} admin={admin} opened={open} /> :
+        tab === "zona" ? <FieldZonesAndMobilizationSection scope={scope} zones={fieldZones} waves={mobilizationWaves} members={detail.members} admin={admin} /> :
+        tab === "playbook" ? <ContingencyPlaybookSection scope={scope} playbooks={playbooks} admin={admin} /> :
         tab === "vip" ? <VipSection scope={scope} vips={vips} admin={admin} opened={open} /> :
         tab === "kpi" ? <KpiScorecardSection scope={scope} kpis={kpis} admin={admin} /> :
         tab === "qc" ? <LogisticsQcSection scope={scope} logs={qcLogs} admin={admin} /> :
