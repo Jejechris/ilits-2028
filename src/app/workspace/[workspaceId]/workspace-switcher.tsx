@@ -94,7 +94,7 @@ export function WorkspaceSwitcher({
   }
 
   return (
-    <div className="rail-switcher">
+    <div className="rail-switcher" data-pending={pending ? "true" : "false"}>
       <label htmlFor={selectId} className="sr-only">Pindah unit workspace</label>
       <select
         id={selectId}
@@ -110,6 +110,7 @@ export function WorkspaceSwitcher({
           </option>
         ))}
       </select>
+      <span className="rail-switcher-caret" aria-hidden="true">▾</span>
     </div>
   );
 }

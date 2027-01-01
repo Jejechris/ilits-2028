@@ -3,6 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { RouteLink } from "@/components/route-link";
+import { extractWorkspaceIdFromPath } from "@/modules/navigation/nav-config";
 
 export type CommandItem = {
   id: string;
@@ -14,34 +15,32 @@ export type CommandItem = {
 
 type WorkspaceNavScope = {
   personal: boolean;
-  hasMembers: boolean;
   hasFinance: boolean;
   hasRecruitment: boolean;
 };
 
-const RESERVED_WORKSPACE_SEGMENTS = new Set(["announcements", "requests", "meetings", "timeline", "reports", "recruitment"]);
-
-function readWorkspaceNavScope(): WorkspaceNavScope {
+function readWorkspaceNavScope(fallback: WorkspaceNavScope): WorkspaceNavScope {
   if (typeof document === "undefined") {
-    return { personal: false, hasMembers: false, hasFinance: false, hasRecruitment: false };
+    return fallback;
   }
-  const hasRecruitment = Boolean(document.querySelector('a[href="/workspace/recruitment"]'));
   const nav = document.querySelector("nav.rail-nav");
   if (!nav) {
-    return { personal: false, hasMembers: false, hasFinance: false, hasRecruitment };
+    return fallback;
   }
   return {
     personal: nav.getAttribute("aria-label") === "Workspace personal",
-    hasMembers: Boolean(nav.querySelector('a[href$="#anggota"]')),
     hasFinance: Boolean(nav.querySelector('a[href$="/finance"]')),
-    hasRecruitment,
+    hasRecruitment: Boolean(nav.querySelector('a[href="/workspace/recruitment"]')),
   };
 }
 
-function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope): CommandItem[] {
-  const match = pathname?.match(/^\/workspace\/([^/]+)/);
-  const segment = match?.[1] ?? null;
-  const base = segment && !RESERVED_WORKSPACE_SEGMENTS.has(segment) ? `/workspace/${segment}` : null;
+function defaultWorkspaceItems(
+  pathname: string | null,
+  scope: WorkspaceNavScope,
+  defaultWorkspaceId: string | null,
+): CommandItem[] {
+  const activeId = extractWorkspaceIdFromPath(pathname) ?? defaultWorkspaceId;
+  const base = activeId ? `/workspace/${activeId}` : null;
 
   const globalItems: CommandItem[] = [
     {
@@ -51,104 +50,105 @@ function defaultWorkspaceItems(pathname: string | null, scope: WorkspaceNavScope
       href: "/workspace/announcements",
     },
     {
-      id: "cross-requests",
-      label: "Request Lintas Divisi",
-      hint: "Ajukan & pantau permintaan kerja antar divisi",
-      href: "/workspace/requests",
-    },
-    {
       id: "meetings-qr",
       label: "Rapat QR & Notulensi",
-      hint: "Presensi kode 6-digit, QR rapat & tindak lanjut",
+      hint: "Presensi kode 6-digit, QR rapat & ketersediaan jam",
       href: "/workspace/meetings",
     },
     {
+      id: "cross-requests",
+      label: "Request Lintas Divisi",
+      hint: "Ajukan & pantau permintaan kerja antar divisi",
+      href: base && !scope.personal ? `/workspace/requests?from=${activeId}` : "/workspace/requests",
+    },
+    {
       id: "command-timeline",
-      label: "Timeline & Radar Beban",
-      hint: "Deteksi bentrok pekan, radar beban divisi & peta Forda",
+      label: "Timeline & Milestone",
+      hint: "Milestone lintas jalur, radar beban divisi & peta Forda",
       href: "/workspace/timeline",
     },
     {
       id: "performance-reports",
       label: "Laporan Kinerja",
-      hint: "Scorecard data riil SLA, rapat, Forda & ekspor CSV/JSON",
+      hint: "Scorecard SLA, rapat, keterisian SDM & ekspor CSV/JSON",
       href: "/workspace/reports",
     },
-    ...(scope.hasRecruitment
-      ? [{
-          id: "recruitment",
-          label: "Oprec & Penilaian Staff",
-          hint: "Notulensi wawancara Oprec, evaluasi kinerja & shortlist Farewell Party",
-          href: "/workspace/recruitment",
-        }]
+    ...(!scope.personal && scope.hasRecruitment
+      ? [
+          {
+            id: "recruitment",
+            label: "Oprec & Penilaian",
+            hint: "Notulensi wawancara Oprec, kode LGD & evaluasi staff",
+            href: "/workspace/recruitment",
+          },
+        ]
       : []),
   ];
 
   if (!base) {
     return [
-      { id: "all", label: "Semua workspace", hint: "Daftar organisasi & personal", href: "/workspace" },
+      { id: "home", label: "Beranda Panitia", hint: "Meja kerja hari ini & daftar unit", href: "/workspace" },
       ...globalItems,
     ];
   }
   if (scope.personal) {
     return [
-      { id: "finance", label: "Keuangan", hint: "Saldo, ledger & catatan kas pribadi", href: `${base}/finance` },
+      { id: "home", label: "Beranda Panitia", hint: "Kembali ke beranda workspace", href: "/workspace" },
+      ...(scope.hasFinance
+        ? [{ id: "finance", label: "Keuangan", hint: "Saldo, ledger & catatan kas pribadi", href: `${base}/finance` }]
+        : []),
       ...globalItems,
-      { id: "all", label: "Semua workspace", hint: "Pindah workspace lain", href: "/workspace" },
     ];
   }
   return [
+    { id: "home", label: "Beranda Panitia", hint: "Meja kerja hari ini", href: "/workspace" },
     {
-      id: "home",
-      label: "Ringkasan",
-      hint: scope.hasFinance ? "Overview saldo, sub-event & anggota" : "Overview sub-event, dokumen & pengumuman",
+      id: "unit-overview",
+      label: "Ringkasan Unit",
+      hint: scope.hasFinance
+        ? "Modul unit, sub-event aktif, saldo & roster"
+        : "Modul unit, sub-event aktif, dokumen & feed",
       href: base,
     },
-    { id: "events", label: "Sub-event", hint: "Daftar sub-event & Event Hub", href: `${base}#sub-event` },
-    ...(scope.hasFinance
-      ? [{ id: "finance", label: "Keuangan", hint: "Saldo, ledger, anggaran & approval", href: `${base}/finance` }]
-      : []),
-    { id: "docs", label: "Dokumen & Sheets", hint: "Google Drive & Sheets Explorer", href: `${base}/docs` },
-    { id: "feed", label: "Pengumuman & Feed", hint: "Kanal satu pintu, konfirmasi pos & fan-out", href: `${base}/feed` },
+    { id: "docs", label: "Dokumen Drive/Canva", hint: "Tautan resmi Google Drive, Sheets & Canva", href: `${base}/docs` },
+    { id: "feed", label: "Feed Unit", hint: "Pengumuman internal unit & konfirmasi baca", href: `${base}/feed` },
+    { id: "copilot", label: "AI Copilot", hint: "Asisten read-only sesuai jabatan", href: `${base}/copilot` },
     {
       id: "ops",
-      label: scope.hasFinance ? "Koordinasi & Estafet" : "Koordinasi",
-      hint: scope.hasFinance ? "Forda, Perizinan 39 HMD, Sponsor & Estafet 2029" : "Forda, Perizinan 39 HMD & Sponsor",
+      label: "Koordinasi Ops",
+      hint: "Matriks 40 departemen, asistensi HMD/BEM-F & sponsor",
       href: `${base}/ops`,
     },
-    { id: "copilot", label: "AI Copilot", hint: "Asisten read-only sesuai jabatan", href: `${base}/copilot` },
-    ...(scope.hasMembers
-      ? [{ id: "members", label: "Anggota", hint: "Roster & role akses workspace", href: `${base}#anggota` }]
+    ...(scope.hasFinance
+      ? [{ id: "finance", label: "Keuangan", hint: "Saldo, RAB vs realisasi, pengajuan dana & SPJ", href: `${base}/finance` }]
       : []),
     ...globalItems,
-    { id: "all", label: "Semua workspace", hint: "Pindah workspace lain", href: "/workspace" },
   ];
 }
 
 /**
- * Navigasi global ringkas pada topbar untuk berpindah antara Hub Workspace,
- * Pengumuman Pusat, dan Request Lintas Divisi menggunakan RouteLink (prefetch={false}).
+ * Navigasi global ringkas pada topbar desktop (disembunyikan pada mobile < 768px
+ * karena digantikan oleh Mobile Bottom Navigation Bar).
  */
 export function TopbarNav() {
   const pathname = usePathname();
   const isAnnouncements = pathname === "/workspace/announcements" || Boolean(pathname?.startsWith("/workspace/announcements/"));
+  const isMeetings = pathname === "/workspace/meetings" || Boolean(pathname?.startsWith("/workspace/meetings/"));
   const isRequests = pathname === "/workspace/requests" || Boolean(pathname?.startsWith("/workspace/requests/"));
-  const isWorkspace = !isAnnouncements && !isRequests && Boolean(pathname?.startsWith("/workspace"));
+  const isHome = pathname === "/workspace";
 
   return (
     <nav className="topbar-nav" aria-label="Navigasi utama">
       <RouteLink
         href="/workspace"
         className="topbar-nav-link"
-        aria-current={isWorkspace ? "page" : undefined}
+        aria-current={isHome ? "page" : undefined}
       >
         <svg className="topbar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
         </svg>
-        <span>Workspace</span>
+        <span>Beranda</span>
       </RouteLink>
       <RouteLink
         href="/workspace/announcements"
@@ -165,13 +165,26 @@ export function TopbarNav() {
         <span>Pengumuman</span>
       </RouteLink>
       <RouteLink
+        href="/workspace/meetings"
+        className="topbar-nav-link"
+        aria-current={isMeetings ? "page" : undefined}
+      >
+        <svg className="topbar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <path d="M14 14h3v3h-3zM18 18h3v3h-3z" />
+        </svg>
+        <span>Rapat QR</span>
+      </RouteLink>
+      <RouteLink
         href="/workspace/requests"
         className="topbar-nav-link"
         aria-current={isRequests ? "page" : undefined}
       >
         <svg className="topbar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7 17 17 7" />
-          <path d="M7 7h10v10" />
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <path d="M8 9h8M8 13h5" />
         </svg>
         <span>Request</span>
       </RouteLink>
@@ -179,16 +192,32 @@ export function TopbarNav() {
   );
 }
 
-export function CommandPalette({ items }: { items?: CommandItem[] }) {
+export function CommandPalette({
+  items,
+  defaultWorkspaceId = null,
+  defaultPersonal = false,
+  canFinance = false,
+  canRecruitment = false,
+}: {
+  items?: CommandItem[];
+  defaultWorkspaceId?: string | null;
+  defaultPersonal?: boolean;
+  canFinance?: boolean;
+  canRecruitment?: boolean;
+}) {
+  const fallbackScope = useMemo<WorkspaceNavScope>(
+    () => ({
+      personal: defaultPersonal,
+      hasFinance: canFinance,
+      hasRecruitment: canRecruitment,
+    }),
+    [defaultPersonal, canFinance, canRecruitment],
+  );
+
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const [scope, setScope] = useState<WorkspaceNavScope>({
-    personal: false,
-    hasMembers: false,
-    hasFinance: false,
-    hasRecruitment: false,
-  });
+  const [scope, setScope] = useState<WorkspaceNavScope>(fallbackScope);
   const [navigating, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
@@ -197,8 +226,8 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
   const deferredQuery = useDeferredValue(query);
 
   const resolvedItems = useMemo(
-    () => items ?? defaultWorkspaceItems(pathname, scope),
-    [items, pathname, scope],
+    () => items ?? defaultWorkspaceItems(pathname, scope, defaultWorkspaceId),
+    [items, pathname, scope, defaultWorkspaceId],
   );
 
   const filtered = useMemo(() => {
@@ -214,7 +243,7 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (!open) {
-          setScope(readWorkspaceNavScope());
+          setScope(readWorkspaceNavScope(fallbackScope));
           setQuery("");
           setActiveIndex(0);
         }
@@ -225,16 +254,16 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open, fallbackScope]);
 
   useEffect(() => {
     if (open) {
-      setScope(readWorkspaceNavScope());
+      setScope(readWorkspaceNavScope(fallbackScope));
       setQuery("");
       setActiveIndex(0);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
-  }, [open, pathname]);
+  }, [open, pathname, fallbackScope]);
 
   function runItem(item: CommandItem) {
     setOpen(false);
@@ -255,7 +284,7 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
         type="button"
         className="cmd-trigger"
         onClick={() => {
-          setScope(readWorkspaceNavScope());
+          setScope(readWorkspaceNavScope(fallbackScope));
           setQuery("");
           setActiveIndex(0);
           setOpen(true);
@@ -266,7 +295,7 @@ export function CommandPalette({ items }: { items?: CommandItem[] }) {
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
         </svg>
-        <span className="cmd-trigger-text">Cari modul…</span>
+        <span className="cmd-trigger-text">Cari…</span>
         <kbd className="cmd-kbd">Ctrl K</kbd>
       </button>
 

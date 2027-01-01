@@ -14,7 +14,7 @@ export default async function WorkspaceScopeLayout({ children, params }: {
 
   return (
     <div className="workspace-shell">
-      <aside className="workspace-rail">
+      <aside className="workspace-rail" data-has-switcher={hasSwitcher ? "true" : "false"}>
         <div className="rail-context" data-has-switcher={hasSwitcher ? "true" : "false"}>
           <div className="rail-context-meta">
             <span className="rail-unit-pill" data-unit={context.unit_type ?? "PERSONAL"}>{unitLabel}</span>
@@ -28,7 +28,6 @@ export default async function WorkspaceScopeLayout({ children, params }: {
         <WorkspaceNav
           workspace={workspaceId}
           personal={membership.kind === "PERSONAL"}
-          admin={can(membership, workspaceId, "workspace.manage")}
           finance={can(membership, workspaceId, "finance.summary")}
           recruitment={membership.kind === "ORGANISASI" && membership.position !== "STAFF"}
         />

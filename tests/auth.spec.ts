@@ -111,6 +111,7 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
     console.log("OTP aktivasi + setup profil/password selesai dan workspace dimuat.");
 
     // Uji login harian tanpa OTP menggunakan Username (NRP saja, tanpa @student.its.ac.id) + Password
+    await page.getByRole("button", { name: /Menu akun dan keluar/i }).click();
     await page.getByRole("button", { name: "Keluar" }).click();
     await expect(page).toHaveURL(/\/login$/);
     const usernamePrefix = email.split("@")[0];
@@ -193,6 +194,7 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
     await expect(eventLink).toBeVisible();
     await page.waitForLoadState("networkidle");
 
+    await page.getByRole("tab", { name: /Anggota & Roster/i }).click();
     const invite = page.locator("details.team-panel").filter({ hasText: "Tambah anggota" });
     await invite.locator("summary").click();
     await invite.getByLabel("Email ITS anggota").fill(newEmail);
@@ -210,6 +212,7 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
     await page.waitForLoadState("networkidle");
     await expect(invite.getByLabel("Jabatan", { exact: true })).toHaveValue("");
     await expect(invite.getByLabel("Sub-event penugasan")).toHaveCount(0);
+    await page.getByRole("tab", { name: /Ringkasan Unit/i }).click();
 
     for (const width of [320, 390, 1366]) {
       await page.setViewportSize({ width, height: 850 });
@@ -311,6 +314,7 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
     await expect(page.getByRole("link", { name: "Iuran" })).toHaveCount(0);
     await page.getByRole("link", { name: "Semua workspace" }).click();
     await expect(page.getByRole("link", { name: /DEMO Kas pribadi/ }).first()).toBeVisible();
+    await page.getByRole("button", { name: /Menu akun dan keluar/i }).click();
     await page.getByRole("button", { name: "Keluar" }).click();
     await expect(page).toHaveURL(/\/login$/);
   } catch (error) {

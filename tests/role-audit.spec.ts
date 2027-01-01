@@ -758,7 +758,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
         // 3. Event Hub
         const eventHub = await auditStep(page, actor.key, "event-hub", /DEMO Audit Event/, async () => {
           if (actor.canFinance) {
-            await rail.getByRole("link", { name: "Ringkasan" }).click();
+            await rail.getByRole("link", { name: "Ringkasan Unit" }).click();
             await expect(page.getByRole("heading", { name: "DEMO Audit Matrix" })).toBeVisible();
           }
           await page.getByRole("list").getByRole("link", { name: /DEMO Audit Event/ }).click();
@@ -778,9 +778,9 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.screenshot({ path: "test-results/layout/preview-06-docs.png", fullPage: true, timeout: 8000 });
         }
 
-        // 5. Pengumuman & Feed
+        // 5. Pengumuman & Feed Unit
         const feed = await auditStep(page, actor.key, "feed", /Pengumuman/, async () => {
-          await rail.getByRole("link", { name: "Pengumuman" }).click();
+          await rail.getByRole("link", { name: "Feed Unit" }).click();
         });
         allResults.push(feed);
         if (actor.key === "PO") {
@@ -788,9 +788,9 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.screenshot({ path: "test-results/layout/preview-07-feed.png", fullPage: true, timeout: 8000 });
         }
 
-        // 6. Koordinasi & Estafet
+        // 6. Koordinasi Ops & Estafet
         const ops = await auditStep(page, actor.key, "ops", /Koordinasi/, async () => {
-          await rail.getByRole("link", { name: "Koordinasi" }).click();
+          await rail.getByRole("link", { name: "Koordinasi Ops" }).click();
         });
         allResults.push(ops);
         if (actor.key === "PO") {
@@ -853,7 +853,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
 
           // 8–13. Halaman Lintas Divisi untuk PO (0 error, 0 failed request, 0px overflow)
           await expect(
-            page.getByRole("navigation", { name: "Menu lintas divisi" }).getByRole("link", { name: /Oprec & Penilaian/i }),
+            page.getByRole("navigation", { name: "Workspace organisasi" }).getByRole("link", { name: /Oprec & Penilaian/i }),
           ).toHaveCount(1);
 
           const announcementsPo = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
@@ -919,10 +919,11 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
 
           await page.setViewportSize({ width: 390, height: 850 });
           await page.goto(`/workspace/${workspace}`, { waitUntil: "networkidle" });
+          await expect(page.getByRole("navigation", { name: "Navigasi bawah mobile" })).toBeVisible();
           await page.screenshot({ path: "test-results/layout/preview-12-mobile-overview.png", fullPage: true, timeout: 8000 });
         } else if (actor.key === "KASUBDIV") {
           await expect(
-            page.getByRole("navigation", { name: "Menu lintas divisi" }).getByRole("link", { name: /Oprec & Penilaian/i }),
+            page.getByRole("navigation", { name: "Workspace organisasi" }).getByRole("link", { name: /Oprec & Penilaian/i }),
           ).toHaveCount(1);
 
           const recruitmentKasubdiv = await auditStep(page, actor.key, "recruitment", /Oprec & Penilaian Staff/, async () => {
@@ -931,8 +932,8 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           allResults.push(recruitmentKasubdiv);
         } else if (actor.key === "STAFF") {
           // Pastikan tautan Oprec & Penilaian tidak dirender di sidebar untuk Staff biasa
-          const globalRail = page.getByRole("navigation", { name: "Menu lintas divisi" });
-          await expect(globalRail.getByRole("link", { name: /Oprec & Penilaian/i })).toHaveCount(0);
+          const staffRail = page.getByRole("navigation", { name: "Workspace organisasi" });
+          await expect(staffRail.getByRole("link", { name: /Oprec & Penilaian/i })).toHaveCount(0);
 
           // 8–13. Halaman Lintas Divisi untuk Staff biasa (0 error, 0 failed request, 0px overflow, isolasi Keuangan & Oprec)
           const announcementsStaff = await auditStep(page, actor.key, "announcements", /Pengumuman Panitia/, async () => {
@@ -962,7 +963,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await expect(page.getByText("Kesehatan Kas & Realisasi Anggaran")).toHaveCount(0);
 
           // Navigasi langsung ke /workspace/recruitment oleh Staff biasa wajib redirect bersih ke /workspace
-          const recruitmentBlockedStaff = await auditStep(page, actor.key, "recruitment-blocked", /Workspace panitia/, async () => {
+          const recruitmentBlockedStaff = await auditStep(page, actor.key, "recruitment-blocked", /Halo,|Workspace panitia/i, async () => {
             await page.goto("/workspace/recruitment");
           });
           allResults.push(recruitmentBlockedStaff);

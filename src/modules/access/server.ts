@@ -40,6 +40,20 @@ export const requireItsSession = cache(async () => {
   return { supabase, user };
 });
 
+/**
+ * Mengambil daftar workspace yang dapat diakses beserta profil & sorotan secara
+ * terdeduplikasi per request (`React.cache`), sehingga `workspace/layout.tsx`
+ * dan `workspace/page.tsx` berbagi satu kali RPC tanpa round-trip ganda.
+ */
+export const fetchAccessibleWorkspaces = cache(async () => {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const user = await resolveSessionActor(supabase);
+  if (!user) return null;
+  const { data, error } = await supabase.rpc("workspace_list_accessible");
+  return { supabase, user, data: data ?? null, error };
+});
+
 export interface ResolvedWorkspace {
   supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
   user: SessionActor;
