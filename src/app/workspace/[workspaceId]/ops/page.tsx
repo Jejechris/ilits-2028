@@ -1,9 +1,10 @@
-import { RouteLink } from "@/components/route-link";
 import { notFound, redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/page-header";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireItsSession, requireWorkspace } from "@/modules/access/server";
+import { resolveOpsTab } from "@/modules/navigation/phase5-helpers";
 import type { HandoffSnapshot, OpsOverview } from "@/modules/ops/types";
-import { OpsClient, type OpsTab } from "./ops-client";
+import { OpsClient } from "./ops-client";
 import "./ops.css";
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -18,8 +19,6 @@ const EMPTY_OVERVIEW: OpsOverview = {
   assistance_sessions: [],
   sub_events: [],
 };
-
-const VALID_TABS: OpsTab[] = ["forda", "perizinan", "ruangan", "asistensi", "sponsor", "estafet"];
 
 export default async function OpsPage({
   params,
@@ -43,7 +42,7 @@ export default async function OpsPage({
   const canDelete = can(membership, workspaceId, "ops.delete");
   const canExport = can(membership, workspaceId, "handoff.export");
 
-  const initialTab: OpsTab = VALID_TABS.includes(query.tab as OpsTab) ? (query.tab as OpsTab) : "forda";
+  const initialTab = resolveOpsTab(query.tab);
 
   const handoffRes = canExport && initialTab === "estafet"
     ? await supabase.rpc("handoff_snapshot", { p_workspace: workspaceId })
@@ -56,13 +55,13 @@ export default async function OpsPage({
 
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
-      <header className="team-header page-heading">
-        <RouteLink className="workspace-link" href={`/workspace/${workspaceId}`}>{name}</RouteLink>
-        <h1>Koordinasi &amp; Estafet</h1>
-        <p className="team-muted">
-          {positionLabels[membership.position]} · Forda &amp; Regional, Perizinan 39 HMD, Matriks Ruangan/Lab, Asistensi Stakeholder, Deliverables Sponsor, dan Paket Estafet ILITS 2029
-        </p>
-      </header>
+      <PageHeader
+        backHref={`/workspace/${workspaceId}`}
+        backLabel={name}
+        kicker={positionLabels[membership.position]}
+        title="Koordinasi & Estafet"
+        subtitle="Peta Forda 14 zona, matriks ruangan & cek AV LTE×SFS, stakeholder & asistensi HMD, perizinan & sponsor, hingga Paket Estafet ILITS 2029."
+      />
 
       {overviewRes.error ? (
         <p role="alert" className="notice notice-error">Data koordinasi belum dapat dimuat.</p>

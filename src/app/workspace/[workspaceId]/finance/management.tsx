@@ -1,4 +1,6 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { calendarDay, kindLabels, rupiah, statusLabels, type FinanceAction, type FinanceDetail, type Named } from "@/modules/finance/types";
+import { FinanceDrawerButton } from "./finance-drawer";
 import { amount, ChangeForm, day, Expand, name, selection } from "./forms";
 
 function CategorySettings({ workspace, item, rename, archive }: {
@@ -17,13 +19,35 @@ export function Categories({ workspace, data, admin }: { workspace: string; data
   const active = data.categories.filter((item) => !item.archived);
   return (
     <section className="finance-stack">
-      <h2>Kategori</h2>
-      {admin && <Expand label="Tambah kategori">
-        <ChangeForm workspace={workspace} action="CATEGORY_CREATE" fields={[name, selection("kind", "Jenis transaksi", kinds)]} />
-      </Expand>}
-      {admin && active.length > 0 && <Expand label="Tambah subkategori">
-        <ChangeForm workspace={workspace} action="DETAIL_CREATE" fields={[selection("category", "Kategori", active), name]} />
-      </Expand>}
+      <div className="finance-section-head">
+        <div>
+          <h2>Kategori</h2>
+          <p className="field-hint">Kelompokkan jenis pemasukan, pengeluaran, dan setoran agar laporan kas selalu rapi.</p>
+        </div>
+        {admin && (
+          <div className="finance-quick-links">
+            <FinanceDrawerButton
+              triggerLabel="Tambah kategori"
+              kicker="Pengaturan Kas"
+              title="Tambah Kategori Baru"
+              subtitle="Tentukan nama kategori dan jenis transaksi utamanya."
+            >
+              <ChangeForm workspace={workspace} action="CATEGORY_CREATE" fields={[name, selection("kind", "Jenis transaksi", kinds)]} />
+            </FinanceDrawerButton>
+            {active.length > 0 && (
+              <FinanceDrawerButton
+                triggerLabel="Tambah subkategori"
+                variant="secondary"
+                kicker="Pengaturan Kas"
+                title="Tambah Subkategori"
+                subtitle="Rinci pos di bawah kategori aktif."
+              >
+                <ChangeForm workspace={workspace} action="DETAIL_CREATE" fields={[selection("category", "Kategori", active), name]} />
+              </FinanceDrawerButton>
+            )}
+          </div>
+        )}
+      </div>
       {data.categories.length ? <ul className="finance-list">
         {data.categories.map((category) => <li className="ledger-entry" key={category.id}>
           <div><strong>{category.name}</strong><p>{kindLabels[category.kind]}{category.archived ? " · Diarsipkan" : ""}</p></div>
@@ -35,7 +59,13 @@ export function Categories({ workspace, data, admin }: { workspace: string; data
             </li>)}</ul>
           </Expand>}
         </li>)}
-      </ul> : <p className="finance-empty">Belum ada kategori.</p>}
+      </ul> : (
+        <EmptyState
+          icon="folder"
+          title="Belum ada kategori kas"
+          description="Tambahkan kategori pemasukan atau pengeluaran untuk mulai membuka buku kas."
+        />
+      )}
     </section>
   );
 }
@@ -57,20 +87,44 @@ export function Budgets({ workspace, data, admin }: { workspace: string; data: F
   }));
   return (
     <section className="finance-stack">
-      <h2>Anggaran</h2>
-      {admin && eligible.length > 0 && <Expand label="Tambah anggaran">
-        <ChangeForm workspace={workspace} action="BUDGET_CREATE" fields={[
-          name, selection("category", "Kategori anggaran", eligible), amount,
-          { name: "start", label: "Tanggal mulai", type: "date" },
-          { name: "end", label: "Tanggal akhir", type: "date" },
-        ]} />
-      </Expand>}
-      {admin && eligible.length === 0 && <p className="finance-empty">Buat kategori pengeluaran atau simpanan terlebih dulu.</p>}
-      {admin && active.length > 1 && <Expand label="Transfer limit">
-        <ChangeForm workspace={workspace} action="BUDGET_TRANSFER" fields={[
-          selection("source", "Anggaran asal", active), selection("destination", "Anggaran tujuan", active), amount,
-        ]} />
-      </Expand>}
+      <div className="finance-section-head">
+        <div>
+          <h2>Anggaran</h2>
+          <p className="field-hint">Pantau pagu anggaran RAB dan serapan realisasi tiap pos pengeluaran.</p>
+        </div>
+        {admin && eligible.length > 0 && (
+          <div className="finance-quick-links">
+            <FinanceDrawerButton
+              triggerLabel="Tambah anggaran"
+              kicker="Pagu RAB"
+              title="Tambah Anggaran Baru"
+              subtitle="Tetapkan batas pagu, kategori pengeluaran, dan rentang tanggal."
+            >
+              <ChangeForm workspace={workspace} action="BUDGET_CREATE" fields={[
+                name, selection("category", "Kategori anggaran", eligible), amount,
+                { name: "start", label: "Tanggal mulai", type: "date" },
+                { name: "end", label: "Tanggal akhir", type: "date" },
+              ]} />
+            </FinanceDrawerButton>
+            {active.length > 1 && (
+              <FinanceDrawerButton
+                triggerLabel="Transfer limit"
+                variant="secondary"
+                kicker="Realokasi RAB"
+                title="Transfer Limit Anggaran"
+                subtitle="Pindahkan sisa limit dari satu pos anggaran ke pos lain."
+              >
+                <ChangeForm workspace={workspace} action="BUDGET_TRANSFER" fields={[
+                  selection("source", "Anggaran asal", active), selection("destination", "Anggaran tujuan", active), amount,
+                ]} />
+              </FinanceDrawerButton>
+            )}
+          </div>
+        )}
+      </div>
+      {admin && eligible.length === 0 && (
+        <p className="notice notice-info">Buat kategori pengeluaran atau simpanan terlebih dulu di tab Kategori.</p>
+      )}
       {data.budgets.length ? <ul className="finance-list">
         {data.budgets.map((budget) => {
           const { pct, rounded, over } = ratioStats(budget.realized, budget.amount);
@@ -105,7 +159,13 @@ export function Budgets({ workspace, data, admin }: { workspace: string; data: F
             </li>
           );
         })}
-      </ul> : <p className="finance-empty">Belum ada anggaran.</p>}
+      </ul> : (
+        <EmptyState
+          icon="wallet"
+          title="Belum ada anggaran tercatat"
+          description="Tambahkan pagu anggaran agar realisasi pengeluaran bisa dipantau secara otomatis."
+        />
+      )}
     </section>
   );
 }
@@ -113,12 +173,24 @@ export function Budgets({ workspace, data, admin }: { workspace: string; data: F
 export function Goals({ workspace, data, admin }: { workspace: string; data: FinanceDetail; admin: boolean }) {
   return (
     <section className="finance-stack">
-      <h2>Target simpanan</h2>
-      {admin && <Expand label="Tambah target">
-        <ChangeForm workspace={workspace} action="GOAL_CREATE" fields={[
-          name, amount, { name: "target_day", label: "Tanggal target (opsional)", type: "date", required: false },
-        ]} />
-      </Expand>}
+      <div className="finance-section-head">
+        <div>
+          <h2>Target simpanan</h2>
+          <p className="field-hint">Pantau progres dana cadangan atau target penghimpunan dana unit.</p>
+        </div>
+        {admin && (
+          <FinanceDrawerButton
+            triggerLabel="Tambah target"
+            kicker="Target Simpanan"
+            title="Tambah Target Simpanan"
+            subtitle="Catat nominal target dan tanggal capaian opsional."
+          >
+            <ChangeForm workspace={workspace} action="GOAL_CREATE" fields={[
+              name, amount, { name: "target_day", label: "Tanggal target (opsional)", type: "date", required: false },
+            ]} />
+          </FinanceDrawerButton>
+        )}
+      </div>
       {data.goals.length ? <ul className="finance-list">
         {data.goals.map((goal) => {
           const { pct, rounded } = ratioStats(goal.collected, goal.amount);
@@ -147,7 +219,13 @@ export function Goals({ workspace, data, admin }: { workspace: string; data: Fin
             </li>
           );
         })}
-      </ul> : <p className="finance-empty">Belum ada target simpanan.</p>}
+      </ul> : (
+        <EmptyState
+          icon="spark"
+          title="Belum ada target simpanan"
+          description="Buat target simpanan untuk memantau akumulasi setoran dana kegiatan."
+        />
+      )}
     </section>
   );
 }
@@ -156,15 +234,29 @@ export function Dues({ workspace, data, admin }: { workspace: string; data: Fina
   const income = data.categories.filter(({ kind, archived }) => kind === "INCOME" && !archived);
   return (
     <section className="finance-stack">
-      <h2>Iuran</h2>
-      {admin && income.length > 0 && <Expand label="Buat iuran">
-        <ChangeForm workspace={workspace} action="DUES_CREATE" fields={[
-          name, selection("category", "Kategori pemasukan", income), { ...amount, label: "Nominal per peserta (Rp)" },
-          { name: "due_day", label: "Jatuh tempo (opsional)", type: "date", required: false },
-          { name: "members", label: "Peserta", type: "checkboxes", options: data.members.map(({ id, label }) => ({ id, name: label })) },
-        ]} />
-      </Expand>}
-      {admin && income.length === 0 && <p className="finance-empty">Buat kategori pemasukan terlebih dulu.</p>}
+      <div className="finance-section-head">
+        <div>
+          <h2>Iuran</h2>
+          <p className="field-hint">Kelola tagihan iuran kas 1:1 per anggota beserta status pelunasannya.</p>
+        </div>
+        {admin && income.length > 0 && (
+          <FinanceDrawerButton
+            triggerLabel="Buat iuran"
+            kicker="Iuran Anggota"
+            title="Buat Tagihan Iuran Baru"
+            subtitle="Pilih kategori pemasukan, nominal per peserta, dan daftar anggota."
+          >
+            <ChangeForm workspace={workspace} action="DUES_CREATE" fields={[
+              name, selection("category", "Kategori pemasukan", income), { ...amount, label: "Nominal per peserta (Rp)" },
+              { name: "due_day", label: "Jatuh tempo (opsional)", type: "date", required: false },
+              { name: "members", label: "Peserta", type: "checkboxes", options: data.members.map(({ id, label }) => ({ id, name: label })) },
+            ]} />
+          </FinanceDrawerButton>
+        )}
+      </div>
+      {admin && income.length === 0 && (
+        <p className="notice notice-info">Buat kategori pemasukan terlebih dulu di tab Kategori.</p>
+      )}
       {data.dues.length ? <ul className="finance-list">
         {data.dues.map((due) => <li className="ledger-entry" key={due.id}>
           <div className="ledger-line">
@@ -181,7 +273,13 @@ export function Dues({ workspace, data, admin }: { workspace: string; data: Fina
             </li>)}</ul>
           </Expand>
         </li>)}
-      </ul> : <p className="finance-empty">Belum ada iuran.</p>}
+      </ul> : (
+        <EmptyState
+          icon="users"
+          title="Belum ada iuran anggota"
+          description="Buat iuran kas untuk memantau pelunasan tiap anggota panitia secara transparan."
+        />
+      )}
     </section>
   );
 }

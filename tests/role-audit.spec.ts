@@ -832,7 +832,7 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           try {
             const clickPromise = page
               .getByRole("navigation", { name: "Modul keuangan" })
-              .getByRole("link", { name: "Laporan", exact: true })
+              .getByRole("link", { name: /Anggaran, Iuran & LPJ|Laporan/i })
               .click();
             await expect(page.locator('[data-route-loading="true"]')).toBeVisible({ timeout: 5_000 });
             const mainVisibleWhilePending = await page.locator("main h1").first().isVisible();
@@ -930,6 +930,14 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
             await page.goto("/workspace/recruitment");
           });
           allResults.push(recruitmentKasubdiv);
+          await expect(page.getByRole("tab", { name: /4\. Penilaian & Farewell/i })).toBeVisible();
+        } else if (actor.key === "STAFF_AHLI") {
+          const recruitmentStaffAhli = await auditStep(page, actor.key, "recruitment", /Oprec & Penilaian Staff/, async () => {
+            await page.goto("/workspace/recruitment");
+          });
+          allResults.push(recruitmentStaffAhli);
+          await expect(page.getByRole("tab", { name: /2\. Interview & Kode LGD/i })).toBeVisible();
+          await expect(page.getByRole("tab", { name: /4\. Penilaian & Farewell/i })).toHaveCount(0);
         } else if (actor.key === "STAFF") {
           // Pastikan tautan Oprec & Penilaian tidak dirender di sidebar untuk Staff biasa
           const staffRail = page.getByRole("navigation", { name: "Workspace organisasi" });

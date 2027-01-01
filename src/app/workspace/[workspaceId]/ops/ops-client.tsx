@@ -2,6 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { IndonesiaFordaMap } from "@/components/indonesia-forda-map";
+import { ActionDropdown } from "@/components/ui/action-dropdown";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { TabStrip } from "@/components/ui/tab-strip";
+import {
+  countOpsAnomalies,
+  tabForOpsAnomaly,
+  type OpsAnomalyFilter,
+  type OpsTab5,
+} from "@/modules/navigation/phase5-helpers";
 import { buildHandoffFilename, buildHandoffMarkdown } from "@/modules/ops/handoff-export";
 import { INDONESIA_ZONES, resolveIndonesiaZone } from "@/modules/ops/indonesia-regions";
 import {
@@ -29,10 +39,9 @@ import {
   type SponsorDeliverable,
   type SubsidyStatus,
 } from "@/modules/ops/types";
-
 import { AssistanceStakeholdersPanel, VenueAllocationsPanel } from "./venues-assistance-panels";
 
-export type OpsTab = "forda" | "perizinan" | "ruangan" | "asistensi" | "sponsor" | "estafet";
+export type OpsTab = OpsTab5;
 
 function formatRupiah(raw: string): string {
   const num = Number(raw);
@@ -74,6 +83,7 @@ export function OpsClient({
   canExport: boolean;
 }) {
   const [tab, setTab] = useState<OpsTab>(initialTab);
+  const [anomalyFilter, setAnomalyFilter] = useState<OpsAnomalyFilter>("NONE");
   const [overview, setOverview] = useState<OpsOverview>(initialOverview);
   const [handoff, setHandoff] = useState<HandoffSnapshot | null>(initialHandoff);
   const [handoffLoading, setHandoffLoading] = useState(false);
@@ -86,8 +96,8 @@ export function OpsClient({
   const [permitFilter, setPermitFilter] = useState<PermitStage | "ALL">("ALL");
   const [sponsorFilter, setSponsorFilter] = useState<DeliverableStatus | "ALL">("ALL");
 
-  // Form state: Forda
-  const [fordaFormOpen, setFordaFormOpen] = useState(false);
+  // Drawer form state: Forda
+  const [fordaDrawerOpen, setFordaDrawerOpen] = useState(false);
   const [fordaId, setFordaId] = useState<string | null>(null);
   const [regionName, setRegionName] = useState("");
   const [provinceCode, setProvinceCode] = useState("");
@@ -99,8 +109,8 @@ export function OpsClient({
   const [fordaDriveUrl, setFordaDriveUrl] = useState("");
   const [fordaNote, setFordaNote] = useState("");
 
-  // Form state: Perizinan 39 HMD & Gedung
-  const [permitFormOpen, setPermitFormOpen] = useState(false);
+  // Drawer form state: Perizinan 39 HMD & Gedung
+  const [permitDrawerOpen, setPermitDrawerOpen] = useState(false);
   const [permitId, setPermitId] = useState<string | null>(null);
   const [permitSubEventId, setPermitSubEventId] = useState("");
   const [unitName, setUnitName] = useState("");
@@ -111,8 +121,8 @@ export function OpsClient({
   const [permitDocUrl, setPermitDocUrl] = useState("");
   const [permitNote, setPermitNote] = useState("");
 
-  // Form state: Deliverables Sponsor
-  const [sponsorFormOpen, setSponsorFormOpen] = useState(false);
+  // Drawer form state: Deliverables Sponsor
+  const [sponsorDrawerOpen, setSponsorDrawerOpen] = useState(false);
   const [sponsorId, setSponsorId] = useState<string | null>(null);
   const [sponsorName, setSponsorName] = useState("");
   const [tierLabel, setTierLabel] = useState("");
@@ -125,6 +135,14 @@ export function OpsClient({
   const [sponsorTxId, setSponsorTxId] = useState("");
 
   const metrics = useMemo(() => computeOpsMetrics(overview), [overview]);
+  const venues = useMemo(() => overview.venues ?? [], [overview.venues]);
+  const stakeholders = useMemo(() => overview.stakeholders ?? [], [overview.stakeholders]);
+  const assistanceSessions = useMemo(() => overview.assistance_sessions ?? [], [overview.assistance_sessions]);
+
+  const anomalies = useMemo(
+    () => countOpsAnomalies(venues, stakeholders),
+    [venues, stakeholders],
+  );
 
   const permitCountsByStage = useMemo(() => {
     const counts: Record<PermitStage, number> = {
@@ -219,6 +237,16 @@ export function OpsClient({
       setHandoffLoading(false);
     };
   }, [tab, canExport, handoff, handoffError, workspaceId]);
+
+  function handleSelectAnomaly(next: OpsAnomalyFilter) {
+    if (anomalyFilter === next) {
+      setAnomalyFilter("NONE");
+      return;
+    }
+    setAnomalyFilter(next);
+    const target = tabForOpsAnomaly(next);
+    if (target) setTab(target);
+  }
 
   async function reloadData(includeHandoff = false): Promise<{ opsOk: boolean; handoffOk: boolean }> {
     if (includeHandoff && canExport) {
@@ -320,6 +348,11 @@ export function OpsClient({
     setFordaNote("");
   }
 
+  function startCreateForda() {
+    resetFordaForm();
+    setFordaDrawerOpen(true);
+  }
+
   function startEditForda(item: FordaRegion) {
     setFordaId(item.id);
     setRegionName(item.region_name);
@@ -331,7 +364,7 @@ export function OpsClient({
     setSubsidyStatus(item.subsidy_status);
     setFordaDriveUrl(item.drive_url ?? "");
     setFordaNote(item.note ?? "");
-    setFordaFormOpen(true);
+    setFordaDrawerOpen(true);
   }
 
   async function handleFordaSubmit(e: React.FormEvent) {
@@ -360,7 +393,7 @@ export function OpsClient({
     );
     if (ok) {
       resetFordaForm();
-      setFordaFormOpen(false);
+      setFordaDrawerOpen(false);
     }
   }
 
@@ -376,6 +409,11 @@ export function OpsClient({
     setPermitNote("");
   }
 
+  function startCreatePermit() {
+    resetPermitForm();
+    setPermitDrawerOpen(true);
+  }
+
   function startEditPermit(item: PermitItem) {
     setPermitId(item.id);
     setPermitSubEventId(item.sub_event_id ?? "");
@@ -386,7 +424,7 @@ export function OpsClient({
     setPermitTargetDate(item.target_date ?? "");
     setPermitDocUrl(item.doc_url ?? "");
     setPermitNote(item.note ?? "");
-    setPermitFormOpen(true);
+    setPermitDrawerOpen(true);
   }
 
   async function handlePermitSubmit(e: React.FormEvent) {
@@ -414,7 +452,7 @@ export function OpsClient({
     );
     if (ok) {
       resetPermitForm();
-      setPermitFormOpen(false);
+      setPermitDrawerOpen(false);
     }
   }
 
@@ -431,6 +469,11 @@ export function OpsClient({
     setSponsorTxId("");
   }
 
+  function startCreateSponsor() {
+    resetSponsorForm();
+    setSponsorDrawerOpen(true);
+  }
+
   function startEditSponsor(item: SponsorDeliverable) {
     setSponsorId(item.id);
     setSponsorName(item.sponsor_name);
@@ -442,7 +485,7 @@ export function OpsClient({
     setProofUrl(item.proof_url ?? "");
     setSponsorNote(item.note ?? "");
     setSponsorTxId(item.transaction_id ?? "");
-    setSponsorFormOpen(true);
+    setSponsorDrawerOpen(true);
   }
 
   async function handleSponsorSubmit(e: React.FormEvent) {
@@ -471,7 +514,7 @@ export function OpsClient({
     );
     if (ok) {
       resetSponsorForm();
-      setSponsorFormOpen(false);
+      setSponsorDrawerOpen(false);
     }
   }
 
@@ -500,138 +543,87 @@ export function OpsClient({
       await navigator.clipboard.writeText(handoffMarkdown);
       setNotice({ kind: "success", text: "Ringkasan Markdown Paket Estafet disalin ke clipboard." });
     } catch {
-      setNotice({ kind: "error", text: "Clipboard tidak tersedia di browser ini. Gunakan tombol Unduh .md." });
+      setNotice({ kind: "error", text: "Clipboard tidak tersedia di browser ini. Gunakan opsi Unduh .md." });
     }
   }
 
-  const venues = useMemo(() => overview.venues ?? [], [overview.venues]);
-  const stakeholders = useMemo(() => overview.stakeholders ?? [], [overview.stakeholders]);
-  const assistanceSessions = useMemo(() => overview.assistance_sessions ?? [], [overview.assistance_sessions]);
-  const fixedVenuesCount = useMemo(
-    () => venues.filter((v) => v.survey_status === "FIKSASI").length,
-    [venues],
-  );
-  const completedAssistCount = useMemo(
-    () => assistanceSessions.filter((a) => a.status === "SELESAI" && a.quorum_met).length,
-    [assistanceSessions],
-  );
+  const showAnomalyBar = tab === "ruangan" || tab === "asistensi";
 
   return (
     <div className="ops-shell">
-      <div role="tablist" aria-label="Modul koordinasi" className="overview-strip ops-kpi-tabs stagger-children">
-        <button
-          id="ops-tab-forda"
-          type="button"
-          role="tab"
-          aria-selected={tab === "forda"}
-          aria-controls="ops-panel-forda"
-          data-tone="event"
-          className="overview-stat ops-kpi-btn"
-          onClick={() => setTab("forda")}
-        >
-          <div className="stat-head-row">
-            <span className="overview-stat-label">Forda &amp; Regional</span>
-            <span className="ops-tab-count">{overview.forda.length}</span>
-          </div>
-          <strong className="overview-stat-value">{metrics.fordaReady}/{metrics.fordaTotal} siap</strong>
-          <span className="overview-stat-hint">
-            {metrics.fordaConfirmedParticipants.toLocaleString("id-ID")} / {metrics.fordaTargetParticipants.toLocaleString("id-ID")} peserta
-          </span>
-        </button>
+      {/* 5 Tab Terstruktur Koordinasi Ops */}
+      <TabStrip<OpsTab>
+        ariaLabel="Modul koordinasi"
+        activeId={tab}
+        onChange={(next) => {
+          setTab(next);
+          if (next !== "ruangan" && anomalyFilter === "NEEDS_AV") {
+            setAnomalyFilter("NONE");
+          }
+          if (next !== "asistensi" && (anomalyFilter === "OVER_QUOTA" || anomalyFilter === "NEEDS_ESCALATION")) {
+            setAnomalyFilter("NONE");
+          }
+        }}
+        tabs={[
+          { id: "forda", label: "Peta Forda", badge: overview.forda.length },
+          {
+            id: "ruangan",
+            label: "Ruangan & AV (LTE×SFS)",
+            badge: venues.length,
+            urgent: anomalies.needsAvCount > 0,
+          },
+          {
+            id: "asistensi",
+            label: "Stakeholder & Asistensi",
+            badge: stakeholders.length + assistanceSessions.length,
+            urgent: anomalies.overQuotaCount + anomalies.needsEscalationCount > 0,
+          },
+          {
+            id: "sponsor",
+            label: "Perizinan & Sponsor",
+            badge: overview.permits.length + overview.sponsors.length,
+          },
+          {
+            id: "estafet",
+            label: "Estafet 2029",
+            badge: `${metrics.readinessPercent}%`,
+          },
+        ]}
+      />
 
-        <button
-          id="ops-tab-perizinan"
-          type="button"
-          role="tab"
-          aria-selected={tab === "perizinan"}
-          aria-controls="ops-panel-perizinan"
-          data-tone="docs"
-          className="overview-stat ops-kpi-btn"
-          onClick={() => setTab("perizinan")}
-        >
-          <div className="stat-head-row">
-            <span className="overview-stat-label">Perizinan 39 HMD</span>
-            <span className="ops-tab-count">{overview.permits.length}</span>
-          </div>
-          <strong className="overview-stat-value">{metrics.permitsIssued}/{metrics.permitsTotal} terbit</strong>
-          <span className="overview-stat-hint">
-            {metrics.permitsInProgress} surat masih berproses
-          </span>
-        </button>
-
-        <button
-          id="ops-tab-ruangan"
-          type="button"
-          role="tab"
-          aria-selected={tab === "ruangan"}
-          aria-controls="ops-panel-ruangan"
-          data-tone="event"
-          className="overview-stat ops-kpi-btn"
-          onClick={() => setTab("ruangan")}
-        >
-          <div className="stat-head-row">
-            <span className="overview-stat-label">Ruangan &amp; Lab</span>
-            <span className="ops-tab-count">{venues.length}</span>
-          </div>
-          <strong className="overview-stat-value">{fixedVenuesCount}/{venues.length} fiksasi</strong>
-          <span className="overview-stat-hint">Matriks 39 departemen &amp; SOP lab</span>
-        </button>
-
-        <button
-          id="ops-tab-asistensi"
-          type="button"
-          role="tab"
-          aria-selected={tab === "asistensi"}
-          aria-controls="ops-panel-asistensi"
-          data-tone="docs"
-          className="overview-stat ops-kpi-btn"
-          onClick={() => setTab("asistensi")}
-        >
-          <div className="stat-head-row">
-            <span className="overview-stat-label">Asistensi &amp; Stakeholder</span>
-            <span className="ops-tab-count">{assistanceSessions.length}</span>
-          </div>
-          <strong className="overview-stat-value">{completedAssistCount}/{assistanceSessions.length} kuorum</strong>
-          <span className="overview-stat-hint">{stakeholders.length} stakeholder terdaftar</span>
-        </button>
-
-        <button
-          id="ops-tab-sponsor"
-          type="button"
-          role="tab"
-          aria-selected={tab === "sponsor"}
-          aria-controls="ops-panel-sponsor"
-          data-tone="finance"
-          className="overview-stat ops-kpi-btn"
-          onClick={() => setTab("sponsor")}
-        >
-          <div className="stat-head-row">
-            <span className="overview-stat-label">Deliverables Sponsor</span>
-            <span className="ops-tab-count">{overview.sponsors.length}</span>
-          </div>
-          <strong className="overview-stat-value">{metrics.sponsorsDone}/{metrics.sponsorsTotal} selesai</strong>
-          <span className="overview-stat-hint">Kewajiban lintas divisi</span>
-        </button>
-
-        <button
-          id="ops-tab-estafet"
-          type="button"
-          role="tab"
-          aria-selected={tab === "estafet"}
-          aria-controls="ops-panel-estafet"
-          data-tone="ops"
-          className="overview-stat ops-kpi-btn"
-          onClick={() => setTab("estafet")}
-        >
-          <div className="stat-head-row">
-            <span className="overview-stat-label">Paket Estafet 2029</span>
-          </div>
-          <strong className="overview-stat-value">{metrics.readinessPercent}% tuntas</strong>
-          <span className="overview-stat-hint">
-            {canExport ? "Unduh arsip .md & .json →" : "Khusus Kasubdiv/Wakasubdiv ke atas"}
-          </span>
-        </button>
-      </div>
+      {/* 3 Chip Filter Anomali Cepat di atas tab Ruangan & Stakeholder */}
+      {showAnomalyBar && (
+        <div className="ops-anomaly-bar" role="group" aria-label="Filter anomali cepat ruangan dan stakeholder">
+          <span className="ops-anomaly-label">Radar Anomali:</span>
+          <button
+            type="button"
+            className={`ops-anomaly-chip ${anomalyFilter === "NEEDS_AV" ? "ops-anomaly-chip-active" : ""}`}
+            data-alert={anomalies.needsAvCount > 0 ? "true" : "false"}
+            onClick={() => handleSelectAnomaly("NEEDS_AV")}
+          >
+            <span>Belum Cek AV</span>
+            <strong>{anomalies.needsAvCount}</strong>
+          </button>
+          <button
+            type="button"
+            className={`ops-anomaly-chip ${anomalyFilter === "OVER_QUOTA" ? "ops-anomaly-chip-active" : ""}`}
+            data-alert={anomalies.overQuotaCount > 0 ? "true" : "false"}
+            onClick={() => handleSelectAnomaly("OVER_QUOTA")}
+          >
+            <span>Over-Quota</span>
+            <strong>{anomalies.overQuotaCount}</strong>
+          </button>
+          <button
+            type="button"
+            className={`ops-anomaly-chip ${anomalyFilter === "NEEDS_ESCALATION" ? "ops-anomaly-chip-active" : ""}`}
+            data-alert={anomalies.needsEscalationCount > 0 ? "true" : "false"}
+            onClick={() => handleSelectAnomaly("NEEDS_ESCALATION")}
+          >
+            <span>Perlu Eskalasi Internal</span>
+            <strong>{anomalies.needsEscalationCount}</strong>
+          </button>
+        </div>
+      )}
 
       {notice && (
         <p
@@ -642,106 +634,24 @@ export function OpsClient({
         </p>
       )}
 
-      {/* TAB 1: FORDA & REGIONAL */}
+      {/* TAB 1: PETA FORDA (DEFAULT) */}
       {tab === "forda" && (
-        <section id="ops-panel-forda" role="tabpanel" aria-labelledby="ops-tab-forda" className="ops-panel">
+        <section id="ops-panel-forda" role="tabpanel" className="ops-panel">
           <div className="ops-panel-head">
             <div>
-              <h2>Forda &amp; Regional Readiness</h2>
+              <h2>Peta Forda &amp; Kesiapan Regional</h2>
               <p className="field-hint">
-                Pantau izin sekolah, target vs peserta terkonfirmasi, subsidi dana, dan folder Google Drive setiap daerah (Welcome / TOSN × Forda).
+                {metrics.fordaReady}/{metrics.fordaTotal} daerah izin siap ·{" "}
+                {metrics.fordaConfirmedParticipants.toLocaleString("id-ID")} /{" "}
+                {metrics.fordaTargetParticipants.toLocaleString("id-ID")} peserta terkonfirmasi.
               </p>
             </div>
             {canWrite && (
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  if (fordaFormOpen && fordaId) resetFordaForm();
-                  setFordaFormOpen((open) => !open);
-                }}
-              >
-                {fordaFormOpen ? "Tutup formulir" : "+ Tambah Forda"}
+              <button type="button" className="primary" onClick={startCreateForda}>
+                + Tambah Forda
               </button>
             )}
           </div>
-
-          {canWrite && fordaFormOpen && (
-            <form className="ops-form" onSubmit={handleFordaSubmit}>
-              <h3>{fordaId ? "Perbarui data Forda" : "Tambah Forda / daerah"}</h3>
-              <div className="ops-form-grid">
-                <div className="field">
-                  <label htmlFor="forda-region">Nama Forda / daerah</label>
-                  <input id="forda-region" required maxLength={120} value={regionName} onChange={(e) => setRegionName(e.target.value)} placeholder="Mis. Forda Malang Raya" />
-                </div>
-                <div className="field">
-                  <label htmlFor="forda-province">Wilayah / Korwil Peta Indonesia (opsional)</label>
-                  <select
-                    id="forda-province"
-                    value={provinceCode}
-                    onChange={(e) => setProvinceCode(e.target.value)}
-                  >
-                    <option value="">Otomatis deteksi dari nama daerah</option>
-                    {INDONESIA_ZONES.map((zone) => (
-                      <option key={zone.code} value={zone.code}>
-                        {zone.label} ({zone.code})
-                      </option>
-                    ))}
-                  </select>
-                  {!provinceCode && regionName.trim() && (
-                    <span className="field-hint">
-                      Deteksi peta:{" "}
-                      {autoDetectedZone ? autoDetectedZone.label : "Belum terdeteksi — pilih korwil manual bila perlu"}
-                    </span>
-                  )}
-                </div>
-                <div className="field">
-                  <label htmlFor="forda-coord">Koordinator / PIC daerah</label>
-                  <input id="forda-coord" required maxLength={120} value={coordinator} onChange={(e) => setCoordinator(e.target.value)} placeholder="Nama PIC Forda" />
-                </div>
-                <div className="field">
-                  <label htmlFor="forda-permit">Status izin sekolah</label>
-                  <select id="forda-permit" value={schoolPermit} onChange={(e) => setSchoolPermit(e.target.value as FordaPermitStatus)}>
-                    {fordaPermitOrder.map((st) => (
-                      <option key={st} value={st}>{fordaPermitLabels[st]}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="forda-subsidy">Status subsidi / bagi hasil</label>
-                  <select id="forda-subsidy" value={subsidyStatus} onChange={(e) => setSubsidyStatus(e.target.value as SubsidyStatus)}>
-                    {subsidyOrder.map((st) => (
-                      <option key={st} value={st}>{subsidyLabels[st]}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="forda-target">Target peserta</label>
-                  <input id="forda-target" type="number" min={0} max={100000} value={targetParticipants} onChange={(e) => setTargetParticipants(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="forda-confirmed">Peserta terkonfirmasi</label>
-                  <input id="forda-confirmed" type="number" min={0} max={100000} value={confirmedParticipants} onChange={(e) => setConfirmedParticipants(e.target.value)} />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="forda-drive">Tautan folder Google Drive daerah (opsional)</label>
-                <input id="forda-drive" type="url" maxLength={500} value={fordaDriveUrl} onChange={(e) => setFordaDriveUrl(e.target.value)} placeholder="https://drive.google.com/drive/folders/..." />
-              </div>
-              <div className="field">
-                <label htmlFor="forda-note">Catatan lapangan / kendala (opsional)</label>
-                <input id="forda-note" maxLength={500} value={fordaNote} onChange={(e) => setFordaNote(e.target.value)} placeholder="Mis. Menunggu surat balasan SMAN 1" />
-              </div>
-              <div className="ops-form-actions">
-                <button type="submit" className="primary" disabled={busyKey !== null}>
-                  {busyKey === "forda-submit" ? "Menyimpan..." : fordaId ? "Simpan perubahan" : "Simpan Forda"}
-                </button>
-                <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetFordaForm(); setFordaFormOpen(false); }}>
-                  Batal
-                </button>
-              </div>
-            </form>
-          )}
 
           <IndonesiaFordaMap
             regions={overview.forda}
@@ -770,15 +680,18 @@ export function OpsClient({
           )}
 
           {overview.forda.length === 0 ? (
-            <div className="ops-empty">
-              <strong>Belum ada data Forda / daerah tercatat</strong>
-              <p className="field-hint">Mulai catat daftar Forum Daerah untuk memantau izin sekolah, pendaftar tryout, dan status subsidi secara terpusat.</p>
-              {canWrite && !fordaFormOpen && (
-                <button type="button" className="secondary" onClick={() => setFordaFormOpen(true)}>
-                  Tambah Forda pertama
-                </button>
-              )}
-            </div>
+            <EmptyState
+              icon="map"
+              title="Belum ada data Forda / daerah tercatat"
+              description="Catat daftar Forum Daerah untuk memantau izin sekolah, pendaftar tryout, dan status subsidi secara terpusat."
+              action={
+                canWrite ? (
+                  <button type="button" className="primary" onClick={startCreateForda}>
+                    + Tambah Forda Pertama
+                  </button>
+                ) : undefined
+              }
+            />
           ) : (
             <ul className="ops-list">
               {visibleForda.map((item) => {
@@ -897,26 +810,201 @@ export function OpsClient({
         </section>
       )}
 
-      {/* TAB 2: PERIZINAN 39 HMD & GEDUNG */}
-      {tab === "perizinan" && (
-        <section id="ops-panel-perizinan" role="tabpanel" aria-labelledby="ops-tab-perizinan" className="ops-panel">
+      {/* TAB 2: RUANGAN & AV (LTE×SFS) */}
+      {tab === "ruangan" && (
+        <VenueAllocationsPanel
+          venues={venues}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          busyKey={busyKey}
+          saveEntity={saveEntity}
+          onError={(msg) => setNotice({ kind: "error", text: msg })}
+          externalNeedsAvOnly={anomalyFilter === "NEEDS_AV"}
+          onClearExternalAnomaly={() => setAnomalyFilter("NONE")}
+        />
+      )}
+
+      {/* TAB 3: STAKEHOLDER & ASISTENSI */}
+      {tab === "asistensi" && (
+        <AssistanceStakeholdersPanel
+          stakeholders={stakeholders}
+          sessions={assistanceSessions}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          busyKey={busyKey}
+          saveEntity={saveEntity}
+          onError={(msg) => setNotice({ kind: "error", text: msg })}
+          externalStakeholderFilter={
+            anomalyFilter === "OVER_QUOTA"
+              ? "OVER_QUOTA"
+              : anomalyFilter === "NEEDS_ESCALATION"
+                ? "ESCALATION"
+                : "ALL"
+          }
+          onClearExternalAnomaly={() => setAnomalyFilter("NONE")}
+        />
+      )}
+
+      {/* TAB 4: PERIZINAN 39 HMD & DELIVERABLES SPONSOR */}
+      {tab === "sponsor" && (
+        <section id="ops-panel-sponsor" role="tabpanel" className="ops-panel">
+          {/* Sub-bagian A: Deliverables Sponsorship */}
           <div className="ops-panel-head">
             <div>
-              <h2>Tracker Perizinan 39 HMD &amp; Gedung</h2>
+              <h2>Deliverables Sponsorship ({metrics.sponsorsDone}/{metrics.sponsorsTotal} selesai)</h2>
+              <p className="field-hint">
+                Pastikan seluruh janji MoU sponsor (logo backdrop, unggahan Medfo, ad-libs MC, booth) tereksekusi dengan bukti Drive/Canva.
+              </p>
+            </div>
+            {canWrite && (
+              <button type="button" className="primary" onClick={startCreateSponsor}>
+                + Tambah Kewajiban Sponsor
+              </button>
+            )}
+          </div>
+
+          <div className="ops-filters" role="group" aria-label="Filter status deliverables">
+            <button
+              type="button"
+              className={sponsorFilter === "ALL" ? "ops-filter ops-filter-active" : "ops-filter"}
+              onClick={() => setSponsorFilter("ALL")}
+            >
+              Semua ({overview.sponsors.length})
+            </button>
+            {deliverableStatusOrder.map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={sponsorFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
+                onClick={() => setSponsorFilter(st)}
+              >
+                {deliverableStatusLabels[st]} ({sponsorCountsByStatus[st]})
+              </button>
+            ))}
+          </div>
+
+          {filteredSponsors.length === 0 ? (
+            <EmptyState
+              icon="check"
+              title={overview.sponsors.length === 0 ? "Belum ada deliverables sponsor tercatat" : "Tidak ada item pada status ini"}
+              description="Catat setiap kewajiban MoU sponsor agar tim Sponsorship, Medfo, Acara, dan Perkap melihat daftar eksekusi yang sama."
+              action={
+                canWrite ? (
+                  <button type="button" className="secondary" onClick={startCreateSponsor}>
+                    + Tambah Kewajiban Sponsor
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <ul className="ops-list">
+              {filteredSponsors.map((item) => {
+                const nextStatus = getNextDeliverableStatus(item.status);
+                return (
+                  <li key={item.id} className="ops-card">
+                    <div className="ops-card-head">
+                      <div>
+                        <div className="ops-title-row">
+                          <h3>{item.sponsor_name}</h3>
+                          {item.tier_label && <span className="ops-pill ops-pill-neutral">{item.tier_label}</span>}
+                        </div>
+                        <p className="ops-subtitle">{item.obligation}</p>
+                        <p className="field-hint">
+                          PIC: {item.pic_name}
+                          {item.due_date ? ` · Tenggat ${item.due_date}` : ""}
+                        </p>
+                      </div>
+                      <span className={`ops-pill ops-pill-deliv-${item.status.toLowerCase()}`}>
+                        {deliverableStatusLabels[item.status]}
+                      </span>
+                    </div>
+
+                    {item.has_linked_transaction && (
+                      <p className="ops-tx-chip">
+                        {canExport && item.transaction_note
+                          ? `Kas terhubung: ${item.transaction_note}${item.transaction_amount ? ` (${formatRupiah(item.transaction_amount)})` : ""}${item.transaction_status ? ` · ${item.transaction_status}` : ""}`
+                          : "Terhubung ke catatan pemasukan kas"}
+                      </p>
+                    )}
+
+                    {item.note && <p className="ops-note">{item.note}</p>}
+
+                    <div className="ops-card-foot">
+                      <div className="ops-links">
+                        {item.proof_url && (
+                          <a className="workspace-link" href={item.proof_url} target="_blank" rel="noreferrer">
+                            Lihat bukti ↗
+                          </a>
+                        )}
+                      </div>
+                      <div className="ops-actions">
+                        {canWrite && nextStatus && (
+                          <button
+                            type="button"
+                            className="secondary ops-btn-sm"
+                            disabled={busyKey !== null}
+                            onClick={() =>
+                              saveEntity(
+                                "SPONSOR",
+                                {
+                                  action: "SAVE",
+                                  id: item.id,
+                                  sponsor_name: item.sponsor_name,
+                                  tier_label: item.tier_label,
+                                  obligation: item.obligation,
+                                  pic_name: item.pic_name,
+                                  due_date: item.due_date,
+                                  status: nextStatus,
+                                  proof_url: item.proof_url,
+                                  note: item.note,
+                                  transaction_id: canExport ? item.transaction_id ?? null : null,
+                                },
+                                `sp-next-${item.id}`,
+                                `Status ${item.sponsor_name} diubah ke ${deliverableStatusLabels[nextStatus]}.`,
+                              )
+                            }
+                          >
+                            Ubah ke {deliverableStatusLabels[nextStatus]} →
+                          </button>
+                        )}
+                        {canWrite && (
+                          <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditSponsor(item)}>
+                            Ubah
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="plain-button team-danger ops-btn-sm"
+                            disabled={busyKey !== null}
+                            onClick={() =>
+                              saveEntity("SPONSOR", { action: "DELETE", id: item.id }, `sp-del-${item.id}`, `Item ${item.sponsor_name} dihapus.`)
+                            }
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {/* Sub-bagian B: Tracker Perizinan 39 HMD & Gedung */}
+          <div className="ops-divider" />
+
+          <div className="ops-panel-head">
+            <div>
+              <h3>Tracker Perizinan 39 HMD &amp; Gedung ({metrics.permitsIssued}/{metrics.permitsTotal} terbit)</h3>
               <p className="field-hint">
                 Lacak alur surat lintas Kestari–Perkap–Departemen dari Draf, Paraf PO, Dirmawa ITS, Dekanat/HMD hingga Izin Terbit.
               </p>
             </div>
             {canWrite && (
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  if (permitFormOpen && permitId) resetPermitForm();
-                  setPermitFormOpen((open) => !open);
-                }}
-              >
-                {permitFormOpen ? "Tutup formulir" : "+ Tambah surat izin"}
+              <button type="button" className="secondary" onClick={startCreatePermit}>
+                + Tambah Surat Izin
               </button>
             )}
           </div>
@@ -941,73 +1029,19 @@ export function OpsClient({
             ))}
           </div>
 
-          {canWrite && permitFormOpen && (
-            <form className="ops-form" onSubmit={handlePermitSubmit}>
-              <h3>{permitId ? "Perbarui surat perizinan" : "Tambah surat perizinan baru"}</h3>
-              <div className="ops-form-grid">
-                <div className="field">
-                  <label htmlFor="permit-unit">Unit / HMD / Departemen / Gedung</label>
-                  <input id="permit-unit" required maxLength={120} value={unitName} onChange={(e) => setUnitName(e.target.value)} placeholder="Mis. Teknik Informatika (HMTC) / Tower 2" />
-                </div>
-                <div className="field">
-                  <label htmlFor="permit-title">Perihal surat</label>
-                  <input id="permit-title" required maxLength={160} value={permitTitle} onChange={(e) => setPermitTitle(e.target.value)} placeholder="Mis. Peminjaman ruang & lab Open Campus" />
-                </div>
-                <div className="field">
-                  <label htmlFor="permit-pic">PIC Kestari / Perkap</label>
-                  <input id="permit-pic" required maxLength={120} value={permitPic} onChange={(e) => setPermitPic(e.target.value)} placeholder="Nama PIC pengawal surat" />
-                </div>
-                <div className="field">
-                  <label htmlFor="permit-sub-event">Sub-event terkait (opsional)</label>
-                  <select id="permit-sub-event" value={permitSubEventId} onChange={(e) => setPermitSubEventId(e.target.value)}>
-                    <option value="">Umum / seluruh workspace</option>
-                    {overview.sub_events.map((ev) => (
-                      <option key={ev.id} value={ev.id}>{ev.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="permit-stage">Tahap surat saat ini</label>
-                  <select id="permit-stage" value={permitStage} onChange={(e) => setPermitStage(e.target.value as PermitStage)}>
-                    {permitStageOrder.map((st) => (
-                      <option key={st} value={st}>{permitStageLabels[st]}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="permit-date">Target terbit (opsional)</label>
-                  <input id="permit-date" type="date" value={permitTargetDate} onChange={(e) => setPermitTargetDate(e.target.value)} />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="permit-doc">Tautan draf/scan Google Drive atau Docs (opsional)</label>
-                <input id="permit-doc" type="url" maxLength={500} value={permitDocUrl} onChange={(e) => setPermitDocUrl(e.target.value)} placeholder="https://docs.google.com/document/d/..." />
-              </div>
-              <div className="field">
-                <label htmlFor="permit-note">Catatan disposisi (opsional)</label>
-                <input id="permit-note" maxLength={500} value={permitNote} onChange={(e) => setPermitNote(e.target.value)} placeholder="Mis. Menunggu tanda tangan Wakil Dekan" />
-              </div>
-              <div className="ops-form-actions">
-                <button type="submit" className="primary" disabled={busyKey !== null}>
-                  {busyKey === "permit-submit" ? "Menyimpan..." : permitId ? "Simpan perubahan" : "Simpan perizinan"}
-                </button>
-                <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetPermitForm(); setPermitFormOpen(false); }}>
-                  Batal
-                </button>
-              </div>
-            </form>
-          )}
-
           {filteredPermits.length === 0 ? (
-            <div className="ops-empty">
-              <strong>{overview.permits.length === 0 ? "Belum ada surat perizinan tercatat" : "Tidak ada surat pada tahap ini"}</strong>
-              <p className="field-hint">Pantau perizinan 39 departemen/HMD, gedung kuliah, dan Dirmawa ITS agar tidak ada surat yang terlewat menjelang Hari-H.</p>
-              {canWrite && !permitFormOpen && (
-                <button type="button" className="secondary" onClick={() => setPermitFormOpen(true)}>
-                  Tambah surat perizinan
-                </button>
-              )}
-            </div>
+            <EmptyState
+              icon="document"
+              title={overview.permits.length === 0 ? "Belum ada surat perizinan tercatat" : "Tidak ada surat pada tahap ini"}
+              description="Pantau perizinan 39 departemen/HMD, gedung kuliah, dan Dirmawa ITS agar tidak ada surat terlewat menjelang Hari-H."
+              action={
+                canWrite ? (
+                  <button type="button" className="secondary" onClick={startCreatePermit}>
+                    + Tambah Surat Perizinan
+                  </button>
+                ) : undefined
+              }
+            />
           ) : (
             <ul className="ops-list">
               {filteredPermits.map((item) => {
@@ -1132,277 +1166,67 @@ export function OpsClient({
         </section>
       )}
 
-      {/* TAB 2B: MATRIKS RUANGAN & LAB 39 DEPARTEMEN */}
-      {tab === "ruangan" && (
-        <VenueAllocationsPanel
-          venues={venues}
-          canWrite={canWrite}
-          canDelete={canDelete}
-          busyKey={busyKey}
-          saveEntity={saveEntity}
-          onError={(msg) => setNotice({ kind: "error", text: msg })}
-        />
-      )}
-
-      {/* TAB 2C: ASISTENSI HMD/BEM-F & DIREKTORI STAKEHOLDER */}
-      {tab === "asistensi" && (
-        <AssistanceStakeholdersPanel
-          stakeholders={stakeholders}
-          sessions={assistanceSessions}
-          canWrite={canWrite}
-          canDelete={canDelete}
-          busyKey={busyKey}
-          saveEntity={saveEntity}
-          onError={(msg) => setNotice({ kind: "error", text: msg })}
-        />
-      )}
-
-      {/* TAB 3: DELIVERABLES SPONSOR */}
-      {tab === "sponsor" && (
-        <section id="ops-panel-sponsor" role="tabpanel" aria-labelledby="ops-tab-sponsor" className="ops-panel">
-          <div className="ops-panel-head">
-            <div>
-              <h2>Deliverables Sponsorship</h2>
-              <p className="field-hint">
-                Pastikan seluruh janji MoU sponsor (logo backdrop, unggahan Medfo, ad-libs MC, booth) tereksekusi dengan bukti Drive/Canva.
-              </p>
-            </div>
-            {canWrite && (
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  if (sponsorFormOpen && sponsorId) resetSponsorForm();
-                  setSponsorFormOpen((open) => !open);
-                }}
-              >
-                {sponsorFormOpen ? "Tutup formulir" : "+ Tambah kewajiban"}
-              </button>
-            )}
-          </div>
-
-          <div className="ops-filters" role="group" aria-label="Filter status deliverables">
-            <button
-              type="button"
-              className={sponsorFilter === "ALL" ? "ops-filter ops-filter-active" : "ops-filter"}
-              onClick={() => setSponsorFilter("ALL")}
-            >
-              Semua ({overview.sponsors.length})
-            </button>
-            {deliverableStatusOrder.map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={sponsorFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
-                onClick={() => setSponsorFilter(st)}
-              >
-                {deliverableStatusLabels[st]} ({sponsorCountsByStatus[st]})
-              </button>
-            ))}
-          </div>
-
-          {canWrite && sponsorFormOpen && (
-            <form className="ops-form" onSubmit={handleSponsorSubmit}>
-              <h3>{sponsorId ? "Perbarui deliverables sponsor" : "Tambah kewajiban sponsor"}</h3>
-              <div className="ops-form-grid">
-                <div className="field">
-                  <label htmlFor="sp-name">Nama sponsor / mitra</label>
-                  <input id="sp-name" required maxLength={120} value={sponsorName} onChange={(e) => setSponsorName(e.target.value)} placeholder="Mis. PT Telkom Indonesia" />
-                </div>
-                <div className="field">
-                  <label htmlFor="sp-tier">Paket / tier (opsional)</label>
-                  <input id="sp-tier" maxLength={80} value={tierLabel} onChange={(e) => setTierLabel(e.target.value)} placeholder="Mis. Platinum · Media Partner" />
-                </div>
-                <div className="field">
-                  <label htmlFor="sp-pic">PIC pelaksana (Sponsorship / Medfo / Acara)</label>
-                  <input id="sp-pic" required maxLength={120} value={sponsorPic} onChange={(e) => setSponsorPic(e.target.value)} placeholder="Nama PIC" />
-                </div>
-                <div className="field">
-                  <label htmlFor="sp-due">Tenggat (opsional)</label>
-                  <input id="sp-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="sp-status">Status eksekusi</label>
-                  <select id="sp-status" value={sponsorStatus} onChange={(e) => setSponsorStatus(e.target.value as DeliverableStatus)}>
-                    {deliverableStatusOrder.map((st) => (
-                      <option key={st} value={st}>{deliverableStatusLabels[st]}</option>
-                    ))}
-                  </select>
-                </div>
-                {canWrite && canExport && (overview.sponsor_incomes?.length ?? 0) > 0 && (
-                  <div className="field">
-                    <label htmlFor="sp-tx">Tautan pemasukan kas (opsional)</label>
-                    <select id="sp-tx" value={sponsorTxId} onChange={(e) => setSponsorTxId(e.target.value)}>
-                      <option value="">Tidak ditautkan ke kas</option>
-                      {(overview.sponsor_incomes ?? []).map((tx) => (
-                        <option key={tx.id} value={tx.id}>
-                          {tx.day} · {tx.note} ({formatRupiah(tx.amount)} · {tx.status})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-              <div className="field">
-                <label htmlFor="sp-obligation">Item kewajiban / deliverables</label>
-                <input id="sp-obligation" required maxLength={200} value={obligation} onChange={(e) => setObligation(e.target.value)} placeholder="Mis. Logo XL di backdrop utama + 3× ad-libs MC + 2× IG Story" />
-              </div>
-              <div className="field">
-                <label htmlFor="sp-proof">Tautan bukti eksekusi Google Drive / Canva (opsional)</label>
-                <input id="sp-proof" type="url" maxLength={500} value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder="https://drive.google.com/... atau https://www.canva.com/..." />
-              </div>
-              <div className="field">
-                <label htmlFor="sp-note">Catatan MoU (opsional)</label>
-                <input id="sp-note" maxLength={500} value={sponsorNote} onChange={(e) => setSponsorNote(e.target.value)} placeholder="Mis. Logo harus versi warna putih di latar gelap" />
-              </div>
-              <div className="ops-form-actions">
-                <button type="submit" className="primary" disabled={busyKey !== null}>
-                  {busyKey === "sponsor-submit" ? "Menyimpan..." : sponsorId ? "Simpan perubahan" : "Simpan kewajiban"}
-                </button>
-                <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetSponsorForm(); setSponsorFormOpen(false); }}>
-                  Batal
-                </button>
-              </div>
-            </form>
-          )}
-
-          {filteredSponsors.length === 0 ? (
-            <div className="ops-empty">
-              <strong>{overview.sponsors.length === 0 ? "Belum ada deliverables sponsor tercatat" : "Tidak ada item pada status ini"}</strong>
-              <p className="field-hint">Catat setiap kewajiban MoU sponsor agar tim Sponsorship, Medfo, Acara, dan Perkap melihat daftar eksekusi yang sama.</p>
-              {canWrite && !sponsorFormOpen && (
-                <button type="button" className="secondary" onClick={() => setSponsorFormOpen(true)}>
-                  Tambah kewajiban pertama
-                </button>
-              )}
-            </div>
-          ) : (
-            <ul className="ops-list">
-              {filteredSponsors.map((item) => {
-                const nextStatus = getNextDeliverableStatus(item.status);
-                return (
-                  <li key={item.id} className="ops-card">
-                    <div className="ops-card-head">
-                      <div>
-                        <div className="ops-title-row">
-                          <h3>{item.sponsor_name}</h3>
-                          {item.tier_label && <span className="ops-pill ops-pill-neutral">{item.tier_label}</span>}
-                        </div>
-                        <p className="ops-subtitle">{item.obligation}</p>
-                        <p className="field-hint">
-                          PIC: {item.pic_name}
-                          {item.due_date ? ` · Tenggat ${item.due_date}` : ""}
-                        </p>
-                      </div>
-                      <span className={`ops-pill ops-pill-deliv-${item.status.toLowerCase()}`}>
-                        {deliverableStatusLabels[item.status]}
-                      </span>
-                    </div>
-
-                    {item.has_linked_transaction && (
-                      <p className="ops-tx-chip">
-                        {canExport && item.transaction_note
-                          ? `Kas terhubung: ${item.transaction_note}${item.transaction_amount ? ` (${formatRupiah(item.transaction_amount)})` : ""}${item.transaction_status ? ` · ${item.transaction_status}` : ""}`
-                          : "Terhubung ke catatan pemasukan kas"}
-                      </p>
-                    )}
-
-                    {item.note && <p className="ops-note">{item.note}</p>}
-
-                    <div className="ops-card-foot">
-                      <div className="ops-links">
-                        {item.proof_url && (
-                          <a className="workspace-link" href={item.proof_url} target="_blank" rel="noreferrer">
-                            Lihat bukti ↗
-                          </a>
-                        )}
-                      </div>
-                      <div className="ops-actions">
-                        {canWrite && nextStatus && (
-                          <button
-                            type="button"
-                            className="secondary ops-btn-sm"
-                            disabled={busyKey !== null}
-                            onClick={() =>
-                              saveEntity(
-                                "SPONSOR",
-                                {
-                                  action: "SAVE",
-                                  id: item.id,
-                                  sponsor_name: item.sponsor_name,
-                                  tier_label: item.tier_label,
-                                  obligation: item.obligation,
-                                  pic_name: item.pic_name,
-                                  due_date: item.due_date,
-                                  status: nextStatus,
-                                  proof_url: item.proof_url,
-                                  note: item.note,
-                                  transaction_id: canExport ? item.transaction_id ?? null : null,
-                                },
-                                `sp-next-${item.id}`,
-                                `Status ${item.sponsor_name} diubah ke ${deliverableStatusLabels[nextStatus]}.`,
-                              )
-                            }
-                          >
-                            Ubah ke {deliverableStatusLabels[nextStatus]} →
-                          </button>
-                        )}
-                        {canWrite && (
-                          <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditSponsor(item)}>
-                            Ubah
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            className="plain-button team-danger ops-btn-sm"
-                            disabled={busyKey !== null}
-                            onClick={() =>
-                              saveEntity("SPONSOR", { action: "DELETE", id: item.id }, `sp-del-${item.id}`, `Item ${item.sponsor_name} dihapus.`)
-                            }
-                          >
-                            Hapus
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {/* TAB 4: PAKET ESTAFET ILITS 2029 */}
+      {/* TAB 5: PAKET ESTAFET ILITS 2029 */}
       {tab === "estafet" && (
-        <section id="ops-panel-estafet" role="tabpanel" aria-labelledby="ops-tab-estafet" className="ops-panel">
+        <section id="ops-panel-estafet" role="tabpanel" className="ops-panel">
           <div className="ops-panel-head">
             <div>
               <h2>Paket Estafet ILITS 2029</h2>
               <p className="field-hint">
-                Memori institusional sekali klik untuk serah terima PO &amp; Kadiv periode berikutnya. Tidak menduplikasi berkas Drive — seluruh tautan resmi, audit kas, progres sub-event, Forda, perizinan, dan deliverables dirangkum rapi.
+                Arsip serah terima sekali klik untuk PO &amp; Kadiv periode berikutnya tanpa menduplikasi berkas Drive.
               </p>
             </div>
-            {canExport && (
-              <button
-                type="button"
-                className="secondary"
-                disabled={busyKey !== null || handoffLoading}
-                onClick={handleRefreshHandoff}
-              >
-                {busyKey === "handoff-refresh" || handoffLoading ? "Menyegarkan..." : "Segarkan snapshot"}
-              </button>
+            {canExport && handoff && (
+              <ActionDropdown
+                label="Ekspor Paket Estafet"
+                variant="primary"
+                items={[
+                  {
+                    id: "md",
+                    label: "Unduh Handbook Estafet (.md)",
+                    description: "Dokumen serah terima Markdown lengkap untuk periode 2029.",
+                    onSelect: () =>
+                      downloadBlob(
+                        handoffMarkdown,
+                        buildHandoffFilename(handoff.workspace.name, "md"),
+                        "text/markdown;charset=utf-8",
+                      ),
+                  },
+                  {
+                    id: "json",
+                    label: "Unduh Arsip Data (.json)",
+                    description: "Snapshot data terstruktur siap diarsipkan atau dianalisis ulang.",
+                    onSelect: () =>
+                      downloadBlob(
+                        JSON.stringify(handoff, null, 2),
+                        buildHandoffFilename(handoff.workspace.name, "json"),
+                        "application/json;charset=utf-8",
+                      ),
+                  },
+                  {
+                    id: "copy",
+                    label: "Salin Markdown ke Clipboard",
+                    description: "Tempel cepat ke Google Docs atau Notion estafet.",
+                    onSelect: () => void handleCopyMarkdown(),
+                  },
+                  {
+                    id: "refresh",
+                    label: busyKey === "handoff-refresh" ? "Menyegarkan…" : "Segarkan Snapshot",
+                    description: "Tarik ulang ringkasan terbaru dari database.",
+                    disabled: busyKey !== null || handoffLoading,
+                    onSelect: () => void handleRefreshHandoff(),
+                  },
+                ]}
+              />
             )}
           </div>
 
           {!canExport ? (
-            <div className="ops-empty">
-              <strong>Ekspor Paket Estafet 2029 tersedia untuk Kasubdiv/Wakasubdiv ke atas.</strong>
-              <p className="field-hint">
-                Paket Estafet mencakup rekap kas terverifikasi dan seluruh sub-event, sehingga hanya dapat diakses oleh PO, BPH, Kadiv, Wakadiv, Kasubdiv, atau Wakasubdiv.
-              </p>
-            </div>
+            <EmptyState
+              icon="document"
+              title="Ekspor Paket Estafet 2029 tersedia untuk Kasubdiv/Wakasubdiv ke atas"
+              description="Paket Estafet mencakup rekap kas terverifikasi dan seluruh sub-event, sehingga hanya dapat diakses oleh PO, BPH, Kadiv, Wakadiv, Kasubdiv, atau Wakasubdiv."
+            />
           ) : handoffLoading && !handoff ? (
             <div className="ops-handoff" role="status" aria-busy="true" aria-label="Menyusun snapshot Paket Estafet 2029">
               <div className="ops-handoff-grid">
@@ -1425,12 +1249,16 @@ export function OpsClient({
               <p className="field-hint">Menyusun snapshot Paket Estafet 2029…</p>
             </div>
           ) : !handoff ? (
-            <div className="ops-empty">
-              <strong>{handoffError ?? "Snapshot belum dimuat"}</strong>
-              <button type="button" className="primary" disabled={busyKey !== null || handoffLoading} onClick={handleRefreshHandoff}>
-                Muat snapshot sekarang
-              </button>
-            </div>
+            <EmptyState
+              icon="document"
+              title={handoffError ?? "Snapshot belum dimuat"}
+              description="Muat ulang snapshot untuk menghasilkan dokumen estafet terbaru."
+              action={
+                <button type="button" className="primary" disabled={busyKey !== null || handoffLoading} onClick={handleRefreshHandoff}>
+                  Muat Snapshot Sekarang
+                </button>
+              }
+            />
           ) : (
             <div className="ops-handoff">
               <div className="ops-handoff-grid">
@@ -1469,38 +1297,6 @@ export function OpsClient({
                 </div>
               </div>
 
-              <div className="ops-handoff-actions">
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() =>
-                    downloadBlob(
-                      handoffMarkdown,
-                      buildHandoffFilename(handoff.workspace.name, "md"),
-                      "text/markdown;charset=utf-8",
-                    )
-                  }
-                >
-                  Unduh Handbook Estafet (.md)
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() =>
-                    downloadBlob(
-                      JSON.stringify(handoff, null, 2),
-                      buildHandoffFilename(handoff.workspace.name, "json"),
-                      "application/json;charset=utf-8",
-                    )
-                  }
-                >
-                  Unduh Arsip Data (.json)
-                </button>
-                <button type="button" className="secondary" onClick={handleCopyMarkdown}>
-                  Salin Markdown
-                </button>
-              </div>
-
               <details className="ops-preview">
                 <summary>Pratinjau Handbook Estafet (Markdown)</summary>
                 <pre className="ops-preview-code">{handoffMarkdown}</pre>
@@ -1509,6 +1305,235 @@ export function OpsClient({
           )}
         </section>
       )}
+
+      {/* Drawer Form Forda */}
+      <SlideOverDrawer
+        open={canWrite && fordaDrawerOpen}
+        onClose={() => {
+          resetFordaForm();
+          setFordaDrawerOpen(false);
+        }}
+        kicker="Forda & Regional"
+        title={fordaId ? "Perbarui Data Forda" : "Tambah Forda / Daerah"}
+        subtitle="Pantau izin sekolah, target peserta, subsidi dana, dan folder Google Drive per daerah."
+        size="lg"
+      >
+        <form className="ops-drawer-form" onSubmit={handleFordaSubmit}>
+          <div className="ops-form-grid">
+            <div className="field">
+              <label htmlFor="forda-region">Nama Forda / daerah</label>
+              <input id="forda-region" required maxLength={120} value={regionName} onChange={(e) => setRegionName(e.target.value)} placeholder="Mis. Forda Malang Raya" />
+            </div>
+            <div className="field">
+              <label htmlFor="forda-province">Wilayah / Korwil Peta Indonesia (opsional)</label>
+              <select
+                id="forda-province"
+                value={provinceCode}
+                onChange={(e) => setProvinceCode(e.target.value)}
+              >
+                <option value="">Otomatis deteksi dari nama daerah</option>
+                {INDONESIA_ZONES.map((zone) => (
+                  <option key={zone.code} value={zone.code}>
+                    {zone.label} ({zone.code})
+                  </option>
+                ))}
+              </select>
+              {!provinceCode && regionName.trim() && (
+                <span className="field-hint">
+                  Deteksi peta:{" "}
+                  {autoDetectedZone ? autoDetectedZone.label : "Belum terdeteksi — pilih korwil manual bila perlu"}
+                </span>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="forda-coord">Koordinator / PIC daerah</label>
+              <input id="forda-coord" required maxLength={120} value={coordinator} onChange={(e) => setCoordinator(e.target.value)} placeholder="Nama PIC Forda" />
+            </div>
+            <div className="field">
+              <label htmlFor="forda-permit">Status izin sekolah</label>
+              <select id="forda-permit" value={schoolPermit} onChange={(e) => setSchoolPermit(e.target.value as FordaPermitStatus)}>
+                {fordaPermitOrder.map((st) => (
+                  <option key={st} value={st}>{fordaPermitLabels[st]}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="forda-subsidy">Status subsidi / bagi hasil</label>
+              <select id="forda-subsidy" value={subsidyStatus} onChange={(e) => setSubsidyStatus(e.target.value as SubsidyStatus)}>
+                {subsidyOrder.map((st) => (
+                  <option key={st} value={st}>{subsidyLabels[st]}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="forda-target">Target peserta</label>
+              <input id="forda-target" type="number" min={0} max={100000} value={targetParticipants} onChange={(e) => setTargetParticipants(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="forda-confirmed">Peserta terkonfirmasi</label>
+              <input id="forda-confirmed" type="number" min={0} max={100000} value={confirmedParticipants} onChange={(e) => setConfirmedParticipants(e.target.value)} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="forda-drive">Tautan folder Google Drive daerah (opsional)</label>
+            <input id="forda-drive" type="url" maxLength={500} value={fordaDriveUrl} onChange={(e) => setFordaDriveUrl(e.target.value)} placeholder="https://drive.google.com/drive/folders/..." />
+          </div>
+          <div className="field">
+            <label htmlFor="forda-note">Catatan lapangan / kendala (opsional)</label>
+            <input id="forda-note" maxLength={500} value={fordaNote} onChange={(e) => setFordaNote(e.target.value)} placeholder="Mis. Menunggu surat balasan SMAN 1" />
+          </div>
+          <div className="ops-form-actions">
+            <button type="submit" className="primary" disabled={busyKey !== null}>
+              {busyKey === "forda-submit" ? "Menyimpan..." : fordaId ? "Simpan Perubahan" : "Simpan Forda"}
+            </button>
+            <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetFordaForm(); setFordaDrawerOpen(false); }}>
+              Batal
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Drawer Form Perizinan */}
+      <SlideOverDrawer
+        open={canWrite && permitDrawerOpen}
+        onClose={() => {
+          resetPermitForm();
+          setPermitDrawerOpen(false);
+        }}
+        kicker="Perizinan 39 HMD & Gedung"
+        title={permitId ? "Perbarui Surat Perizinan" : "Tambah Surat Perizinan Baru"}
+        subtitle="Lacak tahap disposisi surat dari Draf hingga Izin Terbit beserta tautan Drive/Docs."
+        size="lg"
+      >
+        <form className="ops-drawer-form" onSubmit={handlePermitSubmit}>
+          <div className="ops-form-grid">
+            <div className="field">
+              <label htmlFor="permit-unit">Unit / HMD / Departemen / Gedung</label>
+              <input id="permit-unit" required maxLength={120} value={unitName} onChange={(e) => setUnitName(e.target.value)} placeholder="Mis. Teknik Informatika (HMTC) / Tower 2" />
+            </div>
+            <div className="field">
+              <label htmlFor="permit-title">Perihal surat</label>
+              <input id="permit-title" required maxLength={160} value={permitTitle} onChange={(e) => setPermitTitle(e.target.value)} placeholder="Mis. Peminjaman ruang & lab Open Campus" />
+            </div>
+            <div className="field">
+              <label htmlFor="permit-pic">PIC Kestari / Perkap</label>
+              <input id="permit-pic" required maxLength={120} value={permitPic} onChange={(e) => setPermitPic(e.target.value)} placeholder="Nama PIC pengawal surat" />
+            </div>
+            <div className="field">
+              <label htmlFor="permit-sub-event">Sub-event terkait (opsional)</label>
+              <select id="permit-sub-event" value={permitSubEventId} onChange={(e) => setPermitSubEventId(e.target.value)}>
+                <option value="">Umum / seluruh workspace</option>
+                {overview.sub_events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>{ev.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="permit-stage">Tahap surat saat ini</label>
+              <select id="permit-stage" value={permitStage} onChange={(e) => setPermitStage(e.target.value as PermitStage)}>
+                {permitStageOrder.map((st) => (
+                  <option key={st} value={st}>{permitStageLabels[st]}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="permit-date">Target terbit (opsional)</label>
+              <input id="permit-date" type="date" value={permitTargetDate} onChange={(e) => setPermitTargetDate(e.target.value)} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="permit-doc">Tautan draf/scan Google Drive atau Docs (opsional)</label>
+            <input id="permit-doc" type="url" maxLength={500} value={permitDocUrl} onChange={(e) => setPermitDocUrl(e.target.value)} placeholder="https://docs.google.com/document/d/..." />
+          </div>
+          <div className="field">
+            <label htmlFor="permit-note">Catatan disposisi (opsional)</label>
+            <input id="permit-note" maxLength={500} value={permitNote} onChange={(e) => setPermitNote(e.target.value)} placeholder="Mis. Menunggu tanda tangan Wakil Dekan" />
+          </div>
+          <div className="ops-form-actions">
+            <button type="submit" className="primary" disabled={busyKey !== null}>
+              {busyKey === "permit-submit" ? "Menyimpan..." : permitId ? "Simpan Perubahan" : "Simpan Perizinan"}
+            </button>
+            <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetPermitForm(); setPermitDrawerOpen(false); }}>
+              Batal
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Drawer Form Deliverables Sponsor */}
+      <SlideOverDrawer
+        open={canWrite && sponsorDrawerOpen}
+        onClose={() => {
+          resetSponsorForm();
+          setSponsorDrawerOpen(false);
+        }}
+        kicker="Deliverables Sponsorship"
+        title={sponsorId ? "Perbarui Deliverables Sponsor" : "Tambah Kewajiban Sponsor"}
+        subtitle="Catat kewajiban MoU sponsor beserta bukti eksekusi Drive/Canva dan tautan kas."
+        size="lg"
+      >
+        <form className="ops-drawer-form" onSubmit={handleSponsorSubmit}>
+          <div className="ops-form-grid">
+            <div className="field">
+              <label htmlFor="sp-name">Nama sponsor / mitra</label>
+              <input id="sp-name" required maxLength={120} value={sponsorName} onChange={(e) => setSponsorName(e.target.value)} placeholder="Mis. PT Telkom Indonesia" />
+            </div>
+            <div className="field">
+              <label htmlFor="sp-tier">Paket / tier (opsional)</label>
+              <input id="sp-tier" maxLength={80} value={tierLabel} onChange={(e) => setTierLabel(e.target.value)} placeholder="Mis. Platinum · Media Partner" />
+            </div>
+            <div className="field">
+              <label htmlFor="sp-pic">PIC pelaksana (Sponsorship / Medfo / Acara)</label>
+              <input id="sp-pic" required maxLength={120} value={sponsorPic} onChange={(e) => setSponsorPic(e.target.value)} placeholder="Nama PIC" />
+            </div>
+            <div className="field">
+              <label htmlFor="sp-due">Tenggat (opsional)</label>
+              <input id="sp-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="sp-status">Status eksekusi</label>
+              <select id="sp-status" value={sponsorStatus} onChange={(e) => setSponsorStatus(e.target.value as DeliverableStatus)}>
+                {deliverableStatusOrder.map((st) => (
+                  <option key={st} value={st}>{deliverableStatusLabels[st]}</option>
+                ))}
+              </select>
+            </div>
+            {canWrite && canExport && (overview.sponsor_incomes?.length ?? 0) > 0 && (
+              <div className="field">
+                <label htmlFor="sp-tx">Tautan pemasukan kas (opsional)</label>
+                <select id="sp-tx" value={sponsorTxId} onChange={(e) => setSponsorTxId(e.target.value)}>
+                  <option value="">Tidak ditautkan ke kas</option>
+                  {(overview.sponsor_incomes ?? []).map((tx) => (
+                    <option key={tx.id} value={tx.id}>
+                      {tx.day} · {tx.note} ({formatRupiah(tx.amount)} · {tx.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="sp-obligation">Item kewajiban / deliverables</label>
+            <input id="sp-obligation" required maxLength={200} value={obligation} onChange={(e) => setObligation(e.target.value)} placeholder="Mis. Logo XL di backdrop utama + 3× ad-libs MC + 2× IG Story" />
+          </div>
+          <div className="field">
+            <label htmlFor="sp-proof">Tautan bukti eksekusi Google Drive / Canva (opsional)</label>
+            <input id="sp-proof" type="url" maxLength={500} value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder="https://drive.google.com/... atau https://www.canva.com/..." />
+          </div>
+          <div className="field">
+            <label htmlFor="sp-note">Catatan MoU (opsional)</label>
+            <input id="sp-note" maxLength={500} value={sponsorNote} onChange={(e) => setSponsorNote(e.target.value)} placeholder="Mis. Logo harus versi warna putih di latar gelap" />
+          </div>
+          <div className="ops-form-actions">
+            <button type="submit" className="primary" disabled={busyKey !== null}>
+              {busyKey === "sponsor-submit" ? "Menyimpan..." : sponsorId ? "Simpan Perubahan" : "Simpan Kewajiban"}
+            </button>
+            <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetSponsorForm(); setSponsorDrawerOpen(false); }}>
+              Batal
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </div>
   );
 }

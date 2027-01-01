@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { RouteLink } from "@/components/route-link";
-import { ViewNav } from "@/components/view-nav";
+import { PageHeader } from "@/components/ui/page-header";
+import { TabStripLinks } from "@/components/ui/tab-strip";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireWorkspace } from "@/modules/access/server";
 import {
@@ -13,21 +13,13 @@ import {
   type FinanceDetail,
   type Summary,
 } from "@/modules/finance/types";
+import { resolveFinanceView, type FinanceManageSubTab } from "@/modules/navigation/phase5-helpers";
+import { CashflowOverview } from "./cashflow-overview";
 import { DisbursementsPanel } from "./disbursements-panel";
-import { Budgets, Categories, Dues, Goals } from "./management";
 import { Ledger } from "./ledger";
 import { LpjExportActions } from "./lpj-export-button";
+import { Budgets, Categories, Dues, Goals } from "./management";
 import "./finance.css";
-
-const views = {
-  transaksi: "Transaksi",
-  pengajuan: "Pengajuan Dana & SPJ",
-  anggaran: "Anggaran",
-  target: "Target simpanan",
-  iuran: "Iuran",
-  kategori: "Kategori",
-  laporan: "Laporan",
-};
 
 const EMPTY_DISBURSEMENTS: DisbursementListResponse = {
   can_verify: false,
@@ -61,7 +53,10 @@ function Report({
   return (
     <section className="finance-stack">
       <div className="finance-section-head">
-        <h2>Laporan kas</h2>
+        <div>
+          <h2>Laporan kas</h2>
+          <p className="field-hint">Rekap status transaksi, komparasi RAB pesimis vs SPJ, arus kas bulanan, dan ekspor LPJ.</p>
+        </div>
         {summary && (
           <LpjExportActions
             workspaceName={workspaceName}
@@ -144,25 +139,69 @@ export default async function FinancePage({ params, searchParams }: {
   const showDetail = can(membership, workspaceId, "finance.detail");
   const admin = can(membership, workspaceId, "finance.configure");
   const personal = membership.kind === "PERSONAL";
-  const tabs = Object.entries(views).filter(([key]) => (key !== "iuran" && key !== "pengajuan") || !personal);
-  const view = tabs.find(([key]) => key === query.view)?.[0] ?? "transaksi";
-  const page = view === "transaksi" && /^\d{1,5}$/.test(query.page ?? "") ? Number(query.page) : 0;
-  const loadDisbursements = showDetail && !personal && (view === "pengajuan" || view === "laporan");
+
+  const resolved = resolveFinanceView(query.view, personal);
+  const mainTab = personal && resolved.mainTab === "pengajuan" ? "ringkasan" : resolved.mainTab;
+  const subTab: FinanceManageSubTab = resolved.subTab;
+  const page = mainTab === "transaksi" && /^\d{1,5}$/.test(query.page ?? "") ? Number(query.page) : 0;
+  const loadDisbursements =
+    showDetail && !personal && (mainTab === "pengajuan" || (mainTab === "laporan" && subTab === "laporan"));
+
   const [summary, detail, disbursements] = await Promise.all([
     supabase.rpc("finance_summary", { p_workspace: workspaceId }),
     showDetail ? supabase.rpc("finance_detail", { p_workspace: workspaceId, p_page: page }) : null,
     loadDisbursements ? supabase.rpc("finance_disbursement_list", { p_workspace: workspaceId }) : null,
   ]);
 
+  const pendingCount = detail?.data?.status_counts?.PENDING ?? 0;
+
+  const primaryTabs = [
+    {
+      id: "ringkasan",
+      label: "Ringkasan Kas",
+      href: "?view=ringkasan",
+      badge: pendingCount > 0 ? pendingCount : undefined,
+      urgent: pendingCount > 0,
+    },
+    {
+      id: "transaksi",
+      label: "Buku Kas & Approval",
+      href: "?view=transaksi",
+    },
+    ...(!personal
+      ? [
+          {
+            id: "pengajuan",
+            label: "Pengajuan Dana & SPJ",
+            href: "?view=pengajuan",
+          },
+        ]
+      : []),
+    {
+      id: "laporan",
+      label: "Anggaran, Iuran & LPJ",
+      href: "?view=laporan",
+    },
+  ];
+
+  const manageSubTabs = [
+    { id: "laporan", label: "Laporan & LPJ", href: "?view=laporan" },
+    { id: "anggaran", label: "Anggaran", href: "?view=anggaran" },
+    { id: "target", label: "Target simpanan", href: "?view=target" },
+    ...(!personal ? [{ id: "iuran", label: "Iuran", href: "?view=iuran" }] : []),
+    { id: "kategori", label: "Kategori", href: "?view=kategori" },
+  ];
+
   return (
     <main id="konten" className="finance page-surface" tabIndex={-1}>
-      <header className="finance-header page-heading">
-        <RouteLink href={personal ? "/workspace" : `/workspace/${workspaceId}`} className="finance-back">
-          {personal ? "Semua workspace" : "Beranda workspace"}
-        </RouteLink>
-        <h1>Keuangan</h1>
-        <p>{name} · {positionLabels[membership.position]}</p>
-      </header>
+      <PageHeader
+        backHref={personal ? "/workspace" : `/workspace/${workspaceId}`}
+        backLabel={personal ? "Semua workspace" : "Beranda workspace"}
+        kicker={positionLabels[membership.position]}
+        title="Keuangan"
+        subtitle={`${name} · Pencatatan kas transparan, verifikasi maker-checker, siklus dana SPJ, dan ekspor LPJ.`}
+      />
+
       {summary.data ? (
         <dl className="finance-summary" aria-label="Ringkasan kas">
           <div className="finance-balance"><dt>Saldo berjalan</dt><dd>{rupiah(summary.data.balance)}</dd></div>
@@ -170,31 +209,70 @@ export default async function FinancePage({ params, searchParams }: {
           <div><dt>Total keluar</dt><dd>{rupiah(summary.data.outgoing)}</dd></div>
         </dl>
       ) : <p role="alert" className="error">Ringkasan kas belum dapat dimuat. Muat ulang halaman.</p>}
-      {showDetail && <ViewNav label="Modul keuangan" current={view} views={tabs.map(([id, label]) => ({ id, label }))} />}
-      {showDetail && !detail?.data && <p role="alert" className="error">Detail keuangan belum dapat dimuat. Muat ulang halaman.</p>}
+
+      {showDetail && (
+        <TabStripLinks
+          ariaLabel="Modul keuangan"
+          activeId={mainTab}
+          tabs={primaryTabs}
+        />
+      )}
+
+      {showDetail && !detail?.data && (
+        <p role="alert" className="error">Detail keuangan belum dapat dimuat. Muat ulang halaman.</p>
+      )}
+
       {detail?.data && (
-        view === "pengajuan" ? (
+        mainTab === "ringkasan" ? (
+          <CashflowOverview
+            workspace={workspaceId}
+            data={detail.data}
+            user={user.id}
+            admin={admin}
+            personal={personal}
+          />
+        ) : mainTab === "transaksi" ? (
+          <Ledger
+            workspace={workspaceId}
+            data={detail.data}
+            admin={admin}
+            personal={personal}
+            user={user.id}
+            page={page}
+            showForm={query.form === "pengajuan"}
+          />
+        ) : mainTab === "pengajuan" ? (
           <DisbursementsPanel
             workspaceId={workspaceId}
             initialData={disbursements?.data ?? EMPTY_DISBURSEMENTS}
             budgets={detail.data.budgets}
             admin={admin}
           />
-        ) :
-        view === "anggaran" ? <Budgets workspace={workspaceId} data={detail.data} admin={admin} /> :
-        view === "target" ? <Goals workspace={workspaceId} data={detail.data} admin={admin} /> :
-        view === "iuran" ? <Dues workspace={workspaceId} data={detail.data} admin={admin} /> :
-        view === "kategori" ? <Categories workspace={workspaceId} data={detail.data} admin={admin} /> :
-        view === "laporan" ? (
-          <Report
-            workspaceName={name}
-            summary={summary.data}
-            data={detail.data}
-            disbursements={disbursements?.data ?? null}
-          />
-        ) :
-        <Ledger workspace={workspaceId} data={detail.data} admin={admin} personal={personal} user={user.id}
-          page={page} showForm={query.form === "pengajuan"} />
+        ) : (
+          <div className="finance-stack">
+            <TabStripLinks
+              ariaLabel="Sub-bagian anggaran, iuran, dan LPJ"
+              activeId={subTab}
+              tabs={manageSubTabs}
+            />
+            {subTab === "anggaran" ? (
+              <Budgets workspace={workspaceId} data={detail.data} admin={admin} />
+            ) : subTab === "target" ? (
+              <Goals workspace={workspaceId} data={detail.data} admin={admin} />
+            ) : subTab === "iuran" ? (
+              <Dues workspace={workspaceId} data={detail.data} admin={admin} />
+            ) : subTab === "kategori" ? (
+              <Categories workspace={workspaceId} data={detail.data} admin={admin} />
+            ) : (
+              <Report
+                workspaceName={name}
+                summary={summary.data}
+                data={detail.data}
+                disbursements={disbursements?.data ?? null}
+              />
+            )}
+          </div>
+        )
       )}
     </main>
   );

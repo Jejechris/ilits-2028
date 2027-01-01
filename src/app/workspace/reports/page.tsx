@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RouteLink } from "@/components/route-link";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireItsSession } from "@/modules/access/server";
 import type { OrgPerformanceReport } from "@/modules/timeline/types";
 import { ReportsClient } from "./reports-client";
@@ -80,47 +81,23 @@ export default async function WorkspaceReportsPage() {
 
   return (
     <main id="konten" className="reports-page page-surface" tabIndex={-1}>
-      <header className="reports-hero">
-        <div className="reports-hero-top">
-          <RouteLink href="/workspace" className="reports-back-link">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            <span>Kembali ke Workspace</span>
-          </RouteLink>
-          <span className="reports-hero-badge">
-            Bukti Eksekusi Data Riil · {initialReport.org_name}
-          </span>
-        </div>
-
-        <div className="reports-hero-main">
-          <div className="reports-hero-copy">
-            <h1>Laporan Kinerja</h1>
-            <p className="reports-hero-desc">
-              Rekap otomatis berbasis transaksi dan eksekusi nyata — mengukur ketepatan SLA lintas divisi, kesiapan
-              Event Hub, tata kelola rapat, progres Forda, perizinan 39 HMD, hingga kesiapan sponsor siap unduh untuk LPJ.
-            </p>
-          </div>
-          <nav className="reports-hero-nav" aria-label="Tautan cepat modul analitik">
-            <RouteLink href="/workspace/timeline" className="reports-hero-link">
+      <PageHeader
+        backHref="/workspace"
+        backLabel="Kembali ke Workspace"
+        kicker={`Bukti Eksekusi Data Riil · ${initialReport.org_name}`}
+        title="Laporan Kinerja"
+        subtitle="Scorecard otomatis SLA request, kehadiran rapat QR, kesiapan Forda/HMD, KPI Sub-Event, dan keterisian kuota 722 SDM."
+        actions={
+          <>
+            <RouteLink href="/workspace/timeline" className="secondary">
               Timeline &amp; Radar ↗
             </RouteLink>
-            <RouteLink href="/workspace/meetings" className="reports-hero-link">
+            <RouteLink href="/workspace/meetings" className="secondary">
               Rapat QR ↗
             </RouteLink>
-          </nav>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {error ? (
         <p role="alert" className="notice notice-error">

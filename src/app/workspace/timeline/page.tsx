@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RouteLink } from "@/components/route-link";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireItsSession } from "@/modules/access/server";
 import type { CommandTimelineResponse } from "@/modules/timeline/types";
 import { TimelineClient } from "./timeline-client";
@@ -8,7 +9,7 @@ import "./timeline.css";
 export const metadata: Metadata = {
   title: "Timeline & Radar Beban — INI LHO ITS! 2028",
   description:
-    "Radar beban kerja lintas divisi, deteksi pekan bentrok timeline, dan peta kesiapan Forda nasional INI LHO ITS! 2028.",
+    "Radar beban kerja lintas divisi, deteksi pekan bentrok timeline, milestone gerbang Fase 1–5, dan peta kesiapan Forda nasional INI LHO ITS! 2028.",
 };
 
 function makeEmptyTimeline(): CommandTimelineResponse {
@@ -31,47 +32,23 @@ export default async function WorkspaceTimelinePage() {
 
   return (
     <main id="konten" className="timeline-page page-surface" tabIndex={-1}>
-      <header className="timeline-hero">
-        <div className="timeline-hero-top">
-          <RouteLink href="/workspace" className="timeline-back-link">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            <span>Kembali ke Workspace</span>
-          </RouteLink>
-          <span className="timeline-hero-badge">
-            {initialData.is_executive ? "Command Radar · PO & BPH" : "Command Timeline · Lintas Divisi"}
-          </span>
-        </div>
-
-        <div className="timeline-hero-main">
-          <div className="timeline-hero-copy">
-            <h1>Timeline &amp; Radar Beban</h1>
-            <p className="timeline-hero-desc">
-              Deteksi dini pekan bentrok lintas divisi, pantau tingkat beban kerja tiap unit organisasi, dan telusuri
-              kesiapan seluruh korwil Forum Daerah secara real-time dalam satu layar kendali.
-            </p>
-          </div>
-          <nav className="timeline-hero-nav" aria-label="Navigasi cepat modul kendali">
-            <RouteLink href="/workspace/reports" className="timeline-hero-link">
+      <PageHeader
+        backHref="/workspace"
+        backLabel="Kembali ke Workspace"
+        kicker={initialData.is_executive ? "Command Radar · PO & BPH" : "Command Timeline · Lintas Divisi"}
+        title="Timeline & Radar Beban"
+        subtitle="Deteksi pekan bentrok lintas divisi, pantau beban kerja tiap unit, dan kawal Milestone Gerbang Fase 1–5."
+        actions={
+          <>
+            <RouteLink href="/workspace/reports" className="secondary">
               Laporan Kinerja ↗
             </RouteLink>
-            <RouteLink href="/workspace/requests" className="timeline-hero-link">
+            <RouteLink href="/workspace/requests" className="secondary">
               Request Divisi ↗
             </RouteLink>
-          </nav>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {error ? (
         <p role="alert" className="notice notice-error">

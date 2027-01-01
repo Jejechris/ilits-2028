@@ -444,3 +444,27 @@
     transform: none !important;
   }
 }
+
+/* Fase 5.4C: Bar Pencarian + Filter 1-Baris & Drawer Form */
+.docs-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+
+.docs-search-field {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.docs-search-field input {
+  width: 100%;
+  min-height: 2.75rem;
+}
+
+.docs-add-cta {
+  min-height: 2.75rem;
+  margin-left: auto;
+}

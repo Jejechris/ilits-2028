@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { LogoutForm } from "@/components/pwa-register";
+import { QUICK_START_OPEN_EVENT, QUICK_START_STORAGE_KEY } from "@/components/quick-start-guide";
 import { RouteLink } from "@/components/route-link";
 import { getFirstName, getInitials } from "@/modules/navigation/nav-config";
 
@@ -14,7 +16,7 @@ export interface TopbarAccountMenuProps {
 
 /**
  * Menu akun ringkas di pojok kanan topbar (menggantikan deretan badge & tombol teks berjejer).
- * Menyediakan akses cepat ke `Akun & Password` serta `Keluar` yang ramah keyboard & screen reader.
+ * Menyediakan akses cepat ke `Lihat Panduan Cepat`, `Akun & Password`, dan `Keluar`.
  */
 export function TopbarAccountMenu({
   fullName,
@@ -25,6 +27,8 @@ export function TopbarAccountMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const pathname = usePathname();
+  const router = useRouter();
 
   const initials = getInitials(fullName, username);
   const shortName = getFirstName(fullName, username);
@@ -51,6 +55,20 @@ export function TopbarAccountMenu({
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
+
+  function handleOpenQuickStart() {
+    setOpen(false);
+    try {
+      window.localStorage.setItem(QUICK_START_STORAGE_KEY, "false");
+    } catch {
+      // Abaikan jika storage browser tidak tersedia
+    }
+    if (pathname === "/workspace") {
+      window.dispatchEvent(new CustomEvent(QUICK_START_OPEN_EVENT));
+    } else {
+      router.push("/workspace?guide=1");
+    }
+  }
 
   return (
     <div className="account-menu" ref={rootRef}>
@@ -104,6 +122,19 @@ export function TopbarAccountMenu({
           </div>
 
           <div className="account-popover-actions">
+            <button
+              type="button"
+              className="account-popover-link account-popover-btn"
+              role="menuitem"
+              onClick={handleOpenQuickStart}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <path d="M12 17h.01" />
+              </svg>
+              <span>Lihat Panduan Cepat</span>
+            </button>
             <RouteLink
               href="/setup-password"
               className="account-popover-link"

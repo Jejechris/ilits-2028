@@ -1,5 +1,5 @@
-import { RouteLink } from "@/components/route-link";
 import { notFound, redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/page-header";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireItsSession, requireWorkspace } from "@/modules/access/server";
 import { DocsExplorer } from "./docs-explorer";
@@ -21,16 +21,17 @@ export default async function DocsPage({ params }: { params: Promise<{ workspace
   if (!can(membership, workspaceId, "docs.read")) redirect(`/workspace/${workspaceId}`);
 
   const canManage = can(membership, workspaceId, "docs.manage");
-
   const apiConfigured = Boolean(process.env.GOOGLE_API_KEY?.trim());
 
   return (
     <main id="konten" className="team page-surface" tabIndex={-1}>
-      <header className="team-header page-heading">
-        <RouteLink className="workspace-link" href={`/workspace/${workspaceId}`}>{name}</RouteLink>
-        <h1>Dokumen &amp; Spreadsheet</h1>
-        <p className="team-muted">{positionLabels[membership.position]} · Google tetap menjadi sumber kebenaran file</p>
-      </header>
+      <PageHeader
+        backHref={`/workspace/${workspaceId}`}
+        backLabel={name}
+        kicker={positionLabels[membership.position]}
+        title="Dokumen & Spreadsheet"
+        subtitle="Indeks terpusat untuk Folder Google Drive, Sheets, dan Canva — berkas asli tetap tersimpan aman di Google/Canva."
+      />
 
       {docsResult.error ? (
         <p role="alert" className="notice notice-error">Daftar dokumen belum dapat dimuat.</p>

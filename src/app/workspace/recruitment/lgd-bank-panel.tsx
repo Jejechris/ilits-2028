@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { orgUnitShortLabels } from "@/modules/access/policy";
 import {
   defaultLgdCriteria,
@@ -66,8 +68,7 @@ export function LgdBankPanel({
   activeUnitFilter,
   onChanged,
 }: LgdBankPanelProps) {
-  const [expanded, setExpanded] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState<LgdFormState>(() =>
     createEmptyLgdForm(units[0]?.id ?? ""),
   );
@@ -92,16 +93,14 @@ export function LgdBankPanel({
     setForm(createEmptyLgdForm(preferredUnit));
     setFormError(null);
     setConfirmDeleteId(null);
-    setExpanded(true);
-    setShowForm(true);
+    setDrawerOpen(true);
   }
 
   function openEdit(item: LgdQuestionCodeItem) {
     setForm(toFormState(item));
     setFormError(null);
     setConfirmDeleteId(null);
-    setExpanded(true);
-    setShowForm(true);
+    setDrawerOpen(true);
   }
 
   function updateCriterionLabel(index: number, label: string) {
@@ -221,7 +220,7 @@ export function LgdBankPanel({
       }
 
       const wasEdit = Boolean(form.id);
-      setShowForm(false);
+      setDrawerOpen(false);
       setForm(createEmptyLgdForm(form.workspaceId));
       await onChanged({
         kind: "success",
@@ -258,7 +257,7 @@ export function LgdBankPanel({
 
       setConfirmDeleteId(null);
       if (form.id === item.id) {
-        setShowForm(false);
+        setDrawerOpen(false);
       }
       await onChanged({
         kind: "success",
@@ -281,8 +280,7 @@ export function LgdBankPanel({
           <span className="recruitment-kicker">Leaderless Group Discussion · Rubrik 1–4</span>
           <h2>Bank Kode Soal LGD</h2>
           <p className="recruitment-lgd-subtitle">
-            Kelola kode soal LGD per hari seleksi dan kriteria rubrik skala 1–4 agar tiap
-            pewawancara &amp; Staff Ahli menggunakan standar kasus yang seragam.
+            Standar studi kasus per hari seleksi dan kriteria rubrik skala 1–4 untuk seluruh pewawancara &amp; Staff Ahli.
           </p>
         </div>
 
@@ -290,14 +288,6 @@ export function LgdBankPanel({
           <span className="recruitment-lgd-summary-pill">
             {activeCount} aktif / {visibleCodes.length} total
           </span>
-          <button
-            type="button"
-            className="secondary recruitment-btn-sm"
-            onClick={() => setExpanded((prev) => !prev)}
-            aria-expanded={expanded}
-          >
-            {expanded ? "Sembunyikan Bank Soal" : "Buka Bank Soal LGD"}
-          </button>
           <button
             type="button"
             className="primary recruitment-primary-navy recruitment-btn-sm"
@@ -309,290 +299,282 @@ export function LgdBankPanel({
         </div>
       </div>
 
-      {expanded && (
-        <div className="recruitment-lgd-body">
-          {showForm && (
-            <form className="recruitment-lgd-form" onSubmit={handleSubmit} noValidate>
-              <div className="recruitment-lgd-form-head">
-                <h3>
-                  {form.id
-                    ? `Edit Kode Soal ${form.questionCode || "LGD"}`
-                    : "Tambah Kode Soal LGD Baru"}
-                </h3>
-                <button
-                  type="button"
-                  className="secondary recruitment-btn-sm"
-                  onClick={() => {
-                    setShowForm(false);
-                    setFormError(null);
-                  }}
-                >
-                  Tutup
-                </button>
-              </div>
-
-              {formError && (
-                <p role="alert" className="notice notice-error">
-                  {formError}
-                </p>
-              )}
-
-              <div className="recruitment-form-grid">
-                <div className="field">
-                  <label htmlFor="lgd-unit">Unit Organisasi *</label>
-                  <select
-                    id="lgd-unit"
-                    required
-                    value={form.workspaceId}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, workspaceId: e.target.value }))
-                    }
-                  >
-                    <option value="">Pilih unit…</option>
-                    {units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.unit_type ? orgUnitShortLabels[u.unit_type] : "Unit"})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="lgd-day">Label Hari Seleksi *</label>
-                  <input
-                    id="lgd-day"
-                    type="text"
-                    required
-                    maxLength={40}
-                    placeholder="Mis. Hari 1 · Sabtu"
-                    value={form.dayLabel}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, dayLabel: e.target.value }))
-                    }
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="lgd-code">Kode Soal LGD *</label>
-                  <input
-                    id="lgd-code"
-                    type="text"
-                    required
-                    maxLength={32}
-                    placeholder="Mis. LGD-D1-A"
-                    value={form.questionCode}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        questionCode: e.target.value.toUpperCase(),
-                      }))
-                    }
-                  />
-                </div>
-
-                <div className="field recruitment-lgd-toggle-field">
-                  <label htmlFor="lgd-active">Status Pemakaian</label>
-                  <label className="recruitment-checkbox-inline" htmlFor="lgd-active">
-                    <input
-                      id="lgd-active"
-                      type="checkbox"
-                      checked={form.isActive}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, isActive: e.target.checked }))
-                      }
-                    />
-                    <span>Aktif dipakai di pilihan kode LGD kandidat</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="field">
-                <div className="recruitment-label-row">
-                  <label htmlFor="lgd-prompt">Ringkasan Studi Kasus LGD *</label>
-                  <span className="recruitment-char-count">
-                    {form.promptSummary.length} / 1500
-                  </span>
-                </div>
-                <textarea
-                  id="lgd-prompt"
-                  rows={3}
-                  maxLength={1500}
-                  required
-                  placeholder="Mis. H-3 Central Event terjadi hujan deras di Plaza Dr. Angka dan 2 bus peserta Forda terlambat 45 menit. Rumuskan mitigasi lintas divisi..."
-                  value={form.promptSummary}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, promptSummary: e.target.value }))
-                  }
-                />
-              </div>
-
-              <div className="recruitment-lgd-criteria-box">
-                <div className="recruitment-lgd-criteria-head">
-                  <div>
-                    <span className="recruitment-rubric-label">
-                      Kriteria Rubrik LGD (Skala 1–4)
-                    </span>
-                    <span className="field-hint">
-                      Maksimal 12 indikator per kode soal.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="secondary recruitment-btn-sm"
-                    disabled={form.criteria.length >= 12}
-                    onClick={addCriterion}
-                  >
-                    + Tambah Kriteria
-                  </button>
-                </div>
-
-                <div className="recruitment-lgd-criteria-list">
-                  {form.criteria.map((criterion, index) => (
-                    <div key={`crit-${index}`} className="recruitment-lgd-criterion-row">
-                      <span className="recruitment-lgd-scale-tag">1–4</span>
-                      <input
-                        type="text"
-                        maxLength={120}
-                        aria-label={`Kriteria LGD ke-${index + 1}`}
-                        placeholder="Mis. Analisis Masalah & Kritis"
-                        value={criterion.label}
-                        onChange={(e) => updateCriterionLabel(index, e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="secondary recruitment-btn-sm"
-                        aria-label={`Hapus kriteria ke-${index + 1}`}
-                        onClick={() => removeCriterion(index)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="recruitment-form-actions">
-                <button type="submit" className="primary" disabled={saving}>
-                  {saving
-                    ? "Menyimpan…"
-                    : form.id
-                      ? "Simpan Perubahan Kode LGD"
-                      : "Simpan Kode Soal LGD"}
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={saving}
-                  onClick={() => {
-                    setShowForm(false);
-                    setFormError(null);
-                  }}
-                >
-                  Batal
-                </button>
-              </div>
-            </form>
-          )}
-
-          {visibleCodes.length === 0 ? (
-            <div className="recruitment-lgd-empty">
-              <p>
-                Belum ada kode soal LGD pada cakupan unit saat ini. Tambahkan bank kode soal
-                per hari seleksi agar pewawancara dapat langsung memilih kode kasus kandidat.
-              </p>
+      <div className="recruitment-lgd-body">
+        {visibleCodes.length === 0 ? (
+          <EmptyState
+            icon="document"
+            title="Belum ada kode soal LGD pada cakupan ini"
+            description="Tambahkan bank kode soal per hari seleksi agar pewawancara dapat langsung memilih kode kasus kandidat."
+            action={
               <button
                 type="button"
-                className="secondary recruitment-btn-sm"
+                className="secondary"
                 disabled={units.length === 0}
                 onClick={openCreate}
               >
                 + Tambah Kode Soal LGD Pertama
               </button>
-            </div>
-          ) : (
-            <div className="recruitment-lgd-grid">
-              {visibleCodes.map((item) => {
-                const isConfirming = confirmDeleteId === item.id;
-                return (
-                  <article
-                    key={item.id}
-                    className={`recruitment-lgd-card ${item.is_active ? "" : "recruitment-lgd-card-muted"}`}
-                  >
-                    <header className="recruitment-lgd-card-head">
-                      <div className="recruitment-badge-row">
-                        <span className="recruitment-lgd-code-badge">{item.question_code}</span>
-                        <span className="recruitment-lgd-day-badge">{item.day_label}</span>
-                        <span className="recruitment-unit-chip">{item.workspace_name}</span>
-                        <span
-                          className={`recruitment-lgd-status-badge ${item.is_active ? "active" : "archived"}`}
-                        >
-                          {item.is_active ? "Aktif" : "Arsip"}
-                        </span>
-                      </div>
-                    </header>
-
-                    <p className="recruitment-lgd-prompt">{item.prompt_summary}</p>
-
-                    {Array.isArray(item.criteria_json) && item.criteria_json.length > 0 && (
-                      <div className="recruitment-lgd-rubric-pills" aria-label="Indikator rubrik LGD">
-                        {item.criteria_json.map((crit, idx) => (
-                          <span key={`${item.id}-c-${idx}`} className="recruitment-lgd-rubric-pill">
-                            {crit.label} ({crit.scale_min ?? 1}–{crit.scale_max ?? 4})
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <footer className="recruitment-lgd-card-footer">
-                      <span className="recruitment-lgd-author">
-                        {item.created_by_name ? `Disusun oleh ${item.created_by_name}` : "Bank soal unit"}
+            }
+          />
+        ) : (
+          <div className="recruitment-lgd-grid">
+            {visibleCodes.map((item) => {
+              const isConfirming = confirmDeleteId === item.id;
+              return (
+                <article
+                  key={item.id}
+                  className={`recruitment-lgd-card ${item.is_active ? "" : "recruitment-lgd-card-muted"}`}
+                >
+                  <header className="recruitment-lgd-card-head">
+                    <div className="recruitment-badge-row">
+                      <span className="recruitment-lgd-code-badge">{item.question_code}</span>
+                      <span className="recruitment-lgd-day-badge">{item.day_label}</span>
+                      <span className="recruitment-unit-chip">{item.workspace_name}</span>
+                      <span
+                        className={`recruitment-lgd-status-badge ${item.is_active ? "active" : "archived"}`}
+                      >
+                        {item.is_active ? "Aktif" : "Arsip"}
                       </span>
-                      <div className="recruitment-card-actions">
+                    </div>
+                  </header>
+
+                  <p className="recruitment-lgd-prompt">{item.prompt_summary}</p>
+
+                  {Array.isArray(item.criteria_json) && item.criteria_json.length > 0 && (
+                    <div className="recruitment-lgd-rubric-pills" aria-label="Indikator rubrik LGD">
+                      {item.criteria_json.map((crit, idx) => (
+                        <span key={`${item.id}-c-${idx}`} className="recruitment-lgd-rubric-pill">
+                          {crit.label} ({crit.scale_min ?? 1}–{crit.scale_max ?? 4})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <footer className="recruitment-lgd-card-footer">
+                    <span className="recruitment-lgd-author">
+                      {item.created_by_name ? `Disusun oleh ${item.created_by_name}` : "Bank soal unit"}
+                    </span>
+                    <div className="recruitment-card-actions">
+                      <button
+                        type="button"
+                        className="secondary recruitment-btn-sm"
+                        onClick={() => openEdit(item)}
+                      >
+                        Edit
+                      </button>
+                      {item.can_delete && !isConfirming && (
                         <button
                           type="button"
-                          className="secondary recruitment-btn-sm"
-                          onClick={() => openEdit(item)}
+                          className="secondary recruitment-btn-sm recruitment-btn-danger"
+                          onClick={() => setConfirmDeleteId(item.id)}
                         >
-                          Edit
+                          Hapus
                         </button>
-                        {item.can_delete && !isConfirming && (
+                      )}
+                      {item.can_delete && isConfirming && (
+                        <div className="recruitment-confirm-delete">
                           <button
                             type="button"
-                            className="secondary recruitment-btn-sm recruitment-btn-danger"
-                            onClick={() => setConfirmDeleteId(item.id)}
+                            className="primary recruitment-btn-sm recruitment-btn-danger-solid"
+                            disabled={deletingId === item.id}
+                            onClick={() => void handleDelete(item)}
                           >
-                            Hapus
+                            {deletingId === item.id ? "Menghapus…" : "Konfirmasi"}
                           </button>
-                        )}
-                        {item.can_delete && isConfirming && (
-                          <div className="recruitment-confirm-delete">
-                            <button
-                              type="button"
-                              className="primary recruitment-btn-sm recruitment-btn-danger-solid"
-                              disabled={deletingId === item.id}
-                              onClick={() => void handleDelete(item)}
-                            >
-                              {deletingId === item.id ? "Menghapus…" : "Konfirmasi"}
-                            </button>
-                            <button
-                              type="button"
-                              className="secondary recruitment-btn-sm"
-                              disabled={deletingId === item.id}
-                              onClick={() => setConfirmDeleteId(null)}
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </footer>
-                  </article>
-                );
-              })}
-            </div>
+                          <button
+                            type="button"
+                            className="secondary recruitment-btn-sm"
+                            disabled={deletingId === item.id}
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* SlideOverDrawer Tambah / Edit Kode Soal LGD */}
+      <SlideOverDrawer
+        open={drawerOpen}
+        onClose={() => {
+          setDrawerOpen(false);
+          setFormError(null);
+        }}
+        kicker="Bank Kode Soal LGD"
+        title={form.id ? `Edit Kode Soal ${form.questionCode || "LGD"}` : "Tambah Kode Soal LGD Baru"}
+        subtitle="Susun studi kasus per hari seleksi dan kriteria rubrik penilaian skala 1–4."
+        size="lg"
+      >
+        <form className="recruitment-form" onSubmit={handleSubmit} noValidate>
+          {formError && (
+            <p role="alert" className="notice notice-error">
+              {formError}
+            </p>
           )}
-        </div>
-      )}
+
+          <div className="recruitment-form-grid">
+            <div className="field">
+              <label htmlFor="lgd-unit">Unit Organisasi *</label>
+              <select
+                id="lgd-unit"
+                required
+                value={form.workspaceId}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, workspaceId: e.target.value }))
+                }
+              >
+                <option value="">Pilih unit…</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.unit_type ? orgUnitShortLabels[u.unit_type] : "Unit"})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="lgd-day">Label Hari Seleksi *</label>
+              <input
+                id="lgd-day"
+                type="text"
+                required
+                maxLength={40}
+                placeholder="Mis. Hari 1 · Sabtu"
+                value={form.dayLabel}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, dayLabel: e.target.value }))
+                }
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="lgd-code">Kode Soal LGD *</label>
+              <input
+                id="lgd-code"
+                type="text"
+                required
+                maxLength={32}
+                placeholder="Mis. LGD-D1-A"
+                value={form.questionCode}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    questionCode: e.target.value.toUpperCase(),
+                  }))
+                }
+              />
+            </div>
+
+            <div className="field recruitment-lgd-toggle-field">
+              <label htmlFor="lgd-active">Status Pemakaian</label>
+              <label className="recruitment-checkbox-inline" htmlFor="lgd-active">
+                <input
+                  id="lgd-active"
+                  type="checkbox"
+                  checked={form.isActive}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, isActive: e.target.checked }))
+                  }
+                />
+                <span>Aktif dipakai di pilihan kode LGD kandidat</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="field">
+            <div className="recruitment-label-row">
+              <label htmlFor="lgd-prompt">Ringkasan Studi Kasus LGD *</label>
+              <span className="recruitment-char-count">
+                {form.promptSummary.length} / 1500
+              </span>
+            </div>
+            <textarea
+              id="lgd-prompt"
+              rows={3}
+              maxLength={1500}
+              required
+              placeholder="Mis. H-3 Central Event terjadi hujan deras di Plaza Dr. Angka dan 2 bus peserta Forda terlambat 45 menit..."
+              value={form.promptSummary}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, promptSummary: e.target.value }))
+              }
+            />
+          </div>
+
+          <div className="recruitment-lgd-criteria-box">
+            <div className="recruitment-lgd-criteria-head">
+              <div>
+                <span className="recruitment-rubric-label">
+                  Kriteria Rubrik LGD (Skala 1–4)
+                </span>
+                <span className="field-hint">
+                  Maksimal 12 indikator per kode soal.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="secondary recruitment-btn-sm"
+                disabled={form.criteria.length >= 12}
+                onClick={addCriterion}
+              >
+                + Tambah Kriteria
+              </button>
+            </div>
+
+            <div className="recruitment-lgd-criteria-list">
+              {form.criteria.map((criterion, index) => (
+                <div key={`crit-${index}`} className="recruitment-lgd-criterion-row">
+                  <span className="recruitment-lgd-scale-tag">1–4</span>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    aria-label={`Kriteria LGD ke-${index + 1}`}
+                    placeholder="Mis. Analisis Masalah & Kritis"
+                    value={criterion.label}
+                    onChange={(e) => updateCriterionLabel(index, e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="secondary recruitment-btn-sm"
+                    aria-label={`Hapus kriteria ke-${index + 1}`}
+                    onClick={() => removeCriterion(index)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="recruitment-form-actions">
+            <button type="submit" className="primary" disabled={saving}>
+              {saving
+                ? "Menyimpan…"
+                : form.id
+                  ? "Simpan Perubahan Kode LGD"
+                  : "Simpan Kode Soal LGD"}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={saving}
+              onClick={() => {
+                setDrawerOpen(false);
+                setFormError(null);
+              }}
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </section>
   );
 }

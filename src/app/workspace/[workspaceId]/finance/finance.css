@@ -725,3 +725,171 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+
+/* ==========================================================================
+   Fase 5.2: Ringkasan Kas (SVG Cashflow), Sub-tab & Wizard SPJ 3 Langkah
+   ========================================================================== */
+.finance-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.finance-quick-links > a,
+.finance-quick-links > button {
+  min-height: 2.75rem;
+}
+
+.finance-queue-section {
+  display: grid;
+  gap: .65rem;
+}
+
+.finance-cashflow-card {
+  display: grid;
+  gap: .85rem;
+  padding: 1.05rem 1.15rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(217, 209, 194, .92);
+  background: var(--surface);
+  box-shadow: var(--elevation-sm);
+  min-width: 0;
+}
+
+.finance-cashflow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .55rem 1rem;
+}
+
+.finance-cashflow-head h3 {
+  margin: 0;
+}
+
+.finance-cashflow-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .8rem;
+  font-size: .8rem;
+  font-weight: 620;
+  color: var(--muted);
+}
+
+.finance-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+}
+
+.finance-legend-dot {
+  width: .62rem;
+  height: .62rem;
+  border-radius: 3px;
+}
+
+.finance-legend-in {
+  background: var(--success);
+}
+
+.finance-legend-out {
+  background: var(--accent);
+}
+
+.finance-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.finance-cashflow-svg {
+  display: block;
+  width: 100%;
+  min-width: 17.5rem;
+  height: auto;
+  max-height: 11.5rem;
+  color: var(--navy);
+}
+
+.finance-svg-bar-in {
+  fill: var(--success);
+}
+
+.finance-svg-bar-out {
+  fill: var(--accent);
+}
+
+.finance-svg-label {
+  font-family: var(--font-code);
+  font-size: 10px;
+  font-weight: 650;
+  fill: var(--muted);
+}
+
+.finance-rab-summary {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  font-family: var(--heading);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.finance-channel-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: .65rem;
+}
+
+.finance-channel-picker legend {
+  padding: 0;
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.finance-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .65rem;
+}
+
+.finance-channel-card {
+  display: grid;
+  gap: .28rem;
+  padding: .88rem .95rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  min-height: 4.5rem;
+  transition: border-color var(--motion-state), background-color var(--motion-state), transform var(--motion-press);
+}
+
+.finance-channel-card strong {
+  font-size: .9rem;
+  color: var(--navy);
+}
+
+.finance-channel-card span {
+  font-size: .78rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.finance-channel-card-active {
+  border-color: var(--navy);
+  background: var(--info-surface);
+  box-shadow: inset 3px 0 0 var(--navy);
+}
+
+.finance-channel-card:active {
+  transform: scale(.98);
+}

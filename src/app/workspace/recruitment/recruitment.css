@@ -2360,3 +2360,12 @@
     animation: none;
   }
 }
+
+/* Fase 5.3: Sub-bar Tahap 4 (Penilaian & Farewell) */
+.recruitment-stage4-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+}

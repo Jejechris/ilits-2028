@@ -1,6 +1,8 @@
 import { RouteLink } from "@/components/route-link";
+import { EmptyState } from "@/components/ui/empty-state";
 import { randomUUID } from "node:crypto";
 import { actionLabels, calendarDay, kindLabels, rupiah, statusLabels, type FinanceDetail, type LedgerEntry } from "@/modules/finance/types";
+import { FinanceDrawerButton } from "./finance-drawer";
 import { FinanceForm } from "./finance-form";
 import { amount, ChangeForm, day, Expand, reason } from "./forms";
 
@@ -79,52 +81,96 @@ export function Ledger({ workspace, data, user, admin, personal, page, showForm 
     name: `${item.name} · ${kindLabels[item.kind]}`,
     details: item.details.filter((detail) => !detail.archived),
   }));
-  const pageQuery = page ? `&page=${page}` : "";
   const entries = [...data.transactions].sort((left, right) =>
     Number(right.status === "PENDING") - Number(left.status === "PENDING"));
   const nowMs = Date.now();
   return (
     <section aria-labelledby="ledger-heading" className="finance-stack">
       <div className="finance-section-head">
-        <h2 id="ledger-heading">Transaksi</h2>
+        <div>
+          <h2 id="ledger-heading">Transaksi</h2>
+          <p className="field-hint">
+            Buku kas lengkap dengan persetujuan maker-checker, pembatalan (VOID), dan jejak audit permanen.
+          </p>
+        </div>
         {activeCategories.length > 0 && (
-          <RouteLink className={showForm ? "secondary" : "primary"} href={`?view=transaksi${pageQuery}${showForm ? "" : "&form=pengajuan"}`}>
-            {showForm ? "Tutup formulir" : personal ? "Pencatatan baru" : "Pengajuan baru"}
-          </RouteLink>
+          <FinanceDrawerButton
+            triggerLabel={personal ? "Pencatatan baru" : "Pengajuan baru"}
+            kicker="Buku Kas"
+            title={personal ? "Catat Transaksi Pribadi" : "Ajukan Transaksi Kas Baru"}
+            subtitle="Pilih kategori, nominal rupiah, tanggal transaksi, dan tautan bukti nota Google Drive."
+            initialOpen={showForm}
+          >
+            <FinanceForm
+              workspace={workspace}
+              action="TRANSACTION_SUBMIT"
+              request={randomUUID()}
+              submitLabel={personal ? "Catat transaksi" : undefined}
+              transaction={{ categories: activeCategories, goals: data.goals.filter((goal) => !goal.completed) }}
+              fields={[
+                amount,
+                day,
+                {
+                  name: "receipt_url",
+                  label: "Tautan bukti nota Drive (opsional)",
+                  type: "url",
+                  required: false,
+                  maxLength: 500,
+                  placeholder: "https://drive.google.com/file/d/…",
+                },
+                { name: "note", label: "Keterangan", maxLength: 500 },
+              ]}
+            />
+          </FinanceDrawerButton>
         )}
       </div>
-      {showForm && activeCategories.length > 0 && (
-        <div className="finance-entry-form">
-          <FinanceForm workspace={workspace} action="TRANSACTION_SUBMIT" request={randomUUID()} submitLabel={personal ? "Catat transaksi" : undefined}
-            transaction={{ categories: activeCategories, goals: data.goals.filter((goal) => !goal.completed) }}
-            fields={[
-              amount,
-              day,
-              {
-                name: "receipt_url",
-                label: "Tautan bukti nota Drive (opsional)",
-                type: "url",
-                required: false,
-                maxLength: 500,
-                placeholder: "https://drive.google.com/file/d/…",
-              },
-              { name: "note", label: "Keterangan", maxLength: 500 },
-            ]} />
-        </div>
+
+      {!activeCategories.length && (
+        <EmptyState
+          icon="wallet"
+          title="Belum ada kategori kas aktif"
+          description="Buat minimal satu kategori pemasukan atau pengeluaran terlebih dahulu sebelum mencatat transaksi."
+          action={
+            admin ? (
+              <RouteLink href="?view=kategori" className="primary">
+                Buka Pengaturan Kategori
+              </RouteLink>
+            ) : undefined
+          }
+        />
       )}
-      {!activeCategories.length && <p className="finance-empty">
-        {admin ? <RouteLink href="?view=kategori">Tambah kategori untuk membuka pengajuan transaksi.</RouteLink> : "Minta admin membuat kategori agar transaksi bisa diajukan."}
-      </p>}
-      {entries.length ? (
+
+      {activeCategories.length > 0 && entries.length === 0 && (
+        <EmptyState
+          icon="wallet"
+          title="Belum ada transaksi di halaman ini"
+          description="Klik tombol Pengajuan baru di kanan atas untuk mencatat pemasukan, pengeluaran, atau setoran."
+        />
+      )}
+
+      {entries.length > 0 && (
         <ul className="finance-list">
-          {entries.map((entry) => <Entry key={entry.id} workspace={workspace} entry={entry} user={user} admin={admin} personal={personal} nowMs={nowMs} />)}
+          {entries.map((entry) => (
+            <Entry
+              key={entry.id}
+              workspace={workspace}
+              entry={entry}
+              user={user}
+              admin={admin}
+              personal={personal}
+              nowMs={nowMs}
+            />
+          ))}
         </ul>
-      ) : <p className="finance-empty">Belum ada transaksi di halaman ini.</p>}
-      {(page > 0 || data.has_next) && <nav className="finance-pages" aria-label="Halaman transaksi">
-        {page > 0 && <RouteLink href={`?view=transaksi&page=${page - 1}`}>Sebelumnya</RouteLink>}
-        <span>Halaman {page + 1}</span>
-        {data.has_next && <RouteLink href={`?view=transaksi&page=${page + 1}`}>Berikutnya</RouteLink>}
-      </nav>}
+      )}
+
+      {(page > 0 || data.has_next) && (
+        <nav className="finance-pages" aria-label="Halaman transaksi">
+          {page > 0 && <RouteLink href={`?view=transaksi&page=${page - 1}`}>Sebelumnya</RouteLink>}
+          <span>Halaman {page + 1}</span>
+          {data.has_next && <RouteLink href={`?view=transaksi&page=${page + 1}`}>Berikutnya</RouteLink>}
+        </nav>
+      )}
     </section>
   );
 }

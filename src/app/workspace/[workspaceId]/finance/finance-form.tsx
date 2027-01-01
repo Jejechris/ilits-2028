@@ -43,6 +43,7 @@ export function FinanceForm({ workspace, action, request, fields = [], hidden, t
   useEffect(() => {
     if (!state.message || lastRefreshed.current === revision) return;
     lastRefreshed.current = revision;
+    window.dispatchEvent(new CustomEvent("ilits:finance-form-saved"));
     startTransition(() => {
       if (action === "TRANSACTION_SUBMIT") {
         router.replace("?view=transaksi");

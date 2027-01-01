@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import {
   commandTrackShortLabels,
   orgCommandTracks,
@@ -33,7 +35,7 @@ export function MilestonesBoard({
 }) {
   const [trackFilter, setTrackFilter] = useState<TrackFilter>("ALL");
   const [phaseFilter, setPhaseFilter] = useState<PhaseNumber | "ALL">("ALL");
-  const [formOpen, setFormOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [phaseNumber, setPhaseNumber] = useState<PhaseNumber>(1);
@@ -85,6 +87,12 @@ export function MilestonesBoard({
     setStatus("BELUM");
   }
 
+  function startCreate() {
+    resetForm();
+    setNotice(null);
+    setDrawerOpen(true);
+  }
+
   function startEdit(item: OrgMilestoneItem) {
     setEditingId(item.id);
     setPhaseNumber(item.phase_number);
@@ -95,8 +103,8 @@ export function MilestonesBoard({
     setTaskSummary(item.task_summary);
     setOutputDocUrl(item.output_doc_url ?? "");
     setStatus(item.status);
-    setFormOpen(true);
     setNotice(null);
+    setDrawerOpen(true);
   }
 
   async function saveMilestone(payload: Record<string, unknown>, key: string, okText: string): Promise<boolean> {
@@ -159,7 +167,7 @@ export function MilestonesBoard({
     );
     if (ok) {
       resetForm();
-      setFormOpen(false);
+      setDrawerOpen(false);
     }
   }
 
@@ -188,10 +196,9 @@ export function MilestonesBoard({
     <section className="tl-section" aria-labelledby="milestones-heading">
       <div className="tl-section-head">
         <div>
-          <h2 id="milestones-heading">Milestone Gate Tracker Lintas Divisi (Fase 1–5)</h2>
+          <h2 id="milestones-heading">Milestone Pusat Fase 1–5</h2>
           <p className="tl-section-sub">
-            Lacak gerbang kerja berbasis momen dari Forming Kabinet hingga Pasca Pelaksanaan di Jalur BPH, Internal, dan
-            Eksternal (target skala penuh 722 SDM).
+            Gerbang kerja berbasis momen dari Forming Kabinet hingga Pasca Pelaksanaan di Jalur BPH, Internal, dan Eksternal.
           </p>
         </div>
         <div className="tl-ms-head-actions">
@@ -199,21 +206,14 @@ export function MilestonesBoard({
             {doneCount}/{filtered.length} tuntas
           </span>
           {canCreate && (
-            <button
-              type="button"
-              className="primary tl-ms-cta"
-              onClick={() => {
-                if (formOpen && editingId) resetForm();
-                setFormOpen((open) => !open);
-              }}
-            >
-              {formOpen ? "Tutup Form" : "+ Tambah Milestone"}
+            <button type="button" className="primary tl-ms-cta" onClick={startCreate}>
+              + Tambah Milestone
             </button>
           )}
         </div>
       </div>
 
-      {/* Filter Jalur Komando & Fase */}
+      {/* Filter 1-Baris Jalur Komando & Fase */}
       <div className="tl-filter-card">
         <div className="tl-kind-filters" role="group" aria-label="Filter jalur komando milestone">
           <button
@@ -222,7 +222,7 @@ export function MilestonesBoard({
             aria-pressed={trackFilter === "ALL"}
             onClick={() => setTrackFilter("ALL")}
           >
-            Semua Jalur ({milestones.length})
+            Semua ({milestones.length})
           </button>
           {orgCommandTracks.map((track) => (
             <button
@@ -269,145 +269,19 @@ export function MilestonesBoard({
         </p>
       )}
 
-      {canCreate && formOpen && (
-        <form className="tl-ms-form" onSubmit={handleSubmit}>
-          <h3>{editingId ? "Perbarui Milestone Gate" : "Tambah Milestone Gate Lintas Divisi"}</h3>
-          <div className="tl-ms-form-grid">
-            <div className="field">
-              <label htmlFor="ms-phase">Fase Kepanitiaan</label>
-              <select
-                id="ms-phase"
-                value={String(phaseNumber)}
-                onChange={(e) => setPhaseNumber(Number(e.target.value) as PhaseNumber)}
-              >
-                {PHASES.map((p) => (
-                  <option key={p} value={String(p)}>
-                    {orgMilestonePhaseLabels[p]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="ms-unit">Unit Kerja Target</label>
-              <select
-                id="ms-unit"
-                value={targetWorkspaceId}
-                onChange={(e) => setTargetWorkspaceId(e.target.value)}
-                required={!isExecutive}
-              >
-                {isExecutive && <option value="">Lintas Organisasi (BPH Pusat)</option>}
-                {manageableUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name} · {commandTrackShortLabels[unit.command_track]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="ms-status">Status</label>
-              <select
-                id="ms-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as OrgMilestoneStatus)}
-              >
-                {orgMilestoneStatusOrder.map((st) => (
-                  <option key={st} value={st}>
-                    {orgMilestoneStatusLabels[st]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field tl-ms-span-2">
-              <label htmlFor="ms-title">Judul Milestone</label>
-              <input
-                id="ms-title"
-                required
-                minLength={2}
-                maxLength={160}
-                value={milestoneTitle}
-                onChange={(e) => setMilestoneTitle(e.target.value)}
-                placeholder="Mis. Finalisasi Konsep Grand Design & Kuota 722 SDM"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="ms-start-gate">Gerbang Mulai (Momen Awal)</label>
-              <input
-                id="ms-start-gate"
-                maxLength={120}
-                value={startGateLabel}
-                onChange={(e) => setStartGateLabel(e.target.value)}
-                placeholder="Mis. VPO Internal & Eksternal Terpilih"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="ms-end-gate">Gerbang Batas (Momen Target)</label>
-              <input
-                id="ms-end-gate"
-                maxLength={120}
-                value={endGateLabel}
-                onChange={(e) => setEndGateLabel(e.target.value)}
-                placeholder="Mis. Sidang Konsep Dirpen / Welcome Party"
-              />
-            </div>
-            <div className="field tl-ms-span-2">
-              <label htmlFor="ms-doc">Tautan Output Drive / Docs / Canva (opsional)</label>
-              <input
-                id="ms-doc"
-                type="url"
-                maxLength={500}
-                value={outputDocUrl}
-                onChange={(e) => setOutputDocUrl(e.target.value)}
-                placeholder="https://drive.google.com/... atau https://docs.google.com/..."
-              />
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="ms-summary">Ringkasan Deliverable &amp; Kriteria Selesai</label>
-            <textarea
-              id="ms-summary"
-              required
-              minLength={2}
-              maxLength={1000}
-              rows={2}
-              value={taskSummary}
-              onChange={(e) => setTaskSummary(e.target.value)}
-              placeholder="Jabarkan output konkret yang wajib rampung sebelum gerbang batas tercapai..."
-            />
-          </div>
-
-          <div className="tl-ms-form-actions">
-            <button type="submit" className="primary" disabled={busyKey !== null}>
-              {busyKey === "ms-submit" ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Simpan Milestone"}
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busyKey !== null}
-              onClick={() => {
-                resetForm();
-                setFormOpen(false);
-              }}
-            >
-              Batal
-            </button>
-          </div>
-        </form>
-      )}
-
       {filtered.length === 0 ? (
-        <div className="tl-empty-card">
-          <h3>Belum ada milestone gerbang tercatat</h3>
-          <p>
-            Susun gerbang momen antar-fase (Forming Kabinet, Recruitment, Planning, Pelaksanaan, hingga LPJ) untuk
-            mengawal target lintas jalur BPH, Internal, dan Eksternal.
-          </p>
-          {canCreate && !formOpen && (
-            <button type="button" className="secondary" onClick={() => setFormOpen(true)}>
-              + Tambah Milestone Pertama
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon="calendar"
+          title="Belum ada milestone gerbang pada filter ini"
+          description="Susun gerbang momen antar-fase (Forming Kabinet, Recruitment, Planning, Pelaksanaan, hingga LPJ) untuk mengawal target lintas jalur."
+          action={
+            canCreate ? (
+              <button type="button" className="primary" onClick={startCreate}>
+                + Tambah Milestone Pertama
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="tl-ms-phases">
           {PHASES.map((phase) => {
@@ -522,6 +396,142 @@ export function MilestonesBoard({
           })}
         </div>
       )}
+
+      {/* SlideOverDrawer Tambah / Edit Milestone */}
+      <SlideOverDrawer
+        open={canCreate && drawerOpen}
+        onClose={() => {
+          resetForm();
+          setDrawerOpen(false);
+        }}
+        kicker="Milestone Gerbang Fase 1–5"
+        title={editingId ? "Perbarui Milestone Gate" : "Tambah Milestone Gate Lintas Divisi"}
+        subtitle="Tetapkan momen mulai, gerbang batas, deliverable utama, dan tautan hasil Google Drive/Canva."
+        size="lg"
+      >
+        <form className="tl-ms-drawer-form" onSubmit={handleSubmit}>
+          <div className="tl-ms-form-grid">
+            <div className="field">
+              <label htmlFor="ms-phase">Fase Kepanitiaan</label>
+              <select
+                id="ms-phase"
+                value={String(phaseNumber)}
+                onChange={(e) => setPhaseNumber(Number(e.target.value) as PhaseNumber)}
+              >
+                {PHASES.map((p) => (
+                  <option key={p} value={String(p)}>
+                    {orgMilestonePhaseLabels[p]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="ms-unit">Unit Kerja Target</label>
+              <select
+                id="ms-unit"
+                value={targetWorkspaceId}
+                onChange={(e) => setTargetWorkspaceId(e.target.value)}
+                required={!isExecutive}
+              >
+                {isExecutive && <option value="">Lintas Organisasi (BPH Pusat)</option>}
+                {manageableUnits.map((unit) => (
+                  <option key={unit.id} value={unit.id}>
+                    {unit.name} · {commandTrackShortLabels[unit.command_track]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="ms-status">Status</label>
+              <select
+                id="ms-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as OrgMilestoneStatus)}
+              >
+                {orgMilestoneStatusOrder.map((st) => (
+                  <option key={st} value={st}>
+                    {orgMilestoneStatusLabels[st]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field tl-ms-span-2">
+              <label htmlFor="ms-title">Judul Milestone</label>
+              <input
+                id="ms-title"
+                required
+                minLength={2}
+                maxLength={160}
+                value={milestoneTitle}
+                onChange={(e) => setMilestoneTitle(e.target.value)}
+                placeholder="Mis. Finalisasi Konsep Grand Design & Kuota 722 SDM"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="ms-start-gate">Gerbang Mulai (Momen Awal)</label>
+              <input
+                id="ms-start-gate"
+                maxLength={120}
+                value={startGateLabel}
+                onChange={(e) => setStartGateLabel(e.target.value)}
+                placeholder="Mis. VPO Internal & Eksternal Terpilih"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="ms-end-gate">Gerbang Batas (Momen Target)</label>
+              <input
+                id="ms-end-gate"
+                maxLength={120}
+                value={endGateLabel}
+                onChange={(e) => setEndGateLabel(e.target.value)}
+                placeholder="Mis. Sidang Konsep Dirpen / Welcome Party"
+              />
+            </div>
+            <div className="field tl-ms-span-2">
+              <label htmlFor="ms-doc">Tautan Output Drive / Docs / Canva (opsional)</label>
+              <input
+                id="ms-doc"
+                type="url"
+                maxLength={500}
+                value={outputDocUrl}
+                onChange={(e) => setOutputDocUrl(e.target.value)}
+                placeholder="https://drive.google.com/... atau https://docs.google.com/..."
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="ms-summary">Ringkasan Deliverable &amp; Kriteria Selesai</label>
+            <textarea
+              id="ms-summary"
+              required
+              minLength={2}
+              maxLength={1000}
+              rows={3}
+              value={taskSummary}
+              onChange={(e) => setTaskSummary(e.target.value)}
+              placeholder="Jabarkan output konkret yang wajib rampung sebelum gerbang batas tercapai..."
+            />
+          </div>
+
+          <div className="tl-ms-form-actions">
+            <button type="submit" className="primary" disabled={busyKey !== null}>
+              {busyKey === "ms-submit" ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Simpan Milestone"}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busyKey !== null}
+              onClick={() => {
+                resetForm();
+                setDrawerOpen(false);
+              }}
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </section>
   );
 }

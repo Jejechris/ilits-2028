@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import {
   assistanceStatusLabels,
   assistanceStatusOrder,
@@ -93,6 +95,8 @@ export function VenueAllocationsPanel({
   busyKey,
   saveEntity,
   onError,
+  externalNeedsAvOnly = false,
+  onClearExternalAnomaly,
 }: {
   venues: VenueAllocation[];
   canWrite: boolean;
@@ -100,10 +104,14 @@ export function VenueAllocationsPanel({
   busyKey: string | null;
   saveEntity: SaveEntityFn;
   onError: (msg: string) => void;
+  externalNeedsAvOnly?: boolean;
+  onClearExternalAnomaly?: () => void;
 }) {
   const [facultyFilter, setFacultyFilter] = useState<string>("ALL");
-  const [surveyFilter, setSurveyFilter] = useState<VenueSurveyStatus | "ALL" | "NEEDS_AV">("ALL");
-  const [formOpen, setFormOpen] = useState(false);
+  const [surveyFilter, setSurveyFilter] = useState<VenueSurveyStatus | "ALL" | "NEEDS_AV">(
+    externalNeedsAvOnly ? "NEEDS_AV" : "ALL",
+  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [facultyCode, setFacultyCode] = useState("FTEIC");
@@ -127,6 +135,14 @@ export function VenueAllocationsPanel({
   const [labSopNotes, setLabSopNotes] = useState("");
   const [surveyStatus, setSurveyStatus] = useState<VenueSurveyStatus>("BELUM_SURVEY");
 
+  useEffect(() => {
+    if (externalNeedsAvOnly) {
+      setSurveyFilter("NEEDS_AV");
+    }
+  }, [externalNeedsAvOnly]);
+
+  const effectiveSurveyFilter = externalNeedsAvOnly ? "NEEDS_AV" : surveyFilter;
+
   const needsAvCount = useMemo(
     () => venues.filter((item) => needsLteAvCheck(item)).length,
     [venues],
@@ -135,11 +151,11 @@ export function VenueAllocationsPanel({
   const filtered = useMemo(() => {
     return venues.filter((item) => {
       if (facultyFilter !== "ALL" && item.faculty_code !== facultyFilter) return false;
-      if (surveyFilter === "NEEDS_AV") return needsLteAvCheck(item);
-      if (surveyFilter !== "ALL" && item.survey_status !== surveyFilter) return false;
+      if (effectiveSurveyFilter === "NEEDS_AV") return needsLteAvCheck(item);
+      if (effectiveSurveyFilter !== "ALL" && item.survey_status !== effectiveSurveyFilter) return false;
       return true;
     });
-  }, [venues, facultyFilter, surveyFilter]);
+  }, [venues, facultyFilter, effectiveSurveyFilter]);
 
   function resetForm() {
     setEditingId(null);
@@ -165,6 +181,11 @@ export function VenueAllocationsPanel({
     setSurveyStatus("BELUM_SURVEY");
   }
 
+  function startCreate() {
+    resetForm();
+    setDrawerOpen(true);
+  }
+
   function startEdit(item: VenueAllocation) {
     setEditingId(item.id);
     setFacultyCode(item.faculty_code);
@@ -187,7 +208,7 @@ export function VenueAllocationsPanel({
     setRedZoneNotes(item.red_zone_notes ?? "");
     setLabSopNotes(item.lab_sop_notes ?? "");
     setSurveyStatus(item.survey_status);
-    setFormOpen(true);
+    setDrawerOpen(true);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -231,29 +252,29 @@ export function VenueAllocationsPanel({
     );
     if (ok) {
       resetForm();
-      setFormOpen(false);
+      setDrawerOpen(false);
     }
+  }
+
+  function applyLocalSurveyFilter(next: VenueSurveyStatus | "ALL" | "NEEDS_AV") {
+    if (externalNeedsAvOnly && next !== "NEEDS_AV") {
+      onClearExternalAnomaly?.();
+    }
+    setSurveyFilter(next);
   }
 
   return (
     <section id="ops-panel-ruangan" role="tabpanel" aria-labelledby="ops-tab-ruangan" className="ops-panel">
       <div className="ops-panel-head">
         <div>
-          <h2>Matriks Alokasi Ruangan, Red Zone Lab &amp; TOA (40 Departemen)</h2>
+          <h2>Ruangan &amp; Cek AV (LTE × SFS)</h2>
           <p className="field-hint">
-            Petakan ruangan utama/cadangan, daftar prodi &amp; HMD, batas kloter, area Red Zone terlarang, ketersediaan TOA HMD, titik Google Maps, serta SOP lab per departemen ITS.
+            Matriks ruang utama/cadangan 40 departemen, urutan buka 04.00 WIB, area Red Zone, ketersediaan TOA HMD, dan serah-terima cek AV oleh LTE.
           </p>
         </div>
         {canWrite && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              if (formOpen && editingId) resetForm();
-              setFormOpen((open) => !open);
-            }}
-          >
-            {formOpen ? "Tutup formulir" : "+ Tambah Ruangan/Lab"}
+          <button type="button" className="primary" onClick={startCreate}>
+            + Tambah Ruangan / Lab
           </button>
         )}
       </div>
@@ -261,8 +282,8 @@ export function VenueAllocationsPanel({
       <div className="ops-filters" role="group" aria-label="Filter status survei ruangan">
         <button
           type="button"
-          className={surveyFilter === "ALL" ? "ops-filter ops-filter-active" : "ops-filter"}
-          onClick={() => setSurveyFilter("ALL")}
+          className={effectiveSurveyFilter === "ALL" ? "ops-filter ops-filter-active" : "ops-filter"}
+          onClick={() => applyLocalSurveyFilter("ALL")}
         >
           Semua ({venues.length})
         </button>
@@ -270,18 +291,18 @@ export function VenueAllocationsPanel({
           <button
             key={st}
             type="button"
-            className={surveyFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
-            onClick={() => setSurveyFilter(st)}
+            className={effectiveSurveyFilter === st ? "ops-filter ops-filter-active" : "ops-filter"}
+            onClick={() => applyLocalSurveyFilter(st)}
           >
             {venueSurveyLabels[st]} ({venues.filter((v) => v.survey_status === st).length})
           </button>
         ))}
         <button
           type="button"
-          className={surveyFilter === "NEEDS_AV" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
-          onClick={() => setSurveyFilter(surveyFilter === "NEEDS_AV" ? "ALL" : "NEEDS_AV")}
+          className={effectiveSurveyFilter === "NEEDS_AV" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
+          onClick={() => applyLocalSurveyFilter(effectiveSurveyFilter === "NEEDS_AV" ? "ALL" : "NEEDS_AV")}
         >
-          Belum Dicek AV oleh LTE ({needsAvCount})
+          Belum Cek AV ({needsAvCount})
         </button>
         <select
           aria-label="Filter fakultas"
@@ -296,9 +317,18 @@ export function VenueAllocationsPanel({
         </select>
       </div>
 
-      {canWrite && formOpen && (
-        <form className="ops-form" onSubmit={handleSubmit}>
-          <h3>{editingId ? "Perbarui alokasi ruangan/lab" : "Tambah alokasi ruangan/lab departemen"}</h3>
+      <SlideOverDrawer
+        open={canWrite && drawerOpen}
+        onClose={() => {
+          resetForm();
+          setDrawerOpen(false);
+        }}
+        kicker="Matriks Ruangan & AV"
+        title={editingId ? "Perbarui Alokasi Ruangan / Lab" : "Tambah Alokasi Ruangan / Lab"}
+        subtitle="Catat ruang utama, cadangan, urutan buka 04.00 WIB, Red Zone, TOA, dan hasil cek AV LTE."
+        size="lg"
+      >
+        <form className="ops-drawer-form" onSubmit={handleSubmit}>
           <div className="ops-form-grid">
             <div className="field">
               <label htmlFor="venue-faculty">Fakultas</label>
@@ -417,7 +447,7 @@ export function VenueAllocationsPanel({
               </select>
             </div>
             <div className="field">
-              <label htmlFor="venue-open-prio">Prioritas Buka 04.00 WIB oleh SFS (1–50, opsional)</label>
+              <label htmlFor="venue-open-prio">Prioritas Buka 04.00 WIB oleh SFS (1–50)</label>
               <input
                 id="venue-open-prio"
                 type="number"
@@ -494,7 +524,7 @@ export function VenueAllocationsPanel({
               maxLength={1000}
               value={redZoneNotes}
               onChange={(e) => setRedZoneNotes(e.target.value)}
-              placeholder="Mis. Lantai 3 area riset tegangan tinggi & ruang server terlarang bagi peserta Safari Faculty."
+              placeholder="Mis. Lantai 3 area riset tegangan tinggi & ruang server terlarang bagi peserta."
             />
           </div>
 
@@ -511,27 +541,51 @@ export function VenueAllocationsPanel({
 
           <div className="ops-form-actions">
             <button type="submit" className="primary" disabled={busyKey !== null}>
-              {busyKey === "venue-submit" ? "Menyimpan..." : editingId ? "Simpan perubahan" : "Simpan ruangan"}
+              {busyKey === "venue-submit" ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Simpan Ruangan"}
             </button>
-            <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetForm(); setFormOpen(false); }}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busyKey !== null}
+              onClick={() => {
+                resetForm();
+                setDrawerOpen(false);
+              }}
+            >
               Batal
             </button>
           </div>
         </form>
-      )}
+      </SlideOverDrawer>
 
       {filtered.length === 0 ? (
-        <div className="ops-empty">
-          <strong>{venues.length === 0 ? "Belum ada data alokasi ruangan/lab" : "Tidak ada ruangan yang cocok dengan filter"}</strong>
-          <p className="field-hint">
-            Catat ruang utama, cadangan, kapasitas, dan SOP laboratorium 39 departemen untuk Safari Faculty, ODL, TCP, hingga Start/End Point.
-          </p>
-          {canWrite && !formOpen && (
-            <button type="button" className="secondary" onClick={() => setFormOpen(true)}>
-              Tambah ruangan pertama
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon="map"
+          title={venues.length === 0 ? "Belum ada data alokasi ruangan & lab" : "Tidak ada ruangan pada filter ini"}
+          description={
+            venues.length === 0
+              ? "Catat ruang utama, cadangan, kapasitas, Red Zone, dan SOP laboratorium departemen ITS untuk Safari Faculty, ODL, TCP, dan Start/End Point."
+              : "Ubah filter survei atau matikan filter anomali untuk melihat seluruh ruangan."
+          }
+          action={
+            venues.length === 0 && canWrite ? (
+              <button type="button" className="primary" onClick={startCreate}>
+                + Tambah Ruangan Pertama
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setFacultyFilter("ALL");
+                  applyLocalSurveyFilter("ALL");
+                }}
+              >
+                Tampilkan Semua Ruangan
+              </button>
+            )
+          }
+        />
       ) : (
         <ul className="ops-list">
           {filtered.map((item) => (
@@ -729,6 +783,8 @@ export function AssistanceStakeholdersPanel({
   busyKey,
   saveEntity,
   onError,
+  externalStakeholderFilter = "ALL",
+  onClearExternalAnomaly,
 }: {
   stakeholders: StakeholderEntry[];
   sessions: AssistanceSession[];
@@ -737,9 +793,11 @@ export function AssistanceStakeholdersPanel({
   busyKey: string | null;
   saveEntity: SaveEntityFn;
   onError: (msg: string) => void;
+  externalStakeholderFilter?: "ALL" | "ESCALATION" | "OVER_QUOTA";
+  onClearExternalAnomaly?: () => void;
 }) {
-  // Assistance session form
-  const [assistFormOpen, setAssistFormOpen] = useState(false);
+  // Assistance session drawer state
+  const [assistDrawerOpen, setAssistDrawerOpen] = useState(false);
   const [assistId, setAssistId] = useState<string | null>(null);
   const [assistStakeholderId, setAssistStakeholderId] = useState("");
   const [orgName, setOrgName] = useState("");
@@ -758,8 +816,8 @@ export function AssistanceStakeholdersPanel({
   const [assistStatus, setAssistStatus] = useState<AssistanceStatus>("TERJADWAL");
   const [assistNotes, setAssistNotes] = useState("");
 
-  // Stakeholder directory form
-  const [stFormOpen, setStFormOpen] = useState(false);
+  // Stakeholder directory drawer state
+  const [stDrawerOpen, setStDrawerOpen] = useState(false);
   const [stId, setStId] = useState<string | null>(null);
   const [stRole, setStRole] = useState<StakeholderRoleType>("DOSEN_ODL");
   const [stFullName, setStFullName] = useState("");
@@ -777,7 +835,16 @@ export function AssistanceStakeholdersPanel({
   const [stDelegationQuota, setStDelegationQuota] = useState("7");
   const [stConfirmedDelegates, setStConfirmedDelegates] = useState("0");
   const [stNotes, setStNotes] = useState("");
-  const [stFilter, setStFilter] = useState<"ALL" | "ESCALATION" | "OVER_QUOTA">("ALL");
+  const [stFilter, setStFilter] = useState<"ALL" | "ESCALATION" | "OVER_QUOTA">(externalStakeholderFilter);
+
+  useEffect(() => {
+    if (externalStakeholderFilter !== "ALL") {
+      setStFilter(externalStakeholderFilter);
+    }
+  }, [externalStakeholderFilter]);
+
+  const effectiveStFilter =
+    externalStakeholderFilter !== "ALL" ? externalStakeholderFilter : stFilter;
 
   const escalationCount = useMemo(
     () => stakeholders.filter((st) => st.responsiveness_status === "BUTUH_ESKALASI_INTERNAL").length,
@@ -792,13 +859,20 @@ export function AssistanceStakeholdersPanel({
   );
   const filteredStakeholders = useMemo(() => {
     return stakeholders.filter((st) => {
-      if (stFilter === "ESCALATION") return st.responsiveness_status === "BUTUH_ESKALASI_INTERNAL";
-      if (stFilter === "OVER_QUOTA") {
+      if (effectiveStFilter === "ESCALATION") return st.responsiveness_status === "BUTUH_ESKALASI_INTERNAL";
+      if (effectiveStFilter === "OVER_QUOTA") {
         return computeDelegationOverQuota(st.delegation_quota, st.confirmed_delegates_count).isOverQuota;
       }
       return true;
     });
-  }, [stakeholders, stFilter]);
+  }, [stakeholders, effectiveStFilter]);
+
+  function applyLocalStFilter(next: "ALL" | "ESCALATION" | "OVER_QUOTA") {
+    if (externalStakeholderFilter !== "ALL" && next !== externalStakeholderFilter) {
+      onClearExternalAnomaly?.();
+    }
+    setStFilter(next);
+  }
 
   function resetAssistForm() {
     setAssistId(null);
@@ -820,6 +894,11 @@ export function AssistanceStakeholdersPanel({
     setAssistNotes("");
   }
 
+  function startCreateAssist() {
+    resetAssistForm();
+    setAssistDrawerOpen(true);
+  }
+
   function startEditAssist(item: AssistanceSession) {
     setAssistId(item.id);
     setAssistStakeholderId(item.stakeholder_id ?? "");
@@ -838,7 +917,7 @@ export function AssistanceStakeholdersPanel({
     setMinutesDocUrl(item.minutes_doc_url ?? "");
     setAssistStatus(item.status);
     setAssistNotes(item.notes ?? "");
-    setAssistFormOpen(true);
+    setAssistDrawerOpen(true);
   }
 
   async function handleAssistSubmit(e: React.FormEvent) {
@@ -878,7 +957,7 @@ export function AssistanceStakeholdersPanel({
     );
     if (ok) {
       resetAssistForm();
-      setAssistFormOpen(false);
+      setAssistDrawerOpen(false);
     }
   }
 
@@ -900,6 +979,11 @@ export function AssistanceStakeholdersPanel({
     setStDelegationQuota("7");
     setStConfirmedDelegates("0");
     setStNotes("");
+  }
+
+  function startCreateStakeholder() {
+    resetStForm();
+    setStDrawerOpen(true);
   }
 
   function startEditStakeholder(item: StakeholderEntry) {
@@ -927,7 +1011,7 @@ export function AssistanceStakeholdersPanel({
     setStDelegationQuota(String(item.delegation_quota ?? 7));
     setStConfirmedDelegates(String(item.confirmed_delegates_count ?? 0));
     setStNotes(item.notes ?? "");
-    setStFormOpen(true);
+    setStDrawerOpen(true);
   }
 
   async function handleStSubmit(e: React.FormEvent) {
@@ -971,156 +1055,220 @@ export function AssistanceStakeholdersPanel({
     );
     if (ok) {
       resetStForm();
-      setStFormOpen(false);
+      setStDrawerOpen(false);
     }
   }
 
   return (
     <section id="ops-panel-asistensi" role="tabpanel" aria-labelledby="ops-tab-asistensi" className="ops-panel">
-      {/* Bagian 1: Readiness Asistensi HMD / BEM-F */}
+      {/* Bagian 1: Direktori Stakeholder & Materi Narasumber ODL */}
       <div className="ops-panel-head">
         <div>
-          <h2>Readiness Asistensi HMD &amp; BEM-F</h2>
+          <h2>Direktori Stakeholder &amp; Kesiapan Materi ODL</h2>
           <p className="field-hint">
-            Pantau jadwal asistensi, kuorum wajib minimal 1 Staffli + 5 PIC lintas sub-event (PR, ODL, TCP, Start/End Point, Safari Faculty), tautan PPT Canva, dan notulensi.
+            Pantau gelar resmi surat/sertifikat, status kontak, kuota delegasi HMD, eskalasi internal, PPT materi operator LTE, dan bank soal Pre/Post-Test.
           </p>
         </div>
         {canWrite && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              if (assistFormOpen && assistId) resetAssistForm();
-              setAssistFormOpen((open) => !open);
-            }}
-          >
-            {assistFormOpen ? "Tutup form asistensi" : "+ Jadwalkan Asistensi"}
+          <div className="ops-head-actions">
+            <button type="button" className="primary" onClick={startCreateStakeholder}>
+              + Tambah Stakeholder
+            </button>
+            <button type="button" className="secondary" onClick={startCreateAssist}>
+              + Jadwalkan Asistensi
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="ops-filters" role="group" aria-label="Filter eskalasi dan kuota delegasi stakeholder">
+        <button
+          type="button"
+          className={effectiveStFilter === "ALL" ? "ops-filter ops-filter-active" : "ops-filter"}
+          onClick={() => applyLocalStFilter("ALL")}
+        >
+          Semua Stakeholder ({stakeholders.length})
+        </button>
+        <button
+          type="button"
+          className={effectiveStFilter === "ESCALATION" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
+          onClick={() => applyLocalStFilter(effectiveStFilter === "ESCALATION" ? "ALL" : "ESCALATION")}
+        >
+          Perlu Eskalasi Internal ({escalationCount})
+        </button>
+        <button
+          type="button"
+          className={effectiveStFilter === "OVER_QUOTA" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
+          onClick={() => applyLocalStFilter(effectiveStFilter === "OVER_QUOTA" ? "ALL" : "OVER_QUOTA")}
+        >
+          Over-Quota Delegasi ({overQuotaCount})
+        </button>
+      </div>
+
+      {filteredStakeholders.length === 0 ? (
+        <EmptyState
+          icon="users"
+          title={
+            stakeholders.length === 0
+              ? "Belum ada stakeholder tercatat di direktori"
+              : "Tidak ada stakeholder yang cocok dengan filter ini"
+          }
+          description={
+            stakeholders.length === 0
+              ? "Lengkapi daftar Dekan, Dosen ODL, dan perwakilan HMD/BEM-F sebagai acuan penulisan surat, sertifikat, dan kesiapan materi."
+              : "Semua lembaga yang terpantau dalam kondisi normal atau klik tombol di bawah untuk menampilkan seluruh direktori."
+          }
+          action={
+            stakeholders.length === 0 && canWrite ? (
+              <button type="button" className="primary" onClick={startCreateStakeholder}>
+                + Tambah Stakeholder Pertama
+              </button>
+            ) : (
+              <button type="button" className="secondary" onClick={() => applyLocalStFilter("ALL")}>
+                Tampilkan Semua Stakeholder
+              </button>
+            )
+          }
+        />
+      ) : (
+        <ul className="ops-list">
+          {filteredStakeholders.map((item) => {
+            const contactState: StakeholderContactStatus =
+              item.contact_status ??
+              (item.confirmation_status === "TERKONFIRMASI"
+                ? "KONFIRMASI_HADIR"
+                : item.confirmation_status === "BERHALANGAN"
+                  ? "PERLU_BACKUP"
+                  : item.confirmation_status);
+            const quotaEval = computeDelegationOverQuota(item.delegation_quota, item.confirmed_delegates_count);
+            const respState = item.responsiveness_status ?? "RESPONSIF";
+            return (
+              <li key={item.id} className="ops-card">
+                <div className="ops-card-head">
+                  <div>
+                    <div className="ops-title-row">
+                      <span className="ops-pill ops-pill-zone">{item.faculty_code}</span>
+                      <h3>{item.full_name_with_title}</h3>
+                    </div>
+                    <p className="field-hint">
+                      {stakeholderRoleLabels[item.role_type]} · {item.department_or_org} · {stakeholderSubEventLabels[item.sub_event_type]}
+                      {` · Delegasi ${quotaEval.confirmed}/${quotaEval.quota}`}
+                      {item.internal_connector_label ? ` · Penghubung: ${item.internal_connector_label}` : ""}
+                    </p>
+                  </div>
+                  <div className="ops-badges">
+                    <span
+                      className={`ops-pill ${
+                        contactState === "KONFIRMASI_HADIR"
+                          ? "ops-pill-approved"
+                          : contactState === "PERLU_BACKUP"
+                            ? "ops-pill-ppe"
+                            : contactState === "DIHUBUNGI"
+                              ? "ops-pill-in_progress"
+                              : "ops-pill-not_started"
+                      }`}
+                    >
+                      {stakeholderContactLabels[contactState] ?? stakeholderConfirmationLabels[item.confirmation_status]}
+                    </span>
+                    {respState === "BUTUH_ESKALASI_INTERNAL" && (
+                      <span className="ops-pill ops-pill-danger">Perlu Eskalasi Internal</span>
+                    )}
+                    {respState === "LAMBAT" && (
+                      <span className="ops-pill ops-pill-ppe">Respons Lambat</span>
+                    )}
+                    {quotaEval.isOverQuota && (
+                      <span className="ops-pill ops-pill-danger">
+                        Over-Quota (+{quotaEval.excessCount})
+                      </span>
+                    )}
+                    {item.backup_speaker_available && (
+                      <span className="ops-pill ops-pill-zone">Backup HMD Siap</span>
+                    )}
+                    {item.quiz_ready && (
+                      <span className="ops-pill ops-pill-approved">Pre/Post-Test Siap ✓</span>
+                    )}
+                  </div>
+                </div>
+                {item.notes && <p className="ops-note">{item.notes}</p>}
+                <div className="ops-card-foot">
+                  <div className="ops-links">
+                    {item.invitation_letter_url && isValidProofUrl(item.invitation_letter_url) && (
+                      <a className="workspace-link" href={item.invitation_letter_url} target="_blank" rel="noreferrer">
+                        Surat Undangan/TOR ↗
+                      </a>
+                    )}
+                    {item.material_ppt_url && isValidProofUrl(item.material_ppt_url) && (
+                      <a className="workspace-link" href={item.material_ppt_url} target="_blank" rel="noreferrer">
+                        PPT Materi ↗
+                      </a>
+                    )}
+                    {item.prepost_quiz_url && isValidQuizOrDocUrl(item.prepost_quiz_url) && (
+                      <a className="workspace-link" href={item.prepost_quiz_url} target="_blank" rel="noreferrer">
+                        Bank Soal Pre/Post ↗
+                      </a>
+                    )}
+                    {!item.invitation_letter_url && !item.material_ppt_url && !item.prepost_quiz_url && (
+                      <span className="field-hint">Diperbarui oleh {item.updated_by ?? "panitia"}</span>
+                    )}
+                  </div>
+                  {(canWrite || canDelete) && (
+                    <div className="ops-actions">
+                      {canWrite && (
+                        <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditStakeholder(item)}>
+                          Ubah / Materi
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="plain-button team-danger ops-btn-sm"
+                          disabled={busyKey !== null}
+                          onClick={() =>
+                            void saveEntity("STAKEHOLDER", { action: "DELETE", id: item.id }, `st-del-${item.id}`, `${item.full_name_with_title} dihapus.`)
+                          }
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* Bagian 2: Readiness Asistensi HMD / BEM-F */}
+      <div className="ops-divider" />
+
+      <div className="ops-panel-head">
+        <div>
+          <h3>Readiness Asistensi HMD &amp; BEM-F ({sessions.length})</h3>
+          <p className="field-hint">
+            Pantau jadwal asistensi, kuorum wajib minimal 1 Staffli + 5 PIC lintas sub-event (PR, ODL, TCP, Start/End Point, Safari Faculty), PPT Canva, dan notulensi.
+          </p>
+        </div>
+        {canWrite && (
+          <button type="button" className="secondary" onClick={startCreateAssist}>
+            + Jadwalkan Asistensi
           </button>
         )}
       </div>
 
-      {canWrite && assistFormOpen && (
-        <form className="ops-form" onSubmit={handleAssistSubmit}>
-          <h3>{assistId ? "Perbarui sesi asistensi" : "Tambah sesi asistensi HMD / BEM-F"}</h3>
-          <div className="ops-form-grid">
-            <div className="field">
-              <label htmlFor="as-org">Nama HMD / BEM-F</label>
-              <input
-                id="as-org"
-                required
-                maxLength={140}
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-                placeholder="Mis. HMTC (Teknik Informatika) / BEM FTEIC"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="as-fac">Fakultas</label>
-              <select id="as-fac" value={assistFaculty} onChange={(e) => setAssistFaculty(e.target.value)}>
-                {itsFacultyCodes.map((code) => (
-                  <option key={code} value={code}>{code}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="as-st">Tautkan Perwakilan Stakeholder (opsional)</label>
-              <select id="as-st" value={assistStakeholderId} onChange={(e) => setAssistStakeholderId(e.target.value)}>
-                <option value="">Tidak ditautkan</option>
-                {stakeholders.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.full_name_with_title} ({st.department_or_org})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="as-sched">Jadwal Asistensi (WIB)</label>
-              <input id="as-sched" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="as-mode">Mode</label>
-              <select id="as-mode" value={mode} onChange={(e) => setMode(e.target.value as AssistanceMode)}>
-                <option value="OFFLINE">Offline (Tatap Muka)</option>
-                <option value="ONLINE">Online (Zoom / Meet)</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="as-status">Status Asistensi</label>
-              <select id="as-status" value={assistStatus} onChange={(e) => setAssistStatus(e.target.value as AssistanceStatus)}>
-                {assistanceStatusOrder.map((st) => (
-                  <option key={st} value={st}>{assistanceStatusLabels[st]}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="as-loc">Lokasi Ruangan atau Tautan Rapat</label>
-            <input id="as-loc" maxLength={500} value={locationOrLink} onChange={(e) => setLocationOrLink(e.target.value)} placeholder="Mis. Sekre HMTC Tower 2 / Link Zoom" />
-          </div>
-
-          <fieldset className="ops-quorum-box">
-            <legend>Checklist Kuorum Wajib (Min. 1 Staffli + 5 PIC Lintas Sub-Event)</legend>
-            <div className="ops-check-row">
-              <label className="ops-check-pill">
-                <input type="checkbox" checked={staffliJoined} onChange={(e) => setStaffliJoined(e.target.checked)} />
-                <span>Staff Ahli (1+)</span>
-              </label>
-              <label className="ops-check-pill">
-                <input type="checkbox" checked={picPrJoined} onChange={(e) => setPicPrJoined(e.target.checked)} />
-                <span>PIC PR</span>
-              </label>
-              <label className="ops-check-pill">
-                <input type="checkbox" checked={picOdlJoined} onChange={(e) => setPicOdlJoined(e.target.checked)} />
-                <span>PIC ODL</span>
-              </label>
-              <label className="ops-check-pill">
-                <input type="checkbox" checked={picTcpJoined} onChange={(e) => setPicTcpJoined(e.target.checked)} />
-                <span>PIC TCP</span>
-              </label>
-              <label className="ops-check-pill">
-                <input type="checkbox" checked={picSpepJoined} onChange={(e) => setPicSpepJoined(e.target.checked)} />
-                <span>PIC Start/End Point</span>
-              </label>
-              <label className="ops-check-pill">
-                <input type="checkbox" checked={picSfJoined} onChange={(e) => setPicSfJoined(e.target.checked)} />
-                <span>PIC Safari Faculty</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <div className="ops-form-grid">
-            <div className="field">
-              <label htmlFor="as-ppt">Tautan PPT Asistensi (Canva / Drive)</label>
-              <input id="as-ppt" type="url" maxLength={500} value={pptCanvaUrl} onChange={(e) => setPptCanvaUrl(e.target.value)} placeholder="https://www.canva.com/design/..." />
-            </div>
-            <div className="field">
-              <label htmlFor="as-min">Tautan Notulensi Asistensi (Docs / Drive)</label>
-              <input id="as-min" type="url" maxLength={500} value={minutesDocUrl} onChange={(e) => setMinutesDocUrl(e.target.value)} placeholder="https://docs.google.com/document/d/..." />
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="as-notes">Catatan Hasil Asistensi (opsional)</label>
-            <input id="as-notes" maxLength={1000} value={assistNotes} onChange={(e) => setAssistNotes(e.target.value)} placeholder="Mis. HMD menyetujui rute lab & mengirimkan daftar pemateri ODL." />
-          </div>
-
-          <div className="ops-form-actions">
-            <button type="submit" className="primary" disabled={busyKey !== null}>
-              {busyKey === "assist-submit" ? "Menyimpan..." : assistId ? "Simpan perubahan" : "Simpan asistensi"}
-            </button>
-            <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetAssistForm(); setAssistFormOpen(false); }}>
-              Batal
-            </button>
-          </div>
-        </form>
-      )}
-
       {sessions.length === 0 ? (
-        <div className="ops-empty">
-          <strong>Belum ada sesi asistensi HMD/BEM-F tercatat</strong>
-          <p className="field-hint">Jadwalkan asistensi seluruh HMD &amp; BEM-F untuk memastikan keselarasan teknis 4 sub-event Central Event.</p>
-        </div>
+        <EmptyState
+          icon="calendar"
+          title="Belum ada sesi asistensi HMD/BEM-F tercatat"
+          description="Jadwalkan asistensi seluruh HMD & BEM-F untuk menyelaraskan teknis 4 sub-event Central Event."
+          action={
+            canWrite ? (
+              <button type="button" className="secondary" onClick={startCreateAssist}>
+                + Jadwalkan Asistensi Pertama
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <ul className="ops-list">
           {sessions.map((item) => {
@@ -1202,57 +1350,19 @@ export function AssistanceStakeholdersPanel({
         </ul>
       )}
 
-      {/* Bagian 2: Direktori Stakeholder Resmi */}
-      <div className="ops-divider" />
-
-      <div className="ops-panel-head">
-        <div>
-          <h3>Direktori Stakeholder &amp; Kesiapan Materi Narasumber ODL</h3>
-          <p className="field-hint">
-            Pantau end-to-end gelar resmi surat/sertifikat, konfirmasi kehadiran, surat undangan PDF, PPT materi untuk operator LTE, kesiapan backup HMD, hingga tautan bank soal Pre/Post-Test.
-          </p>
-        </div>
-        {canWrite && (
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              if (stFormOpen && stId) resetStForm();
-              setStFormOpen((open) => !open);
-            }}
-          >
-            {stFormOpen ? "Tutup form stakeholder" : "+ Tambah Stakeholder"}
-          </button>
-        )}
-      </div>
-
-      <div className="ops-filters" role="group" aria-label="Filter eskalasi dan kuota delegasi stakeholder">
-        <button
-          type="button"
-          className={stFilter === "ALL" ? "ops-filter ops-filter-active" : "ops-filter"}
-          onClick={() => setStFilter("ALL")}
-        >
-          Semua Stakeholder ({stakeholders.length})
-        </button>
-        <button
-          type="button"
-          className={stFilter === "ESCALATION" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
-          onClick={() => setStFilter(stFilter === "ESCALATION" ? "ALL" : "ESCALATION")}
-        >
-          Perlu Eskalasi Internal ({escalationCount})
-        </button>
-        <button
-          type="button"
-          className={stFilter === "OVER_QUOTA" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
-          onClick={() => setStFilter(stFilter === "OVER_QUOTA" ? "ALL" : "OVER_QUOTA")}
-        >
-          Over-Quota Delegasi ({overQuotaCount})
-        </button>
-      </div>
-
-      {canWrite && stFormOpen && (
-        <form className="ops-form" onSubmit={handleStSubmit}>
-          <h3>{stId ? "Perbarui data stakeholder" : "Tambah stakeholder resmi"}</h3>
+      {/* Drawer Form Stakeholder */}
+      <SlideOverDrawer
+        open={canWrite && stDrawerOpen}
+        onClose={() => {
+          resetStForm();
+          setStDrawerOpen(false);
+        }}
+        kicker="Direktori Stakeholder"
+        title={stId ? "Perbarui Data Stakeholder & Materi" : "Tambah Stakeholder Resmi"}
+        subtitle="Catat gelar resmi, status kontak, kuota delegasi HMD, eskalasi internal, PPT materi, dan tautan bank soal Pre/Post-Test."
+        size="lg"
+      >
+        <form className="ops-drawer-form" onSubmit={handleStSubmit}>
           <div className="ops-form-grid">
             <div className="field">
               <label htmlFor="st-role">Peran</label>
@@ -1417,136 +1527,157 @@ export function AssistanceStakeholdersPanel({
           </div>
           <div className="ops-form-actions">
             <button type="submit" className="primary" disabled={busyKey !== null}>
-              {busyKey === "st-submit" ? "Menyimpan..." : stId ? "Simpan perubahan" : "Simpan stakeholder"}
+              {busyKey === "st-submit" ? "Menyimpan..." : stId ? "Simpan Perubahan" : "Simpan Stakeholder"}
             </button>
-            <button type="button" className="secondary" disabled={busyKey !== null} onClick={() => { resetStForm(); setStFormOpen(false); }}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busyKey !== null}
+              onClick={() => {
+                resetStForm();
+                setStDrawerOpen(false);
+              }}
+            >
               Batal
             </button>
           </div>
         </form>
-      )}
+      </SlideOverDrawer>
 
-      {filteredStakeholders.length === 0 ? (
-        <div className="ops-empty">
-          <strong>
-            {stakeholders.length === 0
-              ? "Belum ada stakeholder tercatat di direktori"
-              : "Tidak ada stakeholder yang cocok dengan filter ini"}
-          </strong>
-          <p className="field-hint">
-            {stakeholders.length === 0
-              ? "Lengkapi daftar Dekan, Dosen ODL, dan perwakilan HMD/BEM-F sebagai acuan penulisan surat & sertifikat."
-              : "Semua lembaga yang terpantau saat ini dalam kondisi normal atau coba tampilkan semua stakeholder."}
-          </p>
-        </div>
-      ) : (
-        <ul className="ops-list">
-          {filteredStakeholders.map((item) => {
-            const contactState: StakeholderContactStatus =
-              item.contact_status ??
-              (item.confirmation_status === "TERKONFIRMASI"
-                ? "KONFIRMASI_HADIR"
-                : item.confirmation_status === "BERHALANGAN"
-                  ? "PERLU_BACKUP"
-                  : item.confirmation_status);
-            const quotaEval = computeDelegationOverQuota(item.delegation_quota, item.confirmed_delegates_count);
-            const respState = item.responsiveness_status ?? "RESPONSIF";
-            return (
-              <li key={item.id} className="ops-card">
-                <div className="ops-card-head">
-                  <div>
-                    <div className="ops-title-row">
-                      <span className="ops-pill ops-pill-zone">{item.faculty_code}</span>
-                      <h3>{item.full_name_with_title}</h3>
-                    </div>
-                    <p className="field-hint">
-                      {stakeholderRoleLabels[item.role_type]} · {item.department_or_org} · {stakeholderSubEventLabels[item.sub_event_type]}
-                      {` · Delegasi ${quotaEval.confirmed}/${quotaEval.quota}`}
-                      {item.internal_connector_label ? ` · Penghubung: ${item.internal_connector_label}` : ""}
-                    </p>
-                  </div>
-                  <div className="ops-badges">
-                    <span
-                      className={`ops-pill ${
-                        contactState === "KONFIRMASI_HADIR"
-                          ? "ops-pill-approved"
-                          : contactState === "PERLU_BACKUP"
-                            ? "ops-pill-ppe"
-                            : contactState === "DIHUBUNGI"
-                              ? "ops-pill-in_progress"
-                              : "ops-pill-not_started"
-                      }`}
-                    >
-                      {stakeholderContactLabels[contactState] ?? stakeholderConfirmationLabels[item.confirmation_status]}
-                    </span>
-                    {respState === "BUTUH_ESKALASI_INTERNAL" && (
-                      <span className="ops-pill ops-pill-danger">Perlu Eskalasi Internal</span>
-                    )}
-                    {respState === "LAMBAT" && (
-                      <span className="ops-pill ops-pill-ppe">Respons Lambat</span>
-                    )}
-                    {quotaEval.isOverQuota && (
-                      <span className="ops-pill ops-pill-danger">
-                        Over-Quota (+{quotaEval.excessCount})
-                      </span>
-                    )}
-                    {item.backup_speaker_available && (
-                      <span className="ops-pill ops-pill-zone">Backup HMD Siap</span>
-                    )}
-                    {item.quiz_ready && (
-                      <span className="ops-pill ops-pill-approved">Pre/Post-Test Siap ✓</span>
-                    )}
-                  </div>
-                </div>
-                {item.notes && <p className="ops-note">{item.notes}</p>}
-                <div className="ops-card-foot">
-                  <div className="ops-links">
-                    {item.invitation_letter_url && isValidProofUrl(item.invitation_letter_url) && (
-                      <a className="workspace-link" href={item.invitation_letter_url} target="_blank" rel="noreferrer">
-                        Surat Undangan/TOR ↗
-                      </a>
-                    )}
-                    {item.material_ppt_url && isValidProofUrl(item.material_ppt_url) && (
-                      <a className="workspace-link" href={item.material_ppt_url} target="_blank" rel="noreferrer">
-                        PPT Materi ↗
-                      </a>
-                    )}
-                    {item.prepost_quiz_url && isValidQuizOrDocUrl(item.prepost_quiz_url) && (
-                      <a className="workspace-link" href={item.prepost_quiz_url} target="_blank" rel="noreferrer">
-                        Bank Soal Pre/Post ↗
-                      </a>
-                    )}
-                    {!item.invitation_letter_url && !item.material_ppt_url && !item.prepost_quiz_url && (
-                      <span className="field-hint">Diperbarui oleh {item.updated_by ?? "panitia"}</span>
-                    )}
-                  </div>
-                  {(canWrite || canDelete) && (
-                    <div className="ops-actions">
-                      {canWrite && (
-                        <button type="button" className="secondary ops-btn-sm" disabled={busyKey !== null} onClick={() => startEditStakeholder(item)}>
-                          Ubah / Materi
-                        </button>
-                      )}
-                      {canDelete && (
-                        <button
-                          type="button"
-                          className="plain-button team-danger ops-btn-sm"
-                          disabled={busyKey !== null}
-                          onClick={() =>
-                            void saveEntity("STAKEHOLDER", { action: "DELETE", id: item.id }, `st-del-${item.id}`, `${item.full_name_with_title} dihapus.`)
-                          }
-                        >
-                          Hapus
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {/* Drawer Form Asistensi HMD / BEM-F */}
+      <SlideOverDrawer
+        open={canWrite && assistDrawerOpen}
+        onClose={() => {
+          resetAssistForm();
+          setAssistDrawerOpen(false);
+        }}
+        kicker="Readiness Asistensi"
+        title={assistId ? "Perbarui Sesi Asistensi" : "Jadwalkan Asistensi HMD / BEM-F"}
+        subtitle="Pastikan kuorum minimal 1 Staffli + 5 PIC lintas sub-event hadir dan PPT/notulensi tertaut."
+        size="lg"
+      >
+        <form className="ops-drawer-form" onSubmit={handleAssistSubmit}>
+          <div className="ops-form-grid">
+            <div className="field">
+              <label htmlFor="as-org">Nama HMD / BEM-F</label>
+              <input
+                id="as-org"
+                required
+                maxLength={140}
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+                placeholder="Mis. HMTC (Teknik Informatika) / BEM FTEIC"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="as-fac">Fakultas</label>
+              <select id="as-fac" value={assistFaculty} onChange={(e) => setAssistFaculty(e.target.value)}>
+                {itsFacultyCodes.map((code) => (
+                  <option key={code} value={code}>{code}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="as-st">Tautkan Perwakilan Stakeholder (opsional)</label>
+              <select id="as-st" value={assistStakeholderId} onChange={(e) => setAssistStakeholderId(e.target.value)}>
+                <option value="">Tidak ditautkan</option>
+                {stakeholders.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.full_name_with_title} ({st.department_or_org})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="as-sched">Jadwal Asistensi (WIB)</label>
+              <input id="as-sched" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="as-mode">Mode</label>
+              <select id="as-mode" value={mode} onChange={(e) => setMode(e.target.value as AssistanceMode)}>
+                <option value="OFFLINE">Offline (Tatap Muka)</option>
+                <option value="ONLINE">Online (Zoom / Meet)</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="as-status">Status Asistensi</label>
+              <select id="as-status" value={assistStatus} onChange={(e) => setAssistStatus(e.target.value as AssistanceStatus)}>
+                {assistanceStatusOrder.map((st) => (
+                  <option key={st} value={st}>{assistanceStatusLabels[st]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="as-loc">Lokasi Ruangan atau Tautan Rapat</label>
+            <input id="as-loc" maxLength={500} value={locationOrLink} onChange={(e) => setLocationOrLink(e.target.value)} placeholder="Mis. Sekre HMTC Tower 2 / Link Zoom" />
+          </div>
+
+          <fieldset className="ops-quorum-box">
+            <legend>Checklist Kuorum Wajib (Min. 1 Staffli + 5 PIC Lintas Sub-Event)</legend>
+            <div className="ops-check-row">
+              <label className="ops-check-pill">
+                <input type="checkbox" checked={staffliJoined} onChange={(e) => setStaffliJoined(e.target.checked)} />
+                <span>Staff Ahli (1+)</span>
+              </label>
+              <label className="ops-check-pill">
+                <input type="checkbox" checked={picPrJoined} onChange={(e) => setPicPrJoined(e.target.checked)} />
+                <span>PIC PR</span>
+              </label>
+              <label className="ops-check-pill">
+                <input type="checkbox" checked={picOdlJoined} onChange={(e) => setPicOdlJoined(e.target.checked)} />
+                <span>PIC ODL</span>
+              </label>
+              <label className="ops-check-pill">
+                <input type="checkbox" checked={picTcpJoined} onChange={(e) => setPicTcpJoined(e.target.checked)} />
+                <span>PIC TCP</span>
+              </label>
+              <label className="ops-check-pill">
+                <input type="checkbox" checked={picSpepJoined} onChange={(e) => setPicSpepJoined(e.target.checked)} />
+                <span>PIC Start/End Point</span>
+              </label>
+              <label className="ops-check-pill">
+                <input type="checkbox" checked={picSfJoined} onChange={(e) => setPicSfJoined(e.target.checked)} />
+                <span>PIC Safari Faculty</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div className="ops-form-grid">
+            <div className="field">
+              <label htmlFor="as-ppt">Tautan PPT Asistensi (Canva / Drive)</label>
+              <input id="as-ppt" type="url" maxLength={500} value={pptCanvaUrl} onChange={(e) => setPptCanvaUrl(e.target.value)} placeholder="https://www.canva.com/design/..." />
+            </div>
+            <div className="field">
+              <label htmlFor="as-min">Tautan Notulensi Asistensi (Docs / Drive)</label>
+              <input id="as-min" type="url" maxLength={500} value={minutesDocUrl} onChange={(e) => setMinutesDocUrl(e.target.value)} placeholder="https://docs.google.com/document/d/..." />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="as-notes">Catatan Hasil Asistensi (opsional)</label>
+            <input id="as-notes" maxLength={1000} value={assistNotes} onChange={(e) => setAssistNotes(e.target.value)} placeholder="Mis. HMD menyetujui rute lab & mengirimkan daftar pemateri ODL." />
+          </div>
+
+          <div className="ops-form-actions">
+            <button type="submit" className="primary" disabled={busyKey !== null}>
+              {busyKey === "assist-submit" ? "Menyimpan..." : assistId ? "Simpan Perubahan" : "Simpan Asistensi"}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busyKey !== null}
+              onClick={() => {
+                resetAssistForm();
+                setAssistDrawerOpen(false);
+              }}
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </section>
   );
 }

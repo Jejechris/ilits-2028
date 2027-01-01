@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ActionDropdown } from "@/components/ui/action-dropdown";
 import { buildLpjCsv, lpjFilename } from "@/modules/finance/lpj-export";
 import type { DisbursementListResponse, FinanceDetail, Summary } from "@/modules/finance/types";
 
@@ -49,13 +50,23 @@ export function LpjExportActions({
   }
 
   return (
-    <div className="lpj-actions" role="group" aria-label="Ekspor laporan LPJ">
-      <button type="button" className="primary" onClick={handleDownloadCsv}>
-        {downloaded ? "CSV LPJ terunduh ✓" : "Unduh Rekap LPJ (.csv)"}
-      </button>
-      <button type="button" className="secondary" onClick={() => window.print()}>
-        Cetak / Simpan PDF
-      </button>
-    </div>
+    <ActionDropdown
+      label={downloaded ? "LPJ terunduh ✓" : "Ekspor LPJ"}
+      variant="primary"
+      items={[
+        {
+          id: "csv",
+          label: "Unduh Rekap LPJ (.csv)",
+          description: "Saldo, realisasi kategori, status transaksi, dan ringkasan RAB/SPJ.",
+          onSelect: handleDownloadCsv,
+        },
+        {
+          id: "print",
+          label: "Cetak / Simpan PDF",
+          description: "Format cetak bersih tanpa sidebar untuk lampiran LPJ resmi.",
+          onSelect: () => window.print(),
+        },
+      ]}
+    />
   );
 }

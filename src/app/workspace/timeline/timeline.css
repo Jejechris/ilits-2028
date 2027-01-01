@@ -1484,3 +1484,9 @@
   padding: .25rem .62rem;
   font-size: .8rem;
 }
+
+/* Fase 5.4A: Form Milestone di dalam SlideOverDrawer */
+.tl-ms-drawer-form {
+  display: grid;
+  gap: .95rem;
+}

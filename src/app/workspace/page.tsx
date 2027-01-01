@@ -416,6 +416,7 @@ export default async function WorkspacePage() {
         {passwordBanner}
 
         <QuickStartGuide
+          profile="STAFF"
           primaryWorkspaceId={primaryOrg.workspace_id}
           primaryWorkspaceName={primaryOrg.name}
         />
@@ -789,6 +790,13 @@ export default async function WorkspacePage() {
 
         {passwordBanner}
 
+        <QuickStartGuide
+          profile="UNIT_LEADER"
+          primaryWorkspaceId={primaryOrg.workspace_id}
+          primaryWorkspaceName={primaryOrg.name}
+          defaultCollapsed
+        />
+
         <HomeTabs
           ariaLabel="Tampilan beranda pimpinan unit"
           tabs={[
@@ -1133,6 +1141,13 @@ export default async function WorkspacePage() {
       </div>
 
       {passwordBanner}
+
+      <QuickStartGuide
+        profile="EXECUTIVE"
+        primaryWorkspaceId={primaryOrg.workspace_id}
+        primaryWorkspaceName={primaryOrg.name}
+        defaultCollapsed
+      />
 
       <HomeTabs
         ariaLabel="Tampilan meja komando eksekutif"

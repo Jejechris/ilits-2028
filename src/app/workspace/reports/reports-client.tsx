@@ -2,6 +2,7 @@
 
 import { memo, useMemo, useState } from "react";
 import { RouteLink } from "@/components/route-link";
+import { ActionDropdown } from "@/components/ui/action-dropdown";
 import {
   commandTrackLabels,
   ILITS_2028_TARGET_SDM,
@@ -390,20 +391,32 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
         </div>
 
         <div className="rpt-export-actions">
-          <button
-            type="button"
-            className="secondary rpt-btn"
-            onClick={handleRefresh}
+          <ActionDropdown
+            label={refreshing ? "Menyegarkan…" : "Ekspor Data"}
+            variant="primary"
             disabled={refreshing}
-          >
-            {refreshing ? "Memuat…" : "Muat ulang"}
-          </button>
-          <button type="button" className="primary rpt-btn rpt-btn-csv" onClick={handleDownloadCsv}>
-            Unduh CSV Kinerja
-          </button>
-          <button type="button" className="secondary rpt-btn" onClick={handleDownloadJson}>
-            Unduh JSON Snapshot
-          </button>
+            items={[
+              {
+                id: "csv",
+                label: "Unduh CSV Kinerja (.csv)",
+                description: "Siap dibuka di Excel atau Google Sheets untuk lampiran LPJ.",
+                onSelect: handleDownloadCsv,
+              },
+              {
+                id: "json",
+                label: "Unduh JSON Snapshot (.json)",
+                description: "Arsip data terstruktur bebas PII untuk Estafet 2029.",
+                onSelect: handleDownloadJson,
+              },
+              {
+                id: "refresh",
+                label: "Muat Ulang Snapshot",
+                description: "Tarik ulang seluruh metrik kinerja terbaru dari database.",
+                disabled: refreshing,
+                onSelect: () => void handleRefresh(),
+              },
+            ]}
+          />
         </div>
       </section>
 
