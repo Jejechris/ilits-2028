@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyDelayToRundown,
+  computeCascadeDelayWarnings,
   getJakartaCountdown,
   minutesToTime,
   shiftTimeString,
@@ -38,5 +39,44 @@ describe("rundown-utils", () => {
     expect(getJakartaCountdown("2027-01-10", reference)).toEqual({ daysLeft: 9, label: "H-9" });
     expect(getJakartaCountdown("2027-01-01", reference)).toEqual({ daysLeft: 0, label: "HARI-H" });
     expect(getJakartaCountdown("2026-12-29", reference)).toEqual({ daysLeft: -3, label: "H+3" });
+  });
+
+  it("mendeteksi Cascade Delay Warning saat pergeseran waktu memotong batas turnaround rotasi paralel", () => {
+    const rotationSlots = [
+      {
+        id: "r1",
+        start: "2027-01-10T09:00",
+        end: "2027-01-10T09:30",
+        title: "Pos Lab Robotika",
+        location: "Tower 2",
+        rotation_group: "Kloter A · FTEIC",
+        max_turnaround_minutes: 30,
+      },
+      {
+        id: "r2",
+        start: "2027-01-10T09:35",
+        end: "2027-01-10T10:05",
+        title: "Pos Lab Robotika",
+        location: "Tower 2",
+        rotation_group: "Kloter B · FTIRS",
+        max_turnaround_minutes: 30,
+      },
+    ];
+
+    expect(computeCascadeDelayWarnings(rotationSlots, 0)).toEqual([]);
+    expect(computeCascadeDelayWarnings(rotationSlots, -15)).toEqual([]);
+
+    const warn10 = computeCascadeDelayWarnings(rotationSlots, 10);
+    expect(warn10).toHaveLength(2);
+    expect(warn10[0]).toMatchObject({
+      slotId: "r1",
+      rotationGroup: "Kloter A · FTEIC",
+      affectedNextGroup: "Kloter B · FTIRS",
+      severity: "WARN",
+    });
+
+    const crit20 = computeCascadeDelayWarnings(rotationSlots, 20);
+    expect(crit20[0].severity).toBe("CRITICAL");
+    expect(crit20[0].message).toContain("Kloter B · FTIRS");
   });
 });

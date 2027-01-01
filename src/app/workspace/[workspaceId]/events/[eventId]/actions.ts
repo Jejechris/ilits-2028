@@ -12,6 +12,7 @@ import {
   playbookCategories,
   playbookSeverities,
   qcFeasibilityStatuses,
+  screenCueTypes,
   vipStatuses,
   type CorridorSide,
   type EventCommand,
@@ -22,6 +23,7 @@ import {
   type PlaybookCategory,
   type PlaybookSeverity,
   type QcFeasibilityStatus,
+  type ScreenCueType,
   type VipStatus,
 } from "@/modules/events/types";
 import { isValidReferenceUrl } from "@/modules/requests/types";
@@ -63,6 +65,26 @@ export async function saveEvent(
       }
     }
     input.division_assignments = assignments;
+
+    const rawCue = (values.screen_cue_type || "NONE").toUpperCase();
+    if (!screenCueTypes.includes(rawCue as ScreenCueType)) {
+      return { ...failure, error: "Pilih jenis cue layar operator LTE yang valid." };
+    }
+    input.screen_cue_type = rawCue;
+    input.screen_cue_notes = values.screen_cue_notes ? values.screen_cue_notes.slice(0, 300) : null;
+
+    if (values.max_turnaround_minutes) {
+      if (!/^\d{1,3}$/.test(values.max_turnaround_minutes)) {
+        return { ...failure, error: "Batas durasi turnaround rotasi harus angka bulat antara 1 dan 240 menit." };
+      }
+      const parsedTurnaround = Number(values.max_turnaround_minutes);
+      if (parsedTurnaround < 1 || parsedTurnaround > 240) {
+        return { ...failure, error: "Batas durasi turnaround rotasi harus antara 1 dan 240 menit." };
+      }
+      input.max_turnaround_minutes = parsedTurnaround;
+    } else {
+      input.max_turnaround_minutes = null;
+    }
   }
   if (command === "PROGRESS_PROPOSE") {
     const mode = String(form.get("progress_mode") ?? "");

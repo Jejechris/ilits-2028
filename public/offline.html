@@ -287,6 +287,16 @@
             if (r.station) {
               rLi.appendChild(el("div", "meta", "Pos: " + String(r.station)));
             }
+            if (r.rotation_group) {
+              var rotText = "Rotasi: " + String(r.rotation_group) +
+                (r.max_turnaround_minutes ? " (Maks " + String(r.max_turnaround_minutes) + " mnt)" : "");
+              rLi.appendChild(el("div", "meta", rotText));
+            }
+            if (r.screen_cue_type && r.screen_cue_type !== "NONE") {
+              var cueText = "Cue Layar LTE: " + String(r.screen_cue_type) +
+                (r.screen_cue_notes ? " — " + String(r.screen_cue_notes) : "");
+              rLi.appendChild(el("div", "meta", cueText));
+            }
             if (r.note) {
               rLi.appendChild(el("div", "meta", String(r.note)));
             }

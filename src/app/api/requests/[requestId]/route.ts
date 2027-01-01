@@ -6,7 +6,9 @@ import {
   formatRequestWaNotification,
   isValidReferenceUrl,
   letterStages,
+  letterTemplateTypes,
   type LetterStage,
+  type LetterTemplateType,
   type RequestAction,
 } from "@/modules/requests/types";
 
@@ -106,7 +108,7 @@ export async function PATCH(
     }
   }
 
-  let meta: Record<string, string | null> | null = null;
+  let meta: Record<string, unknown> | null = null;
   if (body.meta !== undefined && body.meta !== null) {
     if (!isPlainObject(body.meta)) {
       return jsonResponse({ error: "Format metadata surat tidak valid." }, 400);
@@ -172,6 +174,31 @@ export async function PATCH(
         );
       }
       meta.signed_doc_url = trimmed || null;
+    }
+    if ("letterTemplateType" in body.meta) {
+      const val = body.meta.letterTemplateType;
+      if (val !== null && val !== "") {
+        if (typeof val !== "string" || !letterTemplateTypes.includes(val.trim().toUpperCase() as LetterTemplateType)) {
+          return jsonResponse({ error: "Jenis template surat resmi tidak valid." }, 400);
+        }
+        meta.letter_template_type = val.trim().toUpperCase();
+      } else {
+        meta.letter_template_type = null;
+      }
+    }
+    if ("signoffMatrix" in body.meta) {
+      const val = body.meta.signoffMatrix;
+      if (val !== null) {
+        if (!isPlainObject(val)) {
+          return jsonResponse({ error: "Format matriks 4 tanda tangan BEM ITS tidak valid." }, 400);
+        }
+        meta.signoff_matrix = {
+          ketupel_signed: val.ketupel_signed === true,
+          menlu_signed: val.menlu_signed === true,
+          menko_signed: val.menko_signed === true,
+          presbem_signed: val.presbem_signed === true,
+        };
+      }
     }
   }
 

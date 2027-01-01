@@ -2,7 +2,18 @@ export const eventFields = {
   EVENT_DATE_SET: ["event_date"],
   STATION_SAVE: ["id", "name", "location"],
   STATION_CHECK: ["id", "ready"],
-  RUNDOWN_SAVE: ["id", "title", "start", "end", "station", "note", "rotation_group"],
+  RUNDOWN_SAVE: [
+    "id",
+    "title",
+    "start",
+    "end",
+    "station",
+    "note",
+    "rotation_group",
+    "screen_cue_type",
+    "screen_cue_notes",
+    "max_turnaround_minutes",
+  ],
   TASK_SAVE: ["id", "title", "owner", "station"],
   PROGRESS_PROPOSE: ["task", "progress", "note"],
   PROGRESS_REVIEW: ["id", "approve", "note"],
@@ -35,6 +46,28 @@ export const jukjukDivisionLabels: Record<JukjukDivision, string> = {
 };
 
 export type DivisionAssignments = Partial<Record<JukjukDivision, string>>;
+
+export const screenCueTypes = [
+  "NONE",
+  "BUMPER_AUDIO",
+  "BUMPER_NON_AUDIO",
+  "PPT_MATERI",
+  "QR_PRESENSI",
+  "QR_PREPOST_TEST",
+  "VIDEO_PROFILE",
+] as const;
+
+export type ScreenCueType = (typeof screenCueTypes)[number];
+
+export const screenCueLabels: Record<ScreenCueType, string> = {
+  NONE: "Tanpa Cue Layar",
+  BUMPER_AUDIO: "Bumper + Audio",
+  BUMPER_NON_AUDIO: "Bumper Tanpa Audio (Visual Only)",
+  PPT_MATERI: "PPT Materi Narasumber",
+  QR_PRESENSI: "QR Presensi Peserta",
+  QR_PREPOST_TEST: "QR Pre/Post-Test & Wooclap",
+  VIDEO_PROFILE: "Video Profil ITS / Departemen",
+};
 
 export type QcFeasibilityStatus = "LAYAK" | "RUSAK_RINGAN" | "TIDAK_LAYAK";
 
@@ -228,6 +261,9 @@ export interface RundownItem {
   note: string | null;
   division_assignments?: DivisionAssignments | null;
   rotation_group?: string | null;
+  screen_cue_type?: ScreenCueType;
+  screen_cue_notes?: string | null;
+  max_turnaround_minutes?: number | null;
 }
 
 export interface SubEventKpiItem {

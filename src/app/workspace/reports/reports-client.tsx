@@ -2,6 +2,11 @@
 
 import { memo, useMemo, useState } from "react";
 import { RouteLink } from "@/components/route-link";
+import {
+  commandTrackLabels,
+  ILITS_2028_TARGET_SDM,
+  type CommandTrack,
+} from "@/modules/access/org-blueprint";
 import { rupiah } from "@/modules/finance/types";
 import { requestCategoryLabels, type RequestCategory } from "@/modules/requests/types";
 import type { OrgPerformanceReport } from "@/modules/timeline/types";
@@ -184,6 +189,29 @@ function buildPerformanceCsv(report: OrgPerformanceReport): string {
         ),
       );
     }
+  }
+
+  if (report.headcount) {
+    lines.push(
+      "",
+      csvRow(["6C. KETERISIAN SDM PER JALUR KOMANDO & UNIT (TARGET 722 SDM)"]),
+      csvRow(["Indikator", "Nilai"]),
+      csvRow(["Total Penugasan Terisi", report.headcount.total_filled]),
+      csvRow(["Anggota Unik Terdaftar", report.headcount.distinct_members]),
+      csvRow(["Total Kuota Unit Terpantau", report.headcount.total_quota]),
+      csvRow(["Rasio Keterisian Kuota (%)", `${report.headcount.fill_rate}%`]),
+      "",
+      csvRow(["Jalur Komando", "Jumlah Unit", "Terisi", "Kuota", "Rasio (%)"]),
+      ...report.headcount.by_track.map((row) =>
+        csvRow([
+          commandTrackLabels[row.track as CommandTrack] ?? row.track,
+          row.unit_count,
+          row.filled,
+          row.quota,
+          `${row.fill_rate}%`,
+        ]),
+      ),
+    );
   }
 
   if (report.can_see_finance && report.finance !== null) {
@@ -861,6 +889,70 @@ export function ReportsClient({ initialReport }: { initialReport: OrgPerformance
               <p className="rpt-bento-foot">
                 Belum ada indikator KPI sub-event yang diisi. Tambahkan KPI melalui tab <strong>KPI Capaian</strong> di Event Hub.
               </p>
+            )}
+          </article>
+        )}
+
+        {/* Keterisian SDM per Jalur Komando & Unit Kerja (Migrasi 34) */}
+        {report.headcount && (
+          <article className="rpt-bento-card cv-auto">
+            <div className="rpt-bento-head">
+              <h2>Keterisian SDM (Target {ILITS_2028_TARGET_SDM})</h2>
+              <RouteLink href="/workspace/timeline" className="rpt-panel-link">
+                Milestone &amp; Jalur →
+              </RouteLink>
+            </div>
+
+            <dl className="rpt-mini-grid">
+              <div>
+                <dt>SDM Terisi / Kuota</dt>
+                <dd>
+                  {report.headcount.total_filled}/{report.headcount.total_quota > 0 ? report.headcount.total_quota : ILITS_2028_TARGET_SDM}
+                </dd>
+              </div>
+              <div>
+                <dt>Anggota Unik</dt>
+                <dd>{report.headcount.distinct_members}</dd>
+              </div>
+            </dl>
+
+            {report.headcount.by_track.length > 0 ? (
+              <div className="rpt-progress-group">
+                {report.headcount.by_track.map((tr) => (
+                  <div key={tr.track} className="rpt-progress-item">
+                    <div className="rpt-progress-label">
+                      <span>
+                        {commandTrackLabels[tr.track as CommandTrack] ?? tr.track} ({tr.unit_count} unit)
+                      </span>
+                      <strong>
+                        {tr.filled}/{tr.quota > 0 ? tr.quota : "—"} ({tr.fill_rate}%)
+                      </strong>
+                    </div>
+                    <MiniSvgBar
+                      percent={tr.fill_rate}
+                      tone={tr.track === "BPH" ? "terracotta" : tr.track === "INTERNAL" ? "blue" : "emerald"}
+                      label={`Keterisian ${tr.track}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rpt-bento-foot">
+                Atur kuota jabatan tiap unit agar rasio keterisian SDM lintas Jalur Internal &amp; Eksternal terhitung otomatis.
+              </p>
+            )}
+
+            {report.headcount.by_unit.length > 0 && (
+              <ul className="rpt-hc-unit-list" aria-label="Rincian keterisian SDM per unit">
+                {report.headcount.by_unit.slice(0, 8).map((u) => (
+                  <li key={u.workspace_id} className="rpt-hc-unit-row">
+                    <span>{u.name}</span>
+                    <strong>
+                      {u.filled}/{u.quota > 0 ? u.quota : "—"}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
             )}
           </article>
         )}

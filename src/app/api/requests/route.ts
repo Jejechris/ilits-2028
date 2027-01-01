@@ -7,16 +7,19 @@ import {
   isValidIsoDate,
   isValidReferenceUrl,
   letterStages,
+  letterTemplateTypes,
   requestCategories,
   requestKinds,
   requestPriorities,
   requestStatuses,
   type LetterStage,
+  type LetterTemplateType,
   type RequestCategory,
   type RequestKind,
   type RequestPriority,
   type RequestStatus,
   type ServiceRequestsListResponse,
+  type SignoffMatrix,
   type SopChecklistItem,
   type SpkDetails,
 } from "@/modules/requests/types";
@@ -255,6 +258,31 @@ export async function POST(request: Request) {
     letterStage = normalized as LetterStage;
   }
 
+  let letterTemplateType: LetterTemplateType | null = null;
+  if (body.letterTemplateType !== undefined && body.letterTemplateType !== null && body.letterTemplateType !== "") {
+    if (typeof body.letterTemplateType !== "string") {
+      return jsonResponse({ error: "Jenis template surat resmi tidak valid." }, 400);
+    }
+    const normalized = body.letterTemplateType.trim().toUpperCase();
+    if (!letterTemplateTypes.includes(normalized as LetterTemplateType)) {
+      return jsonResponse({ error: "Jenis template surat resmi tidak valid." }, 400);
+    }
+    letterTemplateType = normalized as LetterTemplateType;
+  }
+
+  let signoffMatrix: SignoffMatrix = {};
+  if (body.signoffMatrix !== undefined && body.signoffMatrix !== null) {
+    if (!isPlainObject(body.signoffMatrix)) {
+      return jsonResponse({ error: "Format matriks 4 tanda tangan BEM ITS tidak valid." }, 400);
+    }
+    signoffMatrix = {
+      ketupel_signed: body.signoffMatrix.ketupel_signed === true,
+      menlu_signed: body.signoffMatrix.menlu_signed === true,
+      menko_signed: body.signoffMatrix.menko_signed === true,
+      presbem_signed: body.signoffMatrix.presbem_signed === true,
+    };
+  }
+
   let draftDocUrl: string | null = null;
   if (body.draftDocUrl !== undefined && body.draftDocUrl !== null && body.draftDocUrl !== "") {
     if (typeof body.draftDocUrl !== "string") {
@@ -431,6 +459,8 @@ export async function POST(request: Request) {
       letter_number: letterNumber,
       recipient_name: recipientName,
       letter_stage: letterStage,
+      letter_template_type: letterTemplateType,
+      signoff_matrix: requestKind === "PERSURATAN_BIROKRASI" ? signoffMatrix : {},
       draft_doc_url: draftDocUrl,
       signed_doc_url: signedDocUrl,
       spk_details: spkDetails,

@@ -12,7 +12,9 @@ export interface Field {
   value?: string | null;
   length?: number;
   optional?: boolean;
-  type?: "datetime-local" | "date" | "text";
+  type?: "datetime-local" | "date" | "text" | "number";
+  min?: number;
+  max?: number;
   choices?: Array<{ id: string; name: string }>;
 }
 
@@ -89,7 +91,8 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
                   <textarea id={id} name={field.key} defaultValue={value} required={!field.optional} rows={2} maxLength={500} />
                 ) : (
                   <input id={id} name={field.key} defaultValue={value} required={!field.optional}
-                    maxLength={field.length ?? 120} type={field.type ?? "text"} />
+                    maxLength={field.length ?? 120} type={field.type ?? "text"}
+                    min={field.min} max={field.max} />
                 )}
               </div>
             );

@@ -699,3 +699,16 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+
+/* Serah-Terima AV SFS x LTE & Eskalasi / Over-Quota Delegasi HMD (Migrasi 34) */
+.ops-pill-danger {
+  background: #fef1f2;
+  color: #9f1239;
+  border-color: rgba(159, 18, 57, .3);
+}
+
+.ops-filter-warn {
+  border-color: rgba(180, 35, 24, .3);
+  color: #9f1239;
+  background: #fff8f8;
+}

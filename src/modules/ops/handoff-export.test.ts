@@ -193,7 +193,10 @@ describe("handoff-export", () => {
             maps_url: "https://maps.app.goo.gl/DemoTower2",
             red_zone_notes: "Ruang server Lt. 3 terlarang bagi non-warga departemen",
             lab_sop_notes: "Wajib sepatu tertutup",
-            survey_status: "TERSURVEY",
+            opening_priority_order: 1,
+            av_checked_by_lte: false,
+            mic_count: 3,
+            survey_status: "FIKSASI",
           },
         ],
         stakeholders: [
@@ -210,6 +213,10 @@ describe("handoff-export", () => {
             backup_speaker_available: true,
             prepost_quiz_url: "https://app.wooclap.com/ILITSODL",
             quiz_ready: false,
+            responsiveness_status: "BUTUH_ESKALASI_INTERNAL",
+            internal_connector_label: "Staffli SF (warga HMTC)",
+            delegation_quota: 7,
+            confirmed_delegates_count: 10,
           },
         ],
         assistance_sessions: [
@@ -242,7 +249,12 @@ describe("handoff-export", () => {
     expect(md).toContain("Prof. Dr. Contoh Dekan, M.T.");
     expect(md).toContain("Konfirmasi Hadir");
     expect(md).toContain("HMTC");
-    expect(md).toContain("Fiksasi survei lapangan pada 1 ruangan/lab departemen");
+    expect(md).toContain("Belum Dicek AV LTE (3 mic)");
+    expect(md).toContain("10/7 (Over-Quota +3)");
+    expect(md).toContain("Butuh Eskalasi Internal (Staffli SF (warga HMTC))");
+    expect(md).toContain("Segera lakukan serah-terima & cek AV oleh OPR-LTE pada 1 ruangan Fiksasi");
+    expect(md).toContain("Aktifkan jalur penghubung internal untuk 1 stakeholder");
+    expect(md).toContain("delegasi Over-Quota");
     expect(md).toContain("Ajukan request TOA ke OPR-LTE untuk 1 departemen");
     expect(md).toContain("Lengkapi PPT materi dan bank soal Pre/Post-Test untuk 1 pemateri ODL");
     expect(md).toContain("Tuntaskan 1 sesi asistensi HMD/BEM-F beserta kuorum 1 Staffli + 5 PIC");

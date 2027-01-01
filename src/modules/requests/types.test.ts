@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  bemSignoffSigners,
   computeSlaState,
+  evaluateBemSignoffMatrix,
   formatRequestWaNotification,
   isValidIsoDate,
   isValidReferenceUrl,
   letterStageLabels,
   letterStages,
+  letterTemplateLabels,
+  letterTemplateTypes,
   requestCategories,
   requestCategoryLabels,
   requestEventLabels,
@@ -299,6 +303,68 @@ describe("requests domain helpers", () => {
         expect(requestCategories).toContain(preset.category);
         expect(requestKinds).toContain(preset.requestKind);
       }
+    });
+
+    it("mencakup seluruh 12 unit layanan SOP riil ILITS serta evaluasi 4 tanda tangan BEM ITS (Migrasi 34)", () => {
+      const keys = new Set(sopPresetTemplates.map((item) => item.key));
+      for (const expectedKey of [
+        "sekbend-surat",
+        "sekbend-spk",
+        "opr-lte-large",
+        "opr-sfs-venue",
+        "opr-medical-standby",
+        "opr-consumption-order",
+        "mamod-content",
+        "damen-data-qr",
+        "webdev-feature",
+        "er-stakeholder-pr",
+        "bnm-ms-cd",
+        "decor-install",
+        "finance-fundraising",
+      ]) {
+        expect(keys.has(expectedKey)).toBe(true);
+      }
+
+      expect(letterTemplateTypes).toHaveLength(8);
+      expect(Object.keys(letterTemplateLabels).sort()).toEqual([...letterTemplateTypes].sort());
+      expect(bemSignoffSigners).toHaveLength(4);
+
+      expect(evaluateBemSignoffMatrix(null)).toEqual({
+        signedCount: 0,
+        totalRequired: 4,
+        complete: false,
+        pendingSigners: ["Ketupel", "Menlu", "Menko", "PresBEM"],
+        signedSigners: [],
+      });
+
+      expect(
+        evaluateBemSignoffMatrix({
+          ketupel_signed: true,
+          menlu_signed: true,
+          menko_signed: false,
+          presbem_signed: false,
+        }),
+      ).toEqual({
+        signedCount: 2,
+        totalRequired: 4,
+        complete: false,
+        pendingSigners: ["Menko", "PresBEM"],
+        signedSigners: ["Ketupel", "Menlu"],
+      });
+
+      expect(
+        evaluateBemSignoffMatrix({
+          ketupel_signed: true,
+          menlu_signed: true,
+          menko_signed: true,
+          presbem_signed: true,
+        }),
+      ).toMatchObject({
+        signedCount: 4,
+        totalRequired: 4,
+        complete: true,
+        pendingSigners: [],
+      });
     });
   });
 });

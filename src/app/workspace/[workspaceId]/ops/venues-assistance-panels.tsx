@@ -5,11 +5,15 @@ import {
   assistanceStatusLabels,
   assistanceStatusOrder,
   computeAssistanceQuorum,
+  computeDelegationOverQuota,
   isValidGoogleMapsUrl,
   isValidProofUrl,
   isValidQuizOrDocUrl,
   itsFacultyCodes,
+  needsLteAvCheck,
   parseStudyProgramsInput,
+  responsivenessStatusLabels,
+  responsivenessStatusOrder,
   stakeholderConfirmationLabels,
   stakeholderContactLabels,
   stakeholderContactOrder,
@@ -25,6 +29,7 @@ import {
   type AssistanceSession,
   type AssistanceStatus,
   type OpsEntity,
+  type ResponsivenessStatus,
   type StakeholderContactStatus,
   type StakeholderEntry,
   type StakeholderRoleType,
@@ -97,7 +102,7 @@ export function VenueAllocationsPanel({
   onError: (msg: string) => void;
 }) {
   const [facultyFilter, setFacultyFilter] = useState<string>("ALL");
-  const [surveyFilter, setSurveyFilter] = useState<VenueSurveyStatus | "ALL">("ALL");
+  const [surveyFilter, setSurveyFilter] = useState<VenueSurveyStatus | "ALL" | "NEEDS_AV">("ALL");
   const [formOpen, setFormOpen] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -110,6 +115,10 @@ export function VenueAllocationsPanel({
   const [backupRoom, setBackupRoom] = useState("");
   const [capacity, setCapacity] = useState("60");
   const [maxGroupCapacity, setMaxGroupCapacity] = useState("50");
+  const [openingPriorityOrder, setOpeningPriorityOrder] = useState("");
+  const [micCount, setMicCount] = useState("2");
+  const [avCheckedByLte, setAvCheckedByLte] = useState(false);
+  const [avCheckNotes, setAvCheckNotes] = useState("");
   const [canEnterLab, setCanEnterLab] = useState(false);
   const [requiresPpe, setRequiresPpe] = useState(false);
   const [toaAvailable, setToaAvailable] = useState(false);
@@ -118,9 +127,15 @@ export function VenueAllocationsPanel({
   const [labSopNotes, setLabSopNotes] = useState("");
   const [surveyStatus, setSurveyStatus] = useState<VenueSurveyStatus>("BELUM_SURVEY");
 
+  const needsAvCount = useMemo(
+    () => venues.filter((item) => needsLteAvCheck(item)).length,
+    [venues],
+  );
+
   const filtered = useMemo(() => {
     return venues.filter((item) => {
       if (facultyFilter !== "ALL" && item.faculty_code !== facultyFilter) return false;
+      if (surveyFilter === "NEEDS_AV") return needsLteAvCheck(item);
       if (surveyFilter !== "ALL" && item.survey_status !== surveyFilter) return false;
       return true;
     });
@@ -137,6 +152,10 @@ export function VenueAllocationsPanel({
     setBackupRoom("");
     setCapacity("60");
     setMaxGroupCapacity("50");
+    setOpeningPriorityOrder("");
+    setMicCount("2");
+    setAvCheckedByLte(false);
+    setAvCheckNotes("");
     setCanEnterLab(false);
     setRequiresPpe(false);
     setToaAvailable(false);
@@ -157,6 +176,10 @@ export function VenueAllocationsPanel({
     setBackupRoom(item.backup_room ?? "");
     setCapacity(String(item.capacity));
     setMaxGroupCapacity(String(item.max_group_capacity ?? 50));
+    setOpeningPriorityOrder(item.opening_priority_order != null ? String(item.opening_priority_order) : "");
+    setMicCount(String(item.mic_count ?? 2));
+    setAvCheckedByLte(item.av_checked_by_lte ?? false);
+    setAvCheckNotes(item.av_check_notes ?? "");
     setCanEnterLab(item.can_enter_lab);
     setRequiresPpe(item.requires_ppe);
     setToaAvailable(item.toa_available ?? false);
@@ -197,6 +220,10 @@ export function VenueAllocationsPanel({
         maps_url: mapsUrl.trim() || null,
         red_zone_notes: redZoneNotes.trim() || null,
         lab_sop_notes: labSopNotes.trim() || null,
+        opening_priority_order: openingPriorityOrder.trim() ? Number(openingPriorityOrder) : null,
+        av_checked_by_lte: avCheckedByLte,
+        mic_count: Math.max(0, Number(micCount) || 0),
+        av_check_notes: avCheckNotes.trim() || null,
         survey_status: surveyStatus,
       },
       "venue-submit",
@@ -249,6 +276,13 @@ export function VenueAllocationsPanel({
             {venueSurveyLabels[st]} ({venues.filter((v) => v.survey_status === st).length})
           </button>
         ))}
+        <button
+          type="button"
+          className={surveyFilter === "NEEDS_AV" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
+          onClick={() => setSurveyFilter(surveyFilter === "NEEDS_AV" ? "ALL" : "NEEDS_AV")}
+        >
+          Belum Dicek AV oleh LTE ({needsAvCount})
+        </button>
         <select
           aria-label="Filter fakultas"
           className="ops-inline-select"
@@ -382,9 +416,40 @@ export function VenueAllocationsPanel({
                 ))}
               </select>
             </div>
+            <div className="field">
+              <label htmlFor="venue-open-prio">Prioritas Buka 04.00 WIB oleh SFS (1–50, opsional)</label>
+              <input
+                id="venue-open-prio"
+                type="number"
+                min={1}
+                max={50}
+                value={openingPriorityOrder}
+                onChange={(e) => setOpeningPriorityOrder(e.target.value)}
+                placeholder="Mis. 1 = Ruang Utama, 2 = Ruang Panitia"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="venue-mic-count">Jumlah Mikrofon Ruangan</label>
+              <input
+                id="venue-mic-count"
+                type="number"
+                min={0}
+                max={50}
+                value={micCount}
+                onChange={(e) => setMicCount(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="ops-check-row">
+            <label className="ops-check-pill">
+              <input
+                type="checkbox"
+                checked={avCheckedByLte}
+                onChange={(e) => setAvCheckedByLte(e.target.checked)}
+              />
+              <span>Sudah Dicek AV oleh LTE (Proyektor, Sound, HDMI, Kabel Olor)</span>
+            </label>
             <label className="ops-check-pill">
               <input
                 type="checkbox"
@@ -409,6 +474,17 @@ export function VenueAllocationsPanel({
               />
               <span>TOA tersedia dari HMD (tidak perlu request LTE)</span>
             </label>
+          </div>
+
+          <div className="field">
+            <label htmlFor="venue-av-notes">Catatan Cek AV Serah-Terima SFS × LTE (opsional)</label>
+            <input
+              id="venue-av-notes"
+              maxLength={500}
+              value={avCheckNotes}
+              onChange={(e) => setAvCheckNotes(e.target.value)}
+              placeholder="Mis. Proyektor HDMI normal, 2 mic wireless + baterai cadangan, butuh 2 kabel olor 10m."
+            />
           </div>
 
           <div className="field">
@@ -464,6 +540,9 @@ export function VenueAllocationsPanel({
                 <div>
                   <div className="ops-title-row">
                     <span className="ops-pill ops-pill-zone">{item.faculty_code}</span>
+                    {item.opening_priority_order != null && (
+                      <span className="ops-pill ops-pill-hmd">Buka #{item.opening_priority_order} (04.00)</span>
+                    )}
                     <h3>{item.department_name}</h3>
                     {item.hmd_name && <span className="ops-pill ops-pill-hmd">{item.hmd_name}</span>}
                     <span className="ops-pill ops-pill-neutral">{venueSubEventLabels[item.sub_event_type]}</span>
@@ -499,8 +578,22 @@ export function VenueAllocationsPanel({
                   <span className={`ops-pill ${item.toa_available ? "ops-pill-approved" : "ops-pill-not_started"}`}>
                     {item.toa_available ? "TOA HMD ✓" : "Perlu TOA LTE"}
                   </span>
+                  {needsLteAvCheck(item) ? (
+                    <span className="ops-pill ops-pill-danger">Belum Dicek AV oleh LTE</span>
+                  ) : item.av_checked_by_lte ? (
+                    <span className="ops-pill ops-pill-approved">AV LTE OK ✓ ({item.mic_count ?? 2} mic)</span>
+                  ) : (
+                    <span className="ops-pill ops-pill-neutral">{item.mic_count ?? 2} mic</span>
+                  )}
                 </div>
               </div>
+
+              {item.av_check_notes && (
+                <p className="ops-note">
+                  <strong>Cek AV LTE:</strong> {item.av_check_notes}
+                  {item.av_checked_at ? ` · ${formatWibSchedule(item.av_checked_at)}` : ""}
+                </p>
+              )}
 
               {item.red_zone_notes && (
                 <p className="ops-redzone-alert">
@@ -521,6 +614,46 @@ export function VenueAllocationsPanel({
                   )}
                 </div>
                 <div className="ops-actions">
+                  {canWrite && needsLteAvCheck(item) && (
+                    <button
+                      type="button"
+                      className="secondary ops-btn-sm"
+                      disabled={busyKey !== null}
+                      onClick={() =>
+                        void saveEntity(
+                          "VENUE",
+                          {
+                            action: "SAVE",
+                            id: item.id,
+                            faculty_code: item.faculty_code,
+                            department_name: item.department_name,
+                            hmd_name: item.hmd_name ?? null,
+                            study_programs: item.study_programs ?? [],
+                            sub_event_type: item.sub_event_type,
+                            primary_room: item.primary_room,
+                            backup_room: item.backup_room,
+                            capacity: item.capacity,
+                            max_group_capacity: item.max_group_capacity ?? 50,
+                            can_enter_lab: item.can_enter_lab,
+                            requires_ppe: item.requires_ppe,
+                            toa_available: item.toa_available ?? false,
+                            maps_url: item.maps_url ?? null,
+                            red_zone_notes: item.red_zone_notes ?? null,
+                            lab_sop_notes: item.lab_sop_notes,
+                            opening_priority_order: item.opening_priority_order ?? null,
+                            av_checked_by_lte: true,
+                            mic_count: item.mic_count ?? 2,
+                            av_check_notes: item.av_check_notes ?? null,
+                            survey_status: item.survey_status,
+                          },
+                          `venue-av-${item.id}`,
+                          `AV ruangan ${item.department_name} ditandai sudah dicek oleh LTE.`,
+                        )
+                      }
+                    >
+                      ✓ Tandai AV Dicek LTE
+                    </button>
+                  )}
                   {canWrite && item.survey_status !== "FIKSASI" && (
                     <button
                       type="button"
@@ -547,6 +680,10 @@ export function VenueAllocationsPanel({
                             maps_url: item.maps_url ?? null,
                             red_zone_notes: item.red_zone_notes ?? null,
                             lab_sop_notes: item.lab_sop_notes,
+                            opening_priority_order: item.opening_priority_order ?? null,
+                            av_checked_by_lte: item.av_checked_by_lte ?? false,
+                            mic_count: item.mic_count ?? 2,
+                            av_check_notes: item.av_check_notes ?? null,
                             survey_status: "FIKSASI",
                           },
                           `venue-fix-${item.id}`,
@@ -635,7 +772,33 @@ export function AssistanceStakeholdersPanel({
   const [stBackupAvailable, setStBackupAvailable] = useState(false);
   const [stPrepostQuizUrl, setStPrepostQuizUrl] = useState("");
   const [stQuizReady, setStQuizReady] = useState(false);
+  const [stRespStatus, setStRespStatus] = useState<ResponsivenessStatus>("RESPONSIF");
+  const [stConnectorLabel, setStConnectorLabel] = useState("");
+  const [stDelegationQuota, setStDelegationQuota] = useState("7");
+  const [stConfirmedDelegates, setStConfirmedDelegates] = useState("0");
   const [stNotes, setStNotes] = useState("");
+  const [stFilter, setStFilter] = useState<"ALL" | "ESCALATION" | "OVER_QUOTA">("ALL");
+
+  const escalationCount = useMemo(
+    () => stakeholders.filter((st) => st.responsiveness_status === "BUTUH_ESKALASI_INTERNAL").length,
+    [stakeholders],
+  );
+  const overQuotaCount = useMemo(
+    () =>
+      stakeholders.filter(
+        (st) => computeDelegationOverQuota(st.delegation_quota, st.confirmed_delegates_count).isOverQuota,
+      ).length,
+    [stakeholders],
+  );
+  const filteredStakeholders = useMemo(() => {
+    return stakeholders.filter((st) => {
+      if (stFilter === "ESCALATION") return st.responsiveness_status === "BUTUH_ESKALASI_INTERNAL";
+      if (stFilter === "OVER_QUOTA") {
+        return computeDelegationOverQuota(st.delegation_quota, st.confirmed_delegates_count).isOverQuota;
+      }
+      return true;
+    });
+  }, [stakeholders, stFilter]);
 
   function resetAssistForm() {
     setAssistId(null);
@@ -732,6 +895,10 @@ export function AssistanceStakeholdersPanel({
     setStBackupAvailable(false);
     setStPrepostQuizUrl("");
     setStQuizReady(false);
+    setStRespStatus("RESPONSIF");
+    setStConnectorLabel("");
+    setStDelegationQuota("7");
+    setStConfirmedDelegates("0");
     setStNotes("");
   }
 
@@ -755,6 +922,10 @@ export function AssistanceStakeholdersPanel({
     setStBackupAvailable(item.backup_speaker_available ?? false);
     setStPrepostQuizUrl(item.prepost_quiz_url ?? "");
     setStQuizReady(item.quiz_ready ?? false);
+    setStRespStatus(item.responsiveness_status ?? "RESPONSIF");
+    setStConnectorLabel(item.internal_connector_label ?? "");
+    setStDelegationQuota(String(item.delegation_quota ?? 7));
+    setStConfirmedDelegates(String(item.confirmed_delegates_count ?? 0));
     setStNotes(item.notes ?? "");
     setStFormOpen(true);
   }
@@ -789,6 +960,10 @@ export function AssistanceStakeholdersPanel({
         backup_speaker_available: stBackupAvailable,
         prepost_quiz_url: stPrepostQuizUrl.trim() || null,
         quiz_ready: stQuizReady,
+        responsiveness_status: stRespStatus,
+        internal_connector_label: stConnectorLabel.trim() || null,
+        delegation_quota: Math.max(0, Number(stDelegationQuota) || 0),
+        confirmed_delegates_count: Math.max(0, Number(stConfirmedDelegates) || 0),
         notes: stNotes.trim() || null,
       },
       "st-submit",
@@ -1051,6 +1226,30 @@ export function AssistanceStakeholdersPanel({
         )}
       </div>
 
+      <div className="ops-filters" role="group" aria-label="Filter eskalasi dan kuota delegasi stakeholder">
+        <button
+          type="button"
+          className={stFilter === "ALL" ? "ops-filter ops-filter-active" : "ops-filter"}
+          onClick={() => setStFilter("ALL")}
+        >
+          Semua Stakeholder ({stakeholders.length})
+        </button>
+        <button
+          type="button"
+          className={stFilter === "ESCALATION" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
+          onClick={() => setStFilter(stFilter === "ESCALATION" ? "ALL" : "ESCALATION")}
+        >
+          Perlu Eskalasi Internal ({escalationCount})
+        </button>
+        <button
+          type="button"
+          className={stFilter === "OVER_QUOTA" ? "ops-filter ops-filter-active" : "ops-filter ops-filter-warn"}
+          onClick={() => setStFilter(stFilter === "OVER_QUOTA" ? "ALL" : "OVER_QUOTA")}
+        >
+          Over-Quota Delegasi ({overQuotaCount})
+        </button>
+      </div>
+
       {canWrite && stFormOpen && (
         <form className="ops-form" onSubmit={handleStSubmit}>
           <h3>{stId ? "Perbarui data stakeholder" : "Tambah stakeholder resmi"}</h3>
@@ -1146,6 +1345,52 @@ export function AssistanceStakeholdersPanel({
                 placeholder="https://docs.google.com/forms/... atau https://app.wooclap.com/..."
               />
             </div>
+            <div className="field">
+              <label htmlFor="st-resp">Responsivitas Komunikasi</label>
+              <select
+                id="st-resp"
+                value={stRespStatus}
+                onChange={(e) => setStRespStatus(e.target.value as ResponsivenessStatus)}
+              >
+                {responsivenessStatusOrder.map((st) => (
+                  <option key={st} value={st}>
+                    {responsivenessStatusLabels[st]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="st-connector">Penghubung Internal ke HMD/Lembaga (opsional)</label>
+              <input
+                id="st-connector"
+                maxLength={140}
+                value={stConnectorLabel}
+                onChange={(e) => setStConnectorLabel(e.target.value)}
+                placeholder="Mis. Staffli Safari Faculty (warga HMTC)"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="st-quota">Kuota Delegasi (baku HMD: 7, Gathering: 2)</label>
+              <input
+                id="st-quota"
+                type="number"
+                min={0}
+                max={200}
+                value={stDelegationQuota}
+                onChange={(e) => setStDelegationQuota(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="st-confirmed">Delegasi Terkonfirmasi Hadir</label>
+              <input
+                id="st-confirmed"
+                type="number"
+                min={0}
+                max={500}
+                value={stConfirmedDelegates}
+                onChange={(e) => setStConfirmedDelegates(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="ops-check-row">
@@ -1181,14 +1426,22 @@ export function AssistanceStakeholdersPanel({
         </form>
       )}
 
-      {stakeholders.length === 0 ? (
+      {filteredStakeholders.length === 0 ? (
         <div className="ops-empty">
-          <strong>Belum ada stakeholder tercatat di direktori</strong>
-          <p className="field-hint">Lengkapi daftar Dekan, Dosen ODL, dan perwakilan HMD/BEM-F sebagai acuan penulisan surat &amp; sertifikat.</p>
+          <strong>
+            {stakeholders.length === 0
+              ? "Belum ada stakeholder tercatat di direktori"
+              : "Tidak ada stakeholder yang cocok dengan filter ini"}
+          </strong>
+          <p className="field-hint">
+            {stakeholders.length === 0
+              ? "Lengkapi daftar Dekan, Dosen ODL, dan perwakilan HMD/BEM-F sebagai acuan penulisan surat & sertifikat."
+              : "Semua lembaga yang terpantau saat ini dalam kondisi normal atau coba tampilkan semua stakeholder."}
+          </p>
         </div>
       ) : (
         <ul className="ops-list">
-          {stakeholders.map((item) => {
+          {filteredStakeholders.map((item) => {
             const contactState: StakeholderContactStatus =
               item.contact_status ??
               (item.confirmation_status === "TERKONFIRMASI"
@@ -1196,6 +1449,8 @@ export function AssistanceStakeholdersPanel({
                 : item.confirmation_status === "BERHALANGAN"
                   ? "PERLU_BACKUP"
                   : item.confirmation_status);
+            const quotaEval = computeDelegationOverQuota(item.delegation_quota, item.confirmed_delegates_count);
+            const respState = item.responsiveness_status ?? "RESPONSIF";
             return (
               <li key={item.id} className="ops-card">
                 <div className="ops-card-head">
@@ -1206,6 +1461,8 @@ export function AssistanceStakeholdersPanel({
                     </div>
                     <p className="field-hint">
                       {stakeholderRoleLabels[item.role_type]} · {item.department_or_org} · {stakeholderSubEventLabels[item.sub_event_type]}
+                      {` · Delegasi ${quotaEval.confirmed}/${quotaEval.quota}`}
+                      {item.internal_connector_label ? ` · Penghubung: ${item.internal_connector_label}` : ""}
                     </p>
                   </div>
                   <div className="ops-badges">
@@ -1222,6 +1479,17 @@ export function AssistanceStakeholdersPanel({
                     >
                       {stakeholderContactLabels[contactState] ?? stakeholderConfirmationLabels[item.confirmation_status]}
                     </span>
+                    {respState === "BUTUH_ESKALASI_INTERNAL" && (
+                      <span className="ops-pill ops-pill-danger">Perlu Eskalasi Internal</span>
+                    )}
+                    {respState === "LAMBAT" && (
+                      <span className="ops-pill ops-pill-ppe">Respons Lambat</span>
+                    )}
+                    {quotaEval.isOverQuota && (
+                      <span className="ops-pill ops-pill-danger">
+                        Over-Quota (+{quotaEval.excessCount})
+                      </span>
+                    )}
                     {item.backup_speaker_available && (
                       <span className="ops-pill ops-pill-zone">Backup HMD Siap</span>
                     )}

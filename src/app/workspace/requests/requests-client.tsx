@@ -4,11 +4,15 @@ import { useMemo, useState } from "react";
 import { orgUnitShortLabels, positionLabels, type OrgUnitType } from "@/modules/access/policy";
 import type { FeedFanoutResult } from "@/modules/feed/types";
 import {
+  bemSignoffSigners,
   computeSlaState,
+  evaluateBemSignoffMatrix,
   isValidIsoDate,
   isValidReferenceUrl,
   letterStageLabels,
   letterStages,
+  letterTemplateLabels,
+  letterTemplateTypes,
   requestCategories,
   requestCategoryLabels,
   requestEventLabels,
@@ -23,6 +27,7 @@ import {
   sopTemplatesByCategory,
   subtractBusinessDays,
   type LetterStage,
+  type LetterTemplateType,
   type OrgDirectoryUnit,
   type RequestAction,
   type RequestCategory,
@@ -30,6 +35,7 @@ import {
   type RequestPriority,
   type ServiceRequestItem,
   type ServiceRequestsListResponse,
+  type SignoffMatrix,
   type SlaState,
   type SopChecklistItem,
   type SopPresetTemplate,
@@ -52,10 +58,19 @@ interface CardDraft {
   letterNumber: string;
   recipientName: string;
   letterStage: LetterStage;
+  letterTemplateType: LetterTemplateType | "";
+  signoffMatrix: SignoffMatrix;
   draftDocUrl: string;
   signedDocUrl: string;
   letterNote: string;
 }
+
+const EMPTY_SIGNOFF_MATRIX: SignoffMatrix = {
+  ketupel_signed: false,
+  menlu_signed: false,
+  menko_signed: false,
+  presbem_signed: false,
+};
 
 const EMPTY_DRAFT: CardDraft = {
   note: "",
@@ -71,6 +86,8 @@ const EMPTY_DRAFT: CardDraft = {
   letterNumber: "",
   recipientName: "",
   letterStage: "DRAFT",
+  letterTemplateType: "",
+  signoffMatrix: { ...EMPTY_SIGNOFF_MATRIX },
   draftDocUrl: "",
   signedDocUrl: "",
   letterNote: "",
@@ -278,6 +295,8 @@ export function RequestsClient({
   const [letterNumber, setLetterNumber] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [letterStage, setLetterStage] = useState<LetterStage>("DRAFT");
+  const [letterTemplateType, setLetterTemplateType] = useState<LetterTemplateType | "">("");
+  const [signoffMatrix, setSignoffMatrix] = useState<SignoffMatrix>({ ...EMPTY_SIGNOFF_MATRIX });
   const [draftDocUrl, setDraftDocUrl] = useState("");
   const [signedDocUrl, setSignedDocUrl] = useState("");
   const [spkNrp, setSpkNrp] = useState("");
@@ -393,6 +412,13 @@ export function RequestsClient({
       letterNumber: req.letter_number ?? "",
       recipientName: req.recipient_name ?? "",
       letterStage: req.letter_stage ?? "DRAFT",
+      letterTemplateType: req.letter_template_type ?? "",
+      signoffMatrix: {
+        ketupel_signed: req.signoff_matrix?.ketupel_signed === true,
+        menlu_signed: req.signoff_matrix?.menlu_signed === true,
+        menko_signed: req.signoff_matrix?.menko_signed === true,
+        presbem_signed: req.signoff_matrix?.presbem_signed === true,
+      },
       draftDocUrl: req.draft_doc_url ?? "",
       signedDocUrl: req.signed_doc_url ?? "",
       letterNote: "",
@@ -649,6 +675,10 @@ export function RequestsClient({
           letterNumber: isLetterOrSpkKind(requestKind) ? (letterNumber.trim() || null) : null,
           recipientName: isLetterOrSpkKind(requestKind) ? (recipientName.trim() || null) : null,
           letterStage: isLetterOrSpkKind(requestKind) ? letterStage : null,
+          letterTemplateType: isLetterOrSpkKind(requestKind)
+            ? (letterTemplateType || (requestKind === "SPK_PANITIA" ? "SPK_PANITIA" : null))
+            : null,
+          signoffMatrix: requestKind === "PERSURATAN_BIROKRASI" ? signoffMatrix : null,
           draftDocUrl: isLetterOrSpkKind(requestKind) ? (cleanDraftDoc || null) : null,
           signedDocUrl: isLetterOrSpkKind(requestKind) ? (cleanSignedDoc || null) : null,
           spkDetails: spkDetailsPayload,
@@ -680,6 +710,8 @@ export function RequestsClient({
       setLetterNumber("");
       setRecipientName("");
       setLetterStage("DRAFT");
+      setLetterTemplateType("");
+      setSignoffMatrix({ ...EMPTY_SIGNOFF_MATRIX });
       setDraftDocUrl("");
       setSignedDocUrl("");
       setSpkNrp("");
@@ -728,6 +760,8 @@ export function RequestsClient({
         letterNumber?: string;
         recipientName?: string;
         letterStage?: LetterStage;
+        letterTemplateType?: LetterTemplateType | "";
+        signoffMatrix?: SignoffMatrix;
         draftDocUrl?: string;
         signedDocUrl?: string;
       };
@@ -1284,10 +1318,10 @@ export function RequestsClient({
               </div>
             </div>
 
-            {/* Preset Matriks SOP Lintas Divisi ILITS (H-N Hari Kerja) */}
+            {/* Preset Matriks SOP Lintas Divisi ILITS — 12 Unit Layanan (H-N Hari Kerja) */}
             <fieldset className="req-preset-box">
               <legend className="req-sop-legend">
-                Preset Matriks SOP Request Lintas Divisi (Otomatis H-N Hari Kerja)
+                Preset Matriks 12 SOP Divisi ILITS (Otomatis H-N Hari Kerja)
               </legend>
               <p className="field-hint">
                 Pilih preset SOP divisi tujuan untuk langsung mengisi jenis request, kategori, dan standar lead time hari kerja.
@@ -1498,6 +1532,21 @@ export function RequestsClient({
 
                 <div className="req-form-grid-2">
                   <div className="field">
+                    <label htmlFor="req-letter-template">Jenis Surat Resmi</label>
+                    <select
+                      id="req-letter-template"
+                      value={letterTemplateType}
+                      onChange={(e) => setLetterTemplateType(e.target.value as LetterTemplateType | "")}
+                    >
+                      <option value="">Pilih jenis surat resmi (opsional)...</option>
+                      {letterTemplateTypes.map((tpl) => (
+                        <option key={tpl} value={tpl}>
+                          {letterTemplateLabels[tpl]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
                     <label htmlFor="req-draft-doc-url">Tautan Draf Surat (Google Drive/Docs/Canva)</label>
                     <input
                       id="req-draft-doc-url"
@@ -1508,18 +1557,59 @@ export function RequestsClient({
                       placeholder="https://docs.google.com/document/d/..."
                     />
                   </div>
-                  <div className="field">
-                    <label htmlFor="req-signed-doc-url">Tautan Surat ACC / TTD (opsional)</label>
-                    <input
-                      id="req-signed-doc-url"
-                      type="url"
-                      value={signedDocUrl}
-                      onChange={(e) => setSignedDocUrl(e.target.value)}
-                      maxLength={500}
-                      placeholder="https://drive.google.com/file/d/..."
-                    />
-                  </div>
                 </div>
+
+                <div className="field">
+                  <label htmlFor="req-signed-doc-url">Tautan Surat ACC / TTD (opsional)</label>
+                  <input
+                    id="req-signed-doc-url"
+                    type="url"
+                    value={signedDocUrl}
+                    onChange={(e) => setSignedDocUrl(e.target.value)}
+                    maxLength={500}
+                    placeholder="https://drive.google.com/file/d/..."
+                  />
+                </div>
+
+                {requestKind === "PERSURATAN_BIROKRASI" && (() => {
+                  const evalMatrix = evaluateBemSignoffMatrix(signoffMatrix);
+                  return (
+                    <div className="req-signoff-box">
+                      <div className="req-signoff-head">
+                        <strong>Pelacakan 4 Tanda Tangan Berjenjang BEM ITS</strong>
+                        <span
+                          className="req-signoff-count"
+                          data-complete={evalMatrix.complete ? "true" : "false"}
+                        >
+                          {evalMatrix.signedCount}/{evalMatrix.totalRequired} TTD
+                        </span>
+                      </div>
+                      <div className="req-signoff-checks">
+                        {bemSignoffSigners.map((signer) => (
+                          <label key={signer.key} className="req-signoff-pill">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(signoffMatrix[signer.key])}
+                              onChange={(e) =>
+                                setSignoffMatrix((prev) => ({
+                                  ...prev,
+                                  [signer.key]: e.target.checked,
+                                }))
+                              }
+                            />
+                            <span>{signer.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      {letterStage === "ACC_TTD" && !evalMatrix.complete && (
+                        <p className="req-signoff-warn" role="status">
+                          Tahap ACC &amp; TTD masih kurang {evalMatrix.pendingSigners.length} tanda tangan:{" "}
+                          <strong>{evalMatrix.pendingSigners.join(", ")}</strong>.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {requestKind === "SPK_PANITIA" && (
                   <div className="req-spk-subgrid">
@@ -1986,6 +2076,12 @@ export function RequestsClient({
                             <dt>Penerima / Instansi</dt>
                             <dd>{req.recipient_name ?? "Belum diisi"}</dd>
                           </div>
+                          {req.letter_template_type && (
+                            <div>
+                              <dt>Jenis Surat Resmi</dt>
+                              <dd>{letterTemplateLabels[req.letter_template_type]}</dd>
+                            </div>
+                          )}
                           {hasSpkValues && spk?.nrp && (
                             <div>
                               <dt>NRP Panitia</dt>
@@ -2017,6 +2113,50 @@ export function RequestsClient({
                             </div>
                           )}
                         </dl>
+
+                        {reqKind === "PERSURATAN_BIROKRASI" && (() => {
+                          const bemEval = evaluateBemSignoffMatrix(req.signoff_matrix);
+                          const isAccStage = req.letter_stage === "ACC_TTD";
+                          return (
+                            <div
+                              className="req-signoff-card"
+                              data-highlight={isAccStage ? (bemEval.complete ? "done" : "warn") : "neutral"}
+                              aria-label="Status 4 tanda tangan berjenjang BEM ITS"
+                            >
+                              <div className="req-signoff-head">
+                                <span className="req-sop-card-title">4 Tanda Tangan Berjenjang BEM ITS</span>
+                                <span
+                                  className="req-signoff-count"
+                                  data-complete={bemEval.complete ? "true" : "false"}
+                                >
+                                  {bemEval.signedCount}/{bemEval.totalRequired} TTD
+                                  {bemEval.complete ? " Lengkap ✓" : ""}
+                                </span>
+                              </div>
+                              <div className="req-signoff-chips">
+                                {bemSignoffSigners.map((signer) => {
+                                  const signed = req.signoff_matrix?.[signer.key] === true;
+                                  return (
+                                    <span
+                                      key={signer.key}
+                                      className="req-signoff-chip"
+                                      data-signed={signed ? "true" : "false"}
+                                    >
+                                      {signed ? "✓ " : "○ "}
+                                      {signer.shortLabel}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                              {isAccStage && !bemEval.complete && (
+                                <p className="req-signoff-warn">
+                                  Status ACC TTD belum 4/4 — masih menunggu:{" "}
+                                  <strong>{bemEval.pendingSigners.join(", ")}</strong>.
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         {(safeDraftDocUrl || safeSignedDocUrl) && (
                           <div className="req-links-row">
@@ -2504,6 +2644,26 @@ export function RequestsClient({
 
                                 <div className="req-form-grid-2">
                                   <div className="field">
+                                    <label htmlFor={`req-upd-ltpl-${req.id}`}>Jenis Surat Resmi</label>
+                                    <select
+                                      id={`req-upd-ltpl-${req.id}`}
+                                      value={draft.letterTemplateType}
+                                      onChange={(e) =>
+                                        updateDraft(req.id, {
+                                          letterTemplateType: e.target.value as LetterTemplateType | "",
+                                        })
+                                      }
+                                      disabled={isBusy}
+                                    >
+                                      <option value="">Belum ditentukan</option>
+                                      {letterTemplateTypes.map((tpl) => (
+                                        <option key={tpl} value={tpl}>
+                                          {letterTemplateLabels[tpl]}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div className="field">
                                     <label htmlFor={`req-upd-ldraft-${req.id}`}>Tautan Draf Surat</label>
                                     <input
                                       id={`req-upd-ldraft-${req.id}`}
@@ -2515,19 +2675,63 @@ export function RequestsClient({
                                       placeholder="https://docs.google.com/document/d/..."
                                     />
                                   </div>
-                                  <div className="field">
-                                    <label htmlFor={`req-upd-lsigned-${req.id}`}>Tautan Surat ACC / TTD</label>
-                                    <input
-                                      id={`req-upd-lsigned-${req.id}`}
-                                      type="url"
-                                      value={draft.signedDocUrl}
-                                      onChange={(e) => updateDraft(req.id, { signedDocUrl: e.target.value })}
-                                      maxLength={500}
-                                      disabled={isBusy}
-                                      placeholder="https://drive.google.com/file/d/..."
-                                    />
-                                  </div>
                                 </div>
+
+                                <div className="field">
+                                  <label htmlFor={`req-upd-lsigned-${req.id}`}>Tautan Surat ACC / TTD</label>
+                                  <input
+                                    id={`req-upd-lsigned-${req.id}`}
+                                    type="url"
+                                    value={draft.signedDocUrl}
+                                    onChange={(e) => updateDraft(req.id, { signedDocUrl: e.target.value })}
+                                    maxLength={500}
+                                    disabled={isBusy}
+                                    placeholder="https://drive.google.com/file/d/..."
+                                  />
+                                </div>
+
+                                {reqKind === "PERSURATAN_BIROKRASI" && (() => {
+                                  const draftBemEval = evaluateBemSignoffMatrix(draft.signoffMatrix);
+                                  return (
+                                    <div className="req-signoff-box">
+                                      <div className="req-signoff-head">
+                                        <strong>Checklist 4 TTD BEM ITS</strong>
+                                        <span
+                                          className="req-signoff-count"
+                                          data-complete={draftBemEval.complete ? "true" : "false"}
+                                        >
+                                          {draftBemEval.signedCount}/{draftBemEval.totalRequired} TTD
+                                        </span>
+                                      </div>
+                                      <div className="req-signoff-checks">
+                                        {bemSignoffSigners.map((signer) => (
+                                          <label key={signer.key} className="req-signoff-pill">
+                                            <input
+                                              type="checkbox"
+                                              checked={Boolean(draft.signoffMatrix[signer.key])}
+                                              disabled={isBusy}
+                                              onChange={(e) =>
+                                                updateDraft(req.id, {
+                                                  signoffMatrix: {
+                                                    ...draft.signoffMatrix,
+                                                    [signer.key]: e.target.checked,
+                                                  },
+                                                })
+                                              }
+                                            />
+                                            <span>{signer.label}</span>
+                                          </label>
+                                        ))}
+                                      </div>
+                                      {draft.letterStage === "ACC_TTD" && !draftBemEval.complete && (
+                                        <p className="req-signoff-warn">
+                                          Tahap ACC TTD belum lengkap 4/4 — masih tertahan di:{" "}
+                                          <strong>{draftBemEval.pendingSigners.join(", ")}</strong>.
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
 
                                 <div className="field">
                                   <label htmlFor={`req-upd-lnote-${req.id}`}>Catatan Pembaruan (opsional)</label>
@@ -2554,6 +2758,10 @@ export function RequestsClient({
                                           letterNumber: draft.letterNumber,
                                           recipientName: draft.recipientName,
                                           letterStage: draft.letterStage,
+                                          letterTemplateType: draft.letterTemplateType,
+                                          ...(reqKind === "PERSURATAN_BIROKRASI"
+                                            ? { signoffMatrix: draft.signoffMatrix }
+                                            : {}),
                                           draftDocUrl: draft.draftDocUrl,
                                           signedDocUrl: draft.signedDocUrl,
                                         },

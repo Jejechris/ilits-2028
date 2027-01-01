@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RouteLink } from "@/components/route-link";
-import { applyDelayToRundown } from "@/modules/event/rundown-utils";
+import { applyDelayToRundown, computeCascadeDelayWarnings } from "@/modules/event/rundown-utils";
 import {
   jakartaDateTime,
   jukjukDivisionLabels,
   jukjukDivisions,
+  screenCueLabels,
   type EventScope,
   type JukjukDivision,
   type RundownItem,
@@ -105,6 +106,26 @@ export function RundownBoard({
   const shiftedById = useMemo(
     () => new Map(shiftedRows.map((row) => [row.id, row])),
     [shiftedRows],
+  );
+
+  const cascadeWarnings = useMemo(() => {
+    return computeCascadeDelayWarnings(
+      items.map((item) => ({
+        id: item.id,
+        start: item.start,
+        end: item.end,
+        title: item.title,
+        location: item.station,
+        rotation_group: item.rotation_group,
+        max_turnaround_minutes: item.max_turnaround_minutes,
+      })),
+      delayMinutes,
+    );
+  }, [items, delayMinutes]);
+
+  const cascadeWarningBySlotId = useMemo(
+    () => new Map(cascadeWarnings.map((w) => [w.slotId, w])),
+    [cascadeWarnings],
   );
 
   async function copyAlertSnippet() {
@@ -231,6 +252,21 @@ export function RundownBoard({
             </div>
           </div>
         )}
+
+        {cascadeWarnings.length > 0 && (
+          <div className="cascade-delay-box" role="alert" aria-label="Peringatan Cascade Delay rotasi paralel">
+            <strong>
+              Peringatan Cascade Delay ({cascadeWarnings.length} slot rotasi melampaui batas turnaround)
+            </strong>
+            <ul className="cascade-delay-list">
+              {cascadeWarnings.map((warn) => (
+                <li key={warn.slotId} data-severity={warn.severity}>
+                  {warn.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {visibleItems.length === 0 ? (
@@ -262,11 +298,34 @@ export function RundownBoard({
                     <span className="event-time-origin">Awal {localDateTime(item.start)}</span>
                   )}
                   {item.rotation_group && (
-                    <span className="jukjuk-rotation-pill">{item.rotation_group}</span>
+                    <span className="jukjuk-rotation-pill">
+                      {item.rotation_group}
+                      {item.max_turnaround_minutes ? ` · Maks ${item.max_turnaround_minutes}m` : ""}
+                    </span>
                   )}
                 </div>
                 <div className="jukjuk-slot-body">
-                  <h3>{item.title}</h3>
+                  <div className="jukjuk-title-badges">
+                    <h3>{item.title}</h3>
+                    {item.screen_cue_type && item.screen_cue_type !== "NONE" && (
+                      <span
+                        className="screen-cue-badge"
+                        data-emphasis={selectedDivision === "LTE" || selectedDivision === "SCREEN" ? "true" : "false"}
+                      >
+                        Layar LTE: {screenCueLabels[item.screen_cue_type]}
+                      </span>
+                    )}
+                  </div>
+                  {item.screen_cue_notes && (
+                    <p className="screen-cue-notes">
+                      <strong>Cue Operator LTE:</strong> {item.screen_cue_notes}
+                    </p>
+                  )}
+                  {cascadeWarningBySlotId.has(item.id) && (
+                    <p className="cascade-slot-warn" role="status">
+                      ⚠ {cascadeWarningBySlotId.get(item.id)?.message}
+                    </p>
+                  )}
                   {item.station && <p className="team-muted">{item.station}</p>}
                   {item.note && <p>{item.note}</p>}
 

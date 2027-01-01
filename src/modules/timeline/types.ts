@@ -1,12 +1,43 @@
-import type { OrgUnitType } from "@/modules/access/policy";
-import type { FordaPermitStatus, SubsidyStatus } from "@/modules/ops/types";
+import type { CommandTrack, OrgCommandTrack } from "../access/org-blueprint";
+import type { OrgUnitType } from "../access/policy";
+import type { FordaPermitStatus, SubsidyStatus } from "../ops/types";
 
 export type WorkloadLevel = "RINGAN" | "SEDANG" | "PADAT" | "OVERLOAD";
+export type OrgMilestoneStatus = "BELUM" | "PROSES" | "SUDAH";
+
+export interface OrgMilestoneItem {
+  id: string;
+  org_root_id: string;
+  phase_number: 1 | 2 | 3 | 4 | 5;
+  milestone_title: string;
+  start_gate_label: string | null;
+  end_gate_label: string | null;
+  target_workspace_id: string | null;
+  target_workspace_name: string;
+  command_track: CommandTrack;
+  task_summary: string;
+  output_doc_url: string | null;
+  status: OrgMilestoneStatus;
+  updated_by: string | null;
+  updated_at: string;
+  can_edit: boolean;
+  can_delete: boolean;
+}
+
+export interface ManageableUnitOption {
+  id: string;
+  name: string;
+  unit_type: OrgUnitType | null;
+  command_track: CommandTrack;
+}
 
 export interface UnitWorkloadItem {
   id: string;
   name: string;
   unit_type: OrgUnitType | null;
+  command_track?: CommandTrack;
+  member_count?: number;
+  headcount_quota_total?: number;
   parent_name: string | null;
   pending_requests: number;
   in_progress_requests: number;
@@ -55,6 +86,8 @@ export interface CommandTimelineResponse {
   units_workload: UnitWorkloadItem[];
   timeline_items: TimelineMilestoneItem[];
   forda_regions: NationalFordaItem[];
+  org_milestones?: OrgMilestoneItem[];
+  manageable_units?: ManageableUnitOption[];
 }
 
 export interface TimelineCollisionBucket {
@@ -66,12 +99,40 @@ export interface TimelineCollisionBucket {
   items: TimelineMilestoneItem[];
 }
 
+export interface HeadcountTrackRow {
+  track: OrgCommandTrack | CommandTrack;
+  unit_count: number;
+  filled: number;
+  quota: number;
+  fill_rate: number;
+}
+
+export interface HeadcountUnitRow {
+  workspace_id: string;
+  name: string;
+  unit_type: OrgUnitType | null;
+  command_track: CommandTrack;
+  filled: number;
+  quota: number;
+  fill_rate: number;
+}
+
+export interface HeadcountReportSummary {
+  total_filled: number;
+  distinct_members: number;
+  total_quota: number;
+  fill_rate: number;
+  by_track: HeadcountTrackRow[];
+  by_unit: HeadcountUnitRow[];
+}
+
 export interface OrgPerformanceReport {
   generated_at: string;
   today: string;
   org_name: string;
   is_executive: boolean;
   can_see_finance: boolean;
+  headcount?: HeadcountReportSummary;
   requests: {
     total: number;
     completed: number;
@@ -175,6 +236,22 @@ export const milestoneKindLabels: Record<TimelineMilestoneKind, string> = {
   PERMIT: "Perizinan HMD",
   SPONSOR: "Sponsor",
   REQUEST: "Request Divisi",
+};
+
+export const orgMilestonePhaseLabels: Record<1 | 2 | 3 | 4 | 5, string> = {
+  1: "Fase 1 · Forming Kabinet",
+  2: "Fase 2 · Recruitment",
+  3: "Fase 3 · Planning & Konsep",
+  4: "Fase 4 · Pelaksanaan Hari-H",
+  5: "Fase 5 · Pasca Pelaksanaan & LPJ",
+};
+
+export const orgMilestoneStatusOrder: readonly OrgMilestoneStatus[] = ["BELUM", "PROSES", "SUDAH"];
+
+export const orgMilestoneStatusLabels: Record<OrgMilestoneStatus, string> = {
+  BELUM: "Belum Mulai",
+  PROSES: "Sedang Jalan",
+  SUDAH: "Sudah Tuntas",
 };
 
 /** Mengelompokkan item timeline per pekan (Senin-Minggu) untuk mendeteksi minggu padat / bentrok lintas divisi. */

@@ -3,6 +3,11 @@
 import { memo, useDeferredValue, useMemo, useState } from "react";
 import { IndonesiaFordaMap } from "@/components/indonesia-forda-map";
 import { RouteLink } from "@/components/route-link";
+import {
+  commandTrackShortLabels,
+  orgCommandTracks,
+  type OrgCommandTrack,
+} from "@/modules/access/org-blueprint";
 import { orgUnitShortLabels } from "@/modules/access/policy";
 import { deliverableStatusLabels, fordaPermitLabels, permitStageLabels, subsidyLabels } from "@/modules/ops/types";
 import { requestStatusLabels } from "@/modules/requests/types";
@@ -16,9 +21,11 @@ import {
   type UnitWorkloadItem,
   type WorkloadLevel,
 } from "@/modules/timeline/types";
+import { MilestonesBoard } from "./milestones-board";
 
-type ActiveTab = "radar" | "linimasa" | "forda";
+type ActiveTab = "radar" | "milestones" | "linimasa" | "forda";
 type KindFilter = "ALL" | TimelineMilestoneKind;
+type TrackFilter = "ALL" | OrgCommandTrack;
 
 const KIND_FILTERS: Array<{ value: KindFilter; label: string }> = [
   { value: "ALL", label: "Semua" },
@@ -117,6 +124,18 @@ const WorkloadCard = memo(function WorkloadCard({
                 {orgUnitShortLabels[unit.unit_type]}
               </span>
             )}
+            {unit.command_track && unit.command_track !== "PERSONAL" && (
+              <span className="tl-track-badge" data-track={unit.command_track}>
+                {commandTrackShortLabels[unit.command_track]}
+              </span>
+            )}
+            {typeof unit.member_count === "number" && (
+              <span className="tl-parent-tag">
+                {unit.headcount_quota_total && unit.headcount_quota_total > 0
+                  ? `${unit.member_count}/${unit.headcount_quota_total} SDM`
+                  : `${unit.member_count} SDM`}
+              </span>
+            )}
             {unit.parent_name && <span className="tl-parent-tag">Induk: {unit.parent_name}</span>}
           </div>
           <h3 className="tl-workload-title">
@@ -187,6 +206,7 @@ const WorkloadCard = memo(function WorkloadCard({
 export function TimelineClient({ initialData }: { initialData: CommandTimelineResponse }) {
   const [data, setData] = useState<CommandTimelineResponse>(initialData);
   const [activeTab, setActiveTab] = useState<ActiveTab>("radar");
+  const [radarTrackFilter, setRadarTrackFilter] = useState<TrackFilter>("ALL");
   const [kindFilter, setKindFilter] = useState<KindFilter>("ALL");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -237,6 +257,14 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
       return true;
     });
   }, [data.timeline_items, kindFilter, overdueOnly, deferredSearchQuery]);
+
+  const filteredUnitsWorkload = useMemo(() => {
+    if (radarTrackFilter === "ALL") return data.units_workload;
+    return data.units_workload.filter((unit) => unit.command_track === radarTrackFilter);
+  }, [data.units_workload, radarTrackFilter]);
+
+  const orgMilestones = data.org_milestones ?? [];
+  const manageableUnits = data.manageable_units ?? [];
 
   const regionsById = useMemo(
     () => new Map(data.forda_regions.map((region) => [region.id, region])),
@@ -358,6 +386,19 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
             <span className="tl-tab-count" data-alert={summaryStats.overloadCount + collisions.length > 0 ? "true" : undefined}>
               {data.units_workload.length}
             </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="tab-milestones"
+            aria-selected={activeTab === "milestones"}
+            aria-controls="panel-milestones"
+            className="tl-tab"
+            onClick={() => setActiveTab("milestones")}
+          >
+            <span>Milestone Gerbang</span>
+            <span className="tl-tab-count">{orgMilestones.length}</span>
           </button>
 
           <button
@@ -514,9 +555,32 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
               </div>
             </div>
 
-            {data.units_workload.length > 0 ? (
+            <div className="tl-kind-filters" role="group" aria-label="Filter jalur komando radar beban">
+              <button
+                type="button"
+                className="tl-filter-pill"
+                aria-pressed={radarTrackFilter === "ALL"}
+                onClick={() => setRadarTrackFilter("ALL")}
+              >
+                Semua Jalur ({data.units_workload.length})
+              </button>
+              {orgCommandTracks.map((track) => (
+                <button
+                  key={track}
+                  type="button"
+                  className="tl-filter-pill"
+                  aria-pressed={radarTrackFilter === track}
+                  data-track={track}
+                  onClick={() => setRadarTrackFilter(track)}
+                >
+                  {commandTrackShortLabels[track]} ({data.units_workload.filter((u) => u.command_track === track).length})
+                </button>
+              ))}
+            </div>
+
+            {filteredUnitsWorkload.length > 0 ? (
               <div className="tl-workload-grid">
-                {data.units_workload.map((unit) => (
+                {filteredUnitsWorkload.map((unit) => (
                   <WorkloadCard key={unit.id} unit={unit} maxScore={summaryStats.maxScore} />
                 ))}
               </div>
@@ -533,6 +597,18 @@ export function TimelineClient({ initialData }: { initialData: CommandTimelineRe
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {/* TAB 1B: Milestone Gate Tracker Lintas Divisi (Fase 1-5) */}
+      {activeTab === "milestones" && (
+        <div id="panel-milestones" role="tabpanel" aria-labelledby="tab-milestones" className="tl-panel">
+          <MilestonesBoard
+            milestones={orgMilestones}
+            manageableUnits={manageableUnits}
+            isExecutive={data.is_executive}
+            onMutated={handleRefresh}
+          />
         </div>
       )}
 

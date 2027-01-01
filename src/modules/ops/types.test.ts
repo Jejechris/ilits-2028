@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeAssistanceQuorum,
+  computeDelegationOverQuota,
   computeOpsMetrics,
   getNextDeliverableStatus,
   getNextPermitStage,
@@ -8,6 +9,7 @@ import {
   isValidGoogleMapsUrl,
   isValidProofUrl,
   isValidQuizOrDocUrl,
+  needsLteAvCheck,
   parseStudyProgramsInput,
   type OpsOverview,
 } from "./types";
@@ -178,5 +180,30 @@ describe("ops domain helpers", () => {
     expect(
       parseStudyProgramsInput("S1 Teknik Informatika, S1 RKA; S1 Teknik Informatika\nS1 RPL"),
     ).toEqual(["S1 Teknik Informatika", "S1 RKA", "S1 RPL"]);
+  });
+
+  it("mendeteksi kebutuhan cek AV LTE pada ruangan Fiksasi dan Over-Quota delegasi HMD (Migrasi 34)", () => {
+    expect(needsLteAvCheck({ survey_status: "FIKSASI", av_checked_by_lte: false })).toBe(true);
+    expect(needsLteAvCheck({ survey_status: "FIKSASI", av_checked_by_lte: true })).toBe(false);
+    expect(needsLteAvCheck({ survey_status: "TERSURVEY", av_checked_by_lte: false })).toBe(false);
+
+    expect(computeDelegationOverQuota(7, 7)).toEqual({
+      isOverQuota: false,
+      excessCount: 0,
+      quota: 7,
+      confirmed: 7,
+    });
+    expect(computeDelegationOverQuota(7, 10)).toEqual({
+      isOverQuota: true,
+      excessCount: 3,
+      quota: 7,
+      confirmed: 10,
+    });
+    expect(computeDelegationOverQuota(2, 5)).toEqual({
+      isOverQuota: true,
+      excessCount: 3,
+      quota: 2,
+      confirmed: 5,
+    });
   });
 });

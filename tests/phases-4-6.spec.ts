@@ -2579,3 +2579,204 @@ test("Migrasi 33: Field Zones Plan A/B, Mobilization Waves Jalur Gaza, Playbook 
     ]),
   );
 });
+
+test("Migrasi 34: Jalur Komando & Kuota SDM, Milestone Gate Tracker, 4 TTD BEM ITS, Serah-Terima AV SFSxLTE, Eskalasi/Over-Quota HMD, & Screen Cue Rundown", async () => {
+  const { workspace, first, admin, kadiv, kasubdiv, expert, staff } = await setup();
+
+  // 1. Pengaturan jalur komando & kuota SDM pada workspace (hanya ADMIN; STAFF diblokir 42501)
+  await expect(
+    asUser(staff, "select public.workspace_update_structure($1, $2, $3) as result", [
+      workspace,
+      "INTERNAL",
+      JSON.stringify({ KASUBDIV: 1, WAKASUBDIV: 0, STAFF_AHLI: 9, STAFF: 10 }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  const updatedStruct = (await asUser(admin, "select public.workspace_update_structure($1, $2, $3) as result", [
+    workspace,
+    "INTERNAL",
+    JSON.stringify({ KASUBDIV: 1, WAKASUBDIV: 0, STAFF_AHLI: 9, STAFF: 10 }),
+  ])) as { command_track: string; headcount_quota_total: number };
+  expect(updatedStruct).toMatchObject({
+    command_track: "INTERNAL",
+    headcount_quota_total: 20,
+  });
+
+  // 2. Milestone Gate Tracker (STAFF ditolak 42501, STAFF_AHLI+ dapat menyimpan, ADMIN dapat menghapus)
+  await expect(
+    asUser(staff, "select public.org_milestone_save($1) as result", [
+      JSON.stringify({
+        phase_number: 1,
+        milestone_title: "DEMO Milestone Staff Ditolak",
+        target_workspace_id: workspace,
+        task_summary: "Tidak boleh dibuat oleh STAFF biasa.",
+      }),
+    ]),
+  ).rejects.toMatchObject({ code: "42501" });
+
+  const milestoneId = (await asUser(expert, "select public.org_milestone_save($1) as result", [
+    JSON.stringify({
+      phase_number: 3,
+      milestone_title: "DEMO Finalisasi Konsep Central Event",
+      start_gate_label: "VPO Internal Terpilih",
+      end_gate_label: "Sidang Konsep Dirpen",
+      target_workspace_id: workspace,
+      task_summary: "Menyelesaikan konsep 4 sub-event & pemetaan 40 departemen.",
+      output_doc_url: "https://docs.google.com/document/d/1DemoMilestone34/edit",
+      status: "PROSES",
+    }),
+  ])) as string;
+  expect(milestoneId).toBeTruthy();
+
+  const timeline = (await asUser(kadiv, "select public.org_command_timeline() as result", [])) as {
+    units_workload: Array<{ id: string; command_track: string; headcount_quota_total: number }>;
+    org_milestones: Array<{ id: string; phase_number: number; status: string }>;
+  };
+  expect(timeline.units_workload).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: workspace, command_track: "INTERNAL", headcount_quota_total: 20 }),
+    ]),
+  );
+  expect(timeline.org_milestones).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: milestoneId, phase_number: 3, status: "PROSES" }),
+    ]),
+  );
+
+  // Laporan kinerja memuat agregasi headcount lintas jalur & unit
+  const perf = (await asUser(admin, "select public.org_performance_report() as result", [])) as {
+    headcount: { total_quota: number; by_track: Array<{ track: string; quota: number }> };
+  };
+  expect(perf.headcount.total_quota).toBeGreaterThanOrEqual(20);
+
+  // 3. Matriks 4 Tanda Tangan Berjenjang BEM ITS pada service_requests
+  const letterReqId = (await asUser(staff, "select public.service_request_create($1) as result", [
+    JSON.stringify({
+      target_workspace_id: workspace,
+      source_workspace_id: workspace,
+      category: "SURAT",
+      request_kind: "PERSURATAN_BIROKRASI",
+      priority: "HIGH",
+      title: "DEMO Surat Undangan Dekan End Point",
+      description: "Surat resmi undangan Dekan FTEIC untuk sambutan End Point.",
+      letter_template_type: "UNDANGAN_DEKAN_ENDPO",
+      letter_stage: "SUBMITTED_BIROKRASI",
+      signoff_matrix: { ketupel_signed: true, menlu_signed: true, menko_signed: false, presbem_signed: false },
+    }),
+  ])) as string;
+  expect(letterReqId).toBeTruthy();
+
+  await asUser(expert, "select public.service_request_transition($1, $2, $3, $4, $5) as result", [
+    letterReqId,
+    "UPDATE_LETTER",
+    null,
+    null,
+    JSON.stringify({
+      letter_stage: "ACC_TTD",
+      signoff_matrix: { ketupel_signed: true, menlu_signed: true, menko_signed: true, presbem_signed: true },
+    }),
+  ]);
+
+  const reqList = (await asUser(admin, "select public.service_requests_list('all', null, null, 'PERSURATAN_BIROKRASI') as result", [])) as {
+    requests: Array<{
+      id: string;
+      letter_template_type: string;
+      signoff_matrix: { ketupel_signed: boolean; menlu_signed: boolean; menko_signed: boolean; presbem_signed: boolean };
+    }>;
+  };
+  expect(reqList.requests.find((r) => r.id === letterReqId)).toMatchObject({
+    letter_template_type: "UNDANGAN_DEKAN_ENDPO",
+    signoff_matrix: {
+      ketupel_signed: true,
+      menlu_signed: true,
+      menko_signed: true,
+      presbem_signed: true,
+    },
+  });
+
+  // 4. Serah-terima AV SFSxLTE & Eskalasi/Over-Quota Delegasi HMD di ops_core
+  const venueId = (await asUser(expert, "select public.ops_venue_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      faculty_code: "FTEIC",
+      department_name: "Teknik Informatika",
+      primary_room: "Auditorium Tower 2",
+      capacity: 150,
+      opening_priority_order: 1,
+      av_checked_by_lte: false,
+      mic_count: 4,
+      av_check_notes: "Menunggu cek proyektor & kabel HDMI LTE",
+      survey_status: "FIKSASI",
+    }),
+  ])) as string;
+  expect(venueId).toBeTruthy();
+
+  const stId = (await asUser(expert, "select public.ops_assistance_save($1, $2) as result", [
+    workspace,
+    JSON.stringify({
+      record_type: "STAKEHOLDER",
+      role_type: "PERWAKILAN_HMD",
+      full_name_with_title: "DEMO Ketua HMTC",
+      faculty_code: "FTEIC",
+      department_or_org: "HMTC",
+      sub_event_type: "SAFARI_FACULTY",
+      contact_status: "DIHUBUNGI",
+      responsiveness_status: "BUTUH_ESKALASI_INTERNAL",
+      internal_connector_label: "Staffli SF (warga HMTC)",
+      delegation_quota: 7,
+      confirmed_delegates_count: 10,
+    }),
+  ])) as string;
+  expect(stId).toBeTruthy();
+
+  const ops = (await asUser(admin, "select public.ops_overview($1) as result", [workspace])) as {
+    venues: Array<{ id: string; opening_priority_order: number; av_checked_by_lte: boolean; mic_count: number }>;
+    stakeholders: Array<{ id: string; responsiveness_status: string; delegation_quota: number; confirmed_delegates_count: number }>;
+  };
+  expect(ops.venues.find((v) => v.id === venueId)).toMatchObject({
+    opening_priority_order: 1,
+    av_checked_by_lte: false,
+    mic_count: 4,
+  });
+  expect(ops.stakeholders.find((s) => s.id === stId)).toMatchObject({
+    responsiveness_status: "BUTUH_ESKALASI_INTERNAL",
+    delegation_quota: 7,
+    confirmed_delegates_count: 10,
+  });
+
+  // 5. Screen Cue & Max Turnaround Minutes di event_ops.rundown
+  const rundownId = (await asUser(kasubdiv, "select public.event_hub_write($1, $2, $3, $4, $5) as result", [
+    workspace,
+    first,
+    "RUNDOWN_SAVE",
+    JSON.stringify({
+      title: "DEMO Rotasi Pos Lab Robotika",
+      start: "2027-01-15T09:00",
+      end: "2027-01-15T09:30",
+      rotation_group: "Kloter A · FTEIC",
+      screen_cue_type: "QR_PREPOST_TEST",
+      screen_cue_notes: "Tampilkan QR Wooclap di layar utama",
+      max_turnaround_minutes: 30,
+      division_assignments: { LTE: "Tampilkan QR Wooclap", MC: "Pandu pengisian" },
+    }),
+    randomUUID(),
+  ])) as string;
+  expect(rundownId).toBeTruthy();
+
+  const hubDetail = (await asUser(staff, "select public.event_hub_detail($1, $2) as result", [
+    workspace,
+    first,
+  ])) as {
+    rundown: Array<{
+      id: string;
+      screen_cue_type: string;
+      screen_cue_notes: string;
+      max_turnaround_minutes: number;
+    }>;
+  };
+  expect(hubDetail.rundown.find((r) => r.id === rundownId)).toMatchObject({
+    screen_cue_type: "QR_PREPOST_TEST",
+    screen_cue_notes: "Tampilkan QR Wooclap di layar utama",
+    max_turnaround_minutes: 30,
+  });
+});

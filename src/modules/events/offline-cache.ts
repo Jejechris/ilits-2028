@@ -4,6 +4,7 @@ import type {
   EventDetail,
   FieldZoneItem,
   MobilizationWaveItem,
+  ScreenCueType,
   VipTracker,
 } from "./types";
 
@@ -25,6 +26,9 @@ export interface EventFieldSnapshot {
     note: string | null;
     division_assignments?: DivisionAssignments | null;
     rotation_group?: string | null;
+    screen_cue_type?: ScreenCueType;
+    screen_cue_notes?: string | null;
+    max_turnaround_minutes?: number | null;
   }>;
   stations: Array<{ name: string; location: string | null; ready: boolean }>;
   vips: Array<{ name: string; role: string; lo_name: string | null; location: string | null; status: VipTracker["status"] }>;
@@ -59,6 +63,9 @@ export function buildEventFieldSnapshot(params: {
       note: slot.note,
       division_assignments: slot.division_assignments ?? null,
       rotation_group: slot.rotation_group ?? null,
+      screen_cue_type: slot.screen_cue_type ?? "NONE",
+      screen_cue_notes: slot.screen_cue_notes ?? null,
+      max_turnaround_minutes: slot.max_turnaround_minutes ?? null,
     })),
     stations: params.detail.stations.map((station) => ({
       name: station.name,

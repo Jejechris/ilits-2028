@@ -37,6 +37,9 @@ describe("offline-cache (Event Hub Field Snapshot)", () => {
           note: null,
           division_assignments: { MC: "Buka acara", LTE: "Cek mic utama" },
           rotation_group: "Kloter A · FTEIC",
+          screen_cue_type: "QR_PREPOST_TEST",
+          screen_cue_notes: "Tampilkan QR Wooclap 5 menit sebelum penutupan",
+          max_turnaround_minutes: 30,
         }],
         tasks: [],
         field_zones: [
@@ -98,6 +101,9 @@ describe("offline-cache (Event Hub Field Snapshot)", () => {
     expect(loaded[0].rundown[0].title).toBe("DEMO Pembukaan");
     expect(loaded[0].rundown[0].division_assignments?.MC).toBe("Buka acara");
     expect(loaded[0].rundown[0].rotation_group).toBe("Kloter A · FTEIC");
+    expect(loaded[0].rundown[0].screen_cue_type).toBe("QR_PREPOST_TEST");
+    expect(loaded[0].rundown[0].screen_cue_notes).toContain("Wooclap");
+    expect(loaded[0].rundown[0].max_turnaround_minutes).toBe(30);
     expect(loaded[0].field_zones?.[0]).toMatchObject({
       zone_code: "WILAYAH-1",
       plan_variant: "PLAN_A",

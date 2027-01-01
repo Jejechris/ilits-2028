@@ -784,3 +784,76 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+
+/* Screen Cue Operator LTE & Cascade Delay Warning (Migrasi 34) */
+.jukjuk-title-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .6rem;
+}
+
+.jukjuk-title-badges h3 {
+  margin: 0;
+}
+
+.screen-cue-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .16rem .56rem;
+  border-radius: 9999px;
+  font-family: var(--font-code);
+  font-size: .72rem;
+  font-weight: 720;
+  border: 1px solid #c3d5f2;
+  background: var(--info-surface);
+  color: var(--brand);
+}
+
+.screen-cue-badge[data-emphasis="true"] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fffdfa;
+}
+
+.screen-cue-notes {
+  margin: 0;
+  padding: .42rem .65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid #c3d5f2;
+  background: #f5f9ff;
+  font-size: .82rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.cascade-delay-box {
+  display: grid;
+  gap: .4rem;
+  padding: .72rem .9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(166, 38, 61, .32);
+  border-left: 4px solid var(--danger);
+  background: #fef2f2;
+  color: #8f1d32;
+  font-size: .84rem;
+}
+
+.cascade-delay-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: .25rem;
+}
+
+.cascade-slot-warn {
+  margin: 0;
+  padding: .42rem .65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(166, 38, 61, .28);
+  background: #fef2f2;
+  color: #8f1d32;
+  font-size: .81rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

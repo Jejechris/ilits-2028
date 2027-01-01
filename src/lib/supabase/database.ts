@@ -1,3 +1,4 @@
+import type { CommandTrack, HeadcountQuota } from "@/modules/access/org-blueprint";
 import type { Membership, OrganizationPosition, OrgUnitType, Position, WorkspaceKind } from "@/modules/access/policy";
 import type { WorkspaceInvite } from "@/modules/access/roster-csv";
 import type { DocResource } from "@/modules/docs/types";
@@ -11,7 +12,7 @@ import type {
 } from "@/modules/meetings/types";
 import type { RecruitmentOverviewResponse } from "@/modules/recruitment/types";
 import type { OrgDirectoryUnit, RequestNotifyContext, ServiceRequestsListResponse } from "@/modules/requests/types";
-import type { CommandTimelineResponse, OrgPerformanceReport } from "@/modules/timeline/types";
+import type { CommandTimelineResponse, OrgMilestoneItem, OrgPerformanceReport } from "@/modules/timeline/types";
 
 export interface WorkspaceHighlights {
   latest_global_announcement: {
@@ -42,6 +43,9 @@ export interface AccessibleWorkspaceItem {
   name: string;
   kind: WorkspaceKind;
   unit_type: OrgUnitType | null;
+  command_track?: CommandTrack;
+  headcount_quota?: HeadcountQuota;
+  headcount_quota_total?: number;
   parent_workspace_id: string | null;
   parent_name: string | null;
   role: Membership["role"];
@@ -80,6 +84,9 @@ export interface WorkspaceSwitcherItem {
   id: string;
   name: string;
   unit_type: OrgUnitType | null;
+  command_track?: CommandTrack;
+  headcount_quota?: HeadcountQuota;
+  headcount_quota_total?: number;
   parent_workspace_id: string | null;
   position: Position;
 }
@@ -89,6 +96,9 @@ export interface WorkspaceContextData {
   name: string;
   kind: WorkspaceKind;
   unit_type: OrgUnitType | null;
+  command_track?: CommandTrack;
+  headcount_quota?: HeadcountQuota;
+  headcount_quota_total?: number;
   parent_workspace_id: string | null;
   parent_name: string | null;
   executive_workspace_id: string | null;
@@ -182,6 +192,19 @@ export interface Database {
         Args: { p_workspace: string; p_name: string };
         Returns: string;
       };
+      workspace_update_structure: {
+        Args: {
+          p_workspace: string;
+          p_command_track?: string | null;
+          p_headcount_quota?: Record<string, number> | null;
+        };
+        Returns: {
+          id: string;
+          command_track: CommandTrack;
+          headcount_quota: HeadcountQuota;
+          headcount_quota_total: number;
+        };
+      };
       docs_list: { Args: { p_workspace: string; p_sub_event?: string | null }; Returns: DocResource[] };
       docs_save: { Args: { p_workspace: string; p_input: Record<string, string | null> }; Returns: string };
       feed_list: { Args: { p_workspace: string; p_sub_event?: string | null; p_limit?: number }; Returns: FeedItem[] };
@@ -259,6 +282,14 @@ export interface Database {
       org_command_timeline: {
         Args: Record<never, never>;
         Returns: CommandTimelineResponse;
+      };
+      org_milestones_list: {
+        Args: { p_track?: string | null };
+        Returns: OrgMilestoneItem[];
+      };
+      org_milestone_save: {
+        Args: { p_input: Record<string, unknown> };
+        Returns: string;
       };
       org_performance_report: {
         Args: Record<never, never>;

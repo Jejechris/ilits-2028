@@ -892,10 +892,12 @@ test("Audit 6 jabatan x 7 modul: console, network/prefetch storm, loading/render
           await page.waitForTimeout(200);
           await page.screenshot({ path: "test-results/layout/preview-11-offline.png", fullPage: true, timeout: 8000 });
 
-          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di seluruh modul upgrade (Migrasi 28–33)
+          // Cek 4 viewport wajib (320px, 390px, 1024px, 1366px) tanpa horizontal overflow di seluruh modul upgrade (Migrasi 28–34)
           for (const width of [320, 390, 1024, 1366]) {
             await page.setViewportSize({ width, height: 850 });
             for (const targetUrl of [
+              "/workspace",
+              "/workspace/timeline",
               "/workspace/requests",
               `/workspace/${workspace}/finance?view=pengajuan`,
               `/workspace/${workspace}/ops?tab=ruangan`,

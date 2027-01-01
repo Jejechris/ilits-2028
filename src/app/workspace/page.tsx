@@ -1,6 +1,10 @@
 import { Reveal } from "@/components/motion-primitives";
 import { RouteLink } from "@/components/route-link";
 import type { AccessibleWorkspaceItem, WorkspaceHighlights } from "@/lib/supabase/database";
+import {
+  commandTrackShortLabels,
+  ILITS_2028_TARGET_SDM,
+} from "@/modules/access/org-blueprint";
 import { can, orgUnitShortLabels, positionLabels, type Position } from "@/modules/access/policy";
 import { requireItsSession } from "@/modules/access/server";
 import { feedKindLabels } from "@/modules/feed/types";
@@ -52,9 +56,12 @@ function formatAnnouncementTime(iso: string): string {
 }
 
 function OrgMetrics({ item }: { item: AccessibleWorkspaceItem }) {
+  const quotaTotal = item.headcount_quota_total ?? 0;
   return (
     <div className="unit-metrics">
-      <span>{item.member_count} anggota</span>
+      <span>
+        {quotaTotal > 0 ? `${item.member_count}/${quotaTotal} SDM` : `${item.member_count} anggota`}
+      </span>
       <span>{item.sub_event_count} sub-event</span>
       {item.unit_type !== "SUB_DIVISION" && item.child_count > 0 && (
         <span>{item.child_count} {item.unit_type === "EXECUTIVE" ? "divisi" : "sub-divisi"}</span>
@@ -106,6 +113,9 @@ function SubDivisionNode({
         <div className="unit-card-title-wrap">
           <div className="unit-pill-row">
             <span className="unit-pill" data-unit="SUB_DIVISION">Sub-Divisi</span>
+            {item.command_track && item.command_track !== "PERSONAL" && (
+              <span className="inherited-pill">{commandTrackShortLabels[item.command_track]}</span>
+            )}
             {standalone && item.parent_name && (
               <span className="unit-parent-note">Divisi: {item.parent_name}</span>
             )}
@@ -144,6 +154,9 @@ function DivisionNode({
         <div className="unit-card-title-wrap">
           <div className="unit-pill-row">
             <span className="unit-pill" data-unit="DIVISION">Divisi</span>
+            {item.command_track && item.command_track !== "PERSONAL" && (
+              <span className="inherited-pill">{commandTrackShortLabels[item.command_track]}</span>
+            )}
             {standalone && item.parent_name && (
               <span className="unit-parent-note">Induk: {item.parent_name}</span>
             )}
@@ -242,6 +255,14 @@ export default async function WorkspacePage() {
         ? stationReadiness
         : avgTaskProgress;
   const totalSubEvents = orgWorkspaces.reduce((sum, w) => sum + w.sub_event_count, 0);
+  const totalHeadcountFilled = orgWorkspaces.reduce((sum, w) => sum + w.member_count, 0);
+  const totalHeadcountQuota = orgWorkspaces.reduce((sum, w) => sum + (w.headcount_quota_total ?? 0), 0);
+  const internalHeadcount = orgWorkspaces
+    .filter((w) => w.command_track === "INTERNAL")
+    .reduce((sum, w) => sum + w.member_count, 0);
+  const externalHeadcount = orgWorkspaces
+    .filter((w) => w.command_track === "EXTERNAL")
+    .reduce((sum, w) => sum + w.member_count, 0);
 
   // Bangun pohon hierarki 3 tingkat: EXECUTIVE -> DIVISION -> SUB_DIVISION
   const orgById = new Map(orgWorkspaces.map((w) => [w.workspace_id, w]));
@@ -630,14 +651,16 @@ export default async function WorkspacePage() {
           </div>
           <div className="overview-stat" data-tone="docs">
             <div className="stat-head-row">
-              <span className="overview-stat-label">Workspace &amp; agenda</span>
+              <span className="overview-stat-label">Keterisian SDM &amp; unit</span>
               <span className="stat-icon-box" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
               </span>
             </div>
-            <strong className="overview-stat-value">{workspaces.length}</strong>
+            <strong className="overview-stat-value">
+              {totalHeadcountFilled}/{totalHeadcountQuota > 0 ? totalHeadcountQuota : ILITS_2028_TARGET_SDM}
+            </strong>
             <span className="overview-stat-hint">
-              {`${orgWorkspaces.length} organisasi${hasPersonal ? " · 1 personal" : ""} · ${totalSubEvents} sub-event`}
+              {`${orgWorkspaces.length} unit${hasPersonal ? " · 1 personal" : ""} · Int ${internalHeadcount} / Eks ${externalHeadcount} · ${totalSubEvents} sub-event`}
             </span>
           </div>
         </section>

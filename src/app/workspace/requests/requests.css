@@ -1914,3 +1914,108 @@
     background: #d9e7fc;
   }
 }
+
+/* Matriks 4 Tanda Tangan Berjenjang BEM ITS (Migrasi 34) */
+.req-signoff-box,
+.req-signoff-card {
+  display: grid;
+  gap: .5rem;
+  padding: .72rem .85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.req-signoff-card[data-highlight="done"] {
+  border-color: rgba(15, 110, 86, .35);
+  background: var(--success-surface);
+}
+
+.req-signoff-card[data-highlight="warn"] {
+  border-color: rgba(180, 35, 24, .32);
+  background: #fef3f2;
+}
+
+.req-signoff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  font-size: .82rem;
+}
+
+.req-signoff-count {
+  display: inline-flex;
+  align-items: center;
+  padding: .12rem .54rem;
+  border-radius: 9999px;
+  font-family: var(--font-code);
+  font-size: .73rem;
+  font-weight: 720;
+  background: var(--warning-surface);
+  color: var(--warning);
+  border: 1px solid #e6c68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.req-signoff-count[data-complete="true"] {
+  background: var(--success-surface);
+  color: var(--success);
+  border-color: rgba(15, 110, 86, .3);
+}
+
+.req-signoff-checks,
+.req-signoff-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.req-signoff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.35rem;
+  padding: .28rem .68rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.req-signoff-pill input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--success);
+}
+
+.req-signoff-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: .16rem .56rem;
+  border-radius: 9999px;
+  font-family: var(--font-code);
+  font-size: .73rem;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.req-signoff-chip[data-signed="true"] {
+  background: var(--success-surface);
+  color: var(--success);
+  border-color: rgba(15, 110, 86, .3);
+}
+
+.req-signoff-warn {
+  margin: 0;
+  font-size: .81rem;
+  line-height: 1.45;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}

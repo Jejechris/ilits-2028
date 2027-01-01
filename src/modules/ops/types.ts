@@ -28,6 +28,7 @@ export type StakeholderContactStatus =
   | "PERLU_BACKUP";
 export type AssistanceMode = "ONLINE" | "OFFLINE";
 export type AssistanceStatus = "BELUM" | "TERJADWAL" | "SELESAI";
+export type ResponsivenessStatus = "RESPONSIF" | "LAMBAT" | "BUTUH_ESKALASI_INTERNAL";
 export type OpsEntity = "FORDA" | "PERMIT" | "SPONSOR" | "VENUE" | "STAKEHOLDER" | "ASSISTANCE";
 
 export interface FordaRegion {
@@ -106,6 +107,11 @@ export interface VenueAllocation {
   maps_url?: string | null;
   red_zone_notes?: string | null;
   lab_sop_notes: string | null;
+  opening_priority_order?: number | null;
+  av_checked_by_lte?: boolean;
+  av_checked_at?: string | null;
+  mic_count?: number;
+  av_check_notes?: string | null;
   survey_status: VenueSurveyStatus;
   surveyed_at: string | null;
   updated_by: string | null;
@@ -126,6 +132,10 @@ export interface StakeholderEntry {
   backup_speaker_available?: boolean;
   prepost_quiz_url?: string | null;
   quiz_ready?: boolean;
+  responsiveness_status?: ResponsivenessStatus;
+  internal_connector_label?: string | null;
+  delegation_quota?: number;
+  confirmed_delegates_count?: number;
   notes: string | null;
   updated_by: string | null;
   updated_at: string;
@@ -409,6 +419,42 @@ export const assistanceStatusLabels: Record<AssistanceStatus, string> = {
   TERJADWAL: "Terjadwal",
   SELESAI: "Selesai Asistensi",
 };
+
+export const responsivenessStatusOrder: readonly ResponsivenessStatus[] = [
+  "RESPONSIF",
+  "LAMBAT",
+  "BUTUH_ESKALASI_INTERNAL",
+];
+
+export const responsivenessStatusLabels: Record<ResponsivenessStatus, string> = {
+  RESPONSIF: "Responsif",
+  LAMBAT: "Lambat Merespons",
+  BUTUH_ESKALASI_INTERNAL: "Butuh Eskalasi Internal",
+};
+
+/** Menentukan apakah ruangan yang sudah FIKSASI masih butuh pengecekan AV oleh tim LTE. */
+export function needsLteAvCheck(venue: {
+  survey_status: VenueSurveyStatus;
+  av_checked_by_lte?: boolean;
+}): boolean {
+  return venue.survey_status === "FIKSASI" && !venue.av_checked_by_lte;
+}
+
+/** Menghitung selisih kelebihan delegasi (Over-Quota) untuk peringatan konsumsi & kapasitas SFS. */
+export function computeDelegationOverQuota(
+  quota: number | null | undefined,
+  confirmed: number | null | undefined,
+): { isOverQuota: boolean; excessCount: number; quota: number; confirmed: number } {
+  const safeQuota = typeof quota === "number" && Number.isFinite(quota) && quota >= 0 ? Math.floor(quota) : 7;
+  const safeConfirmed = typeof confirmed === "number" && Number.isFinite(confirmed) && confirmed >= 0 ? Math.floor(confirmed) : 0;
+  const excessCount = Math.max(0, safeConfirmed - safeQuota);
+  return {
+    isOverQuota: excessCount > 0,
+    excessCount,
+    quota: safeQuota,
+    confirmed: safeConfirmed,
+  };
+}
 
 /** Memeriksa kuorum wajib asistensi HMD/BEM-F: minimal 1 Staffli + 5 PIC lintas sub-event. */
 export function computeAssistanceQuorum(session: {
