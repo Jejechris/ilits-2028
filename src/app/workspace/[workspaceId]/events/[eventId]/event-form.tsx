@@ -33,6 +33,7 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
   useEffect(() => {
     if (!state.message || lastRefreshed.current === revision) return;
     lastRefreshed.current = revision;
+    window.dispatchEvent(new CustomEvent("ilits:event-form-saved"));
     startTransition(() => {
       const search = new URLSearchParams(window.location.search);
       if (search.has("open")) {
@@ -41,7 +42,7 @@ export function EventForm({ scope, command, request, label, fields = [], hidden 
           router.replace(currentView ? `?view=${encodeURIComponent(currentView)}` : window.location.pathname);
         } else {
           const destination = command === "RUNDOWN_SAVE" ? "rundown#event-rundown"
-            : command.startsWith("STATION_") ? "pos#event-stations" : "progres#event-progress";
+            : command.startsWith("STATION_") ? "lapangan#event-stations" : "tugas#event-progress";
           router.replace(`?view=${destination}`);
         }
       } else {

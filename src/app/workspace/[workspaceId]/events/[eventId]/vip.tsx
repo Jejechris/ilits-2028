@@ -1,5 +1,5 @@
 import { jakartaDateTime, vipStatusLabels, type EventScope, type VipStatus, type VipTracker } from "@/modules/events/types";
-import { EventDisclosure } from "./disclosure";
+import { EventDrawerTrigger } from "./event-drawer-trigger";
 import { VipCreateForm, VipDeleteForm, VipUpdateForm } from "./vip-form";
 
 const STATUS_PRIORITY: Record<VipStatus, number> = {
@@ -30,18 +30,31 @@ export function VipSection({
 
   return (
     <section className="team-section event-section" aria-labelledby="event-vip">
-      <div className="vip-section-head">
+      <div className="event-section-bar">
         <div>
           <h2 id="event-vip">VIP / VVIP &amp; Pembicara</h2>
           <p className="team-muted">Pantau pergerakan tamu undangan secara langsung bersama LO lapangan.</p>
         </div>
-        {vips.length > 0 && (
-          <div className="vip-mini-stats" aria-label="Ringkasan status VIP">
-            <span><strong>{vips.length}</strong> tamu</span>
-            <span><strong>{onVenue}</strong> di area venue</span>
-            <span><strong>{doneCount}</strong> selesai</span>
-          </div>
-        )}
+        <div className="event-panel-actions">
+          {vips.length > 0 && (
+            <div className="vip-mini-stats" aria-label="Ringkasan status VIP">
+              <span><strong>{vips.length}</strong> tamu</span>
+              <span><strong>{onVenue}</strong> di venue</span>
+              <span><strong>{doneCount}</strong> selesai</span>
+            </div>
+          )}
+          {admin && (
+            <EventDrawerTrigger
+              buttonLabel="+ Tambah Tamu VIP"
+              drawerTitle="Tambah Tamu VIP / Pembicara"
+              kicker="VIP Tracker"
+              variant="primary"
+              defaultOpen={opened === "new-vip"}
+            >
+              <VipCreateForm scope={scope} />
+            </EventDrawerTrigger>
+          )}
+        </div>
       </div>
 
       {sorted.length ? (
@@ -70,14 +83,20 @@ export function VipSection({
                 )}
               </p>
               <div className="event-review-actions">
-                <EventDisclosure label="Perbarui status & lokasi" view="vip" panel={`vip-edit-${vip.id}`} opened={opened} quiet>
+                <EventDrawerTrigger
+                  buttonLabel="Perbarui status & lokasi"
+                  drawerTitle={`Perbarui VIP — ${vip.name}`}
+                  kicker="LO Lapangan"
+                  variant="quiet"
+                  defaultOpen={opened === `vip-edit-${vip.id}`}
+                >
                   <VipUpdateForm scope={scope} vip={vip} />
                   {admin && (
                     <div className="vip-danger-zone">
                       <VipDeleteForm scope={scope} vipId={vip.id} />
                     </div>
                   )}
-                </EventDisclosure>
+                </EventDrawerTrigger>
               </div>
             </li>
           ))}
@@ -91,12 +110,6 @@ export function VipSection({
               : "Kasubdiv/Wakasubdiv ke atas dapat menambahkan daftar tamu VIP untuk sub-event ini."}
           </p>
         </div>
-      )}
-
-      {admin && (
-        <EventDisclosure label="Tambah tamu VIP" view="vip" panel="new-vip" opened={opened}>
-          <VipCreateForm scope={scope} />
-        </EventDisclosure>
       )}
     </section>
   );

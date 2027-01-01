@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { TabStrip, type TabStripOption } from "@/components/ui/tab-strip";
 import { feedKindLabels, feedKinds, type FeedChannel, type FeedItem, type FeedKind } from "@/modules/feed/types";
 
 const POS_LABEL_STORAGE_KEY = "ilits_feed_pos_label";
+
+type FeedFilterMode = "UNREAD" | "ALL" | "URGENT";
 
 function isEmergencyKind(kind: FeedKind): boolean {
   return kind === "DELAY_ALERT" || kind === "WEATHER_PLAN_B";
@@ -11,11 +15,13 @@ function isEmergencyKind(kind: FeedKind): boolean {
 
 function formatTimestamp(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("id-ID", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Asia/Jakarta",
-    }).format(new Date(iso)) + " WIB";
+    return (
+      new Intl.DateTimeFormat("id-ID", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date(iso)) + " WIB"
+    );
   } catch {
     return iso;
   }
@@ -23,11 +29,13 @@ function formatTimestamp(iso: string): string {
 
 function formatShortTime(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Asia/Jakarta",
-    }).format(new Date(iso)) + " WIB";
+    return (
+      new Intl.DateTimeFormat("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date(iso)) + " WIB"
+    );
   } catch {
     return "";
   }
@@ -61,8 +69,16 @@ export function FeedClient({
   telegramConfigured: boolean;
 }) {
   const [items, setItems] = useState<FeedItem[]>(initialItems);
+  const initialUnread = useMemo(
+    () =>
+      initialItems.filter(
+        (item) => !(item.acknowledgements ?? []).some((ack) => ack.user_id === currentUserId),
+      ).length,
+    [initialItems, currentUserId],
+  );
+  const [filterMode, setFilterMode] = useState<FeedFilterMode>(initialUnread > 0 ? "UNREAD" : "ALL");
   const [composerOpen, setComposerOpen] = useState(false);
-  const [filterMode, setFilterMode] = useState<"ALL" | "URGENT">("ALL");
+
   const [kind, setKind] = useState<FeedKind>("ANNOUNCEMENT");
   const [subEventId, setSubEventId] = useState("");
   const [isGlobal, setIsGlobal] = useState(false);
@@ -78,7 +94,6 @@ export function FeedClient({
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const requestIdRef = useRef<string | null>(null);
 
-  // Label pos lapangan agar panitia cukup isi sekali lalu klik konfirmasi 1 ketukan pada setiap alert.
   const [posLabel, setPosLabel] = useState("");
   const [ackingIds, setAckingIds] = useState<Set<string>>(() => new Set());
   const [ackFeedback, setAckFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -95,11 +110,8 @@ export function FeedClient({
   function handlePosLabelChange(value: string) {
     setPosLabel(value);
     try {
-      if (value) {
-        window.sessionStorage.setItem(POS_LABEL_STORAGE_KEY, value);
-      } else {
-        window.sessionStorage.removeItem(POS_LABEL_STORAGE_KEY);
-      }
+      if (value) window.sessionStorage.setItem(POS_LABEL_STORAGE_KEY, value);
+      else window.sessionStorage.removeItem(POS_LABEL_STORAGE_KEY);
     } catch {
       // Abaikan jika sessionStorage tidak tersedia.
     }
@@ -178,12 +190,8 @@ export function FeedClient({
     }
 
     if (ackSucceeded) {
-      try {
-        const refreshed = await refreshItems({ silent: true });
-        if (!refreshed) {
-          setReloadError("Konfirmasi sudah tercatat, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
-        }
-      } catch {
+      const refreshed = await refreshItems({ silent: true });
+      if (!refreshed) {
         setReloadError("Konfirmasi sudah tercatat, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
       }
     }
@@ -209,7 +217,7 @@ export function FeedClient({
           kind,
           title,
           body,
-          subEventId: isGlobal ? null : (subEventId || null),
+          subEventId: isGlobal ? null : subEventId || null,
           isGlobal: canPostGlobal ? isGlobal : false,
           channels,
           whatsappTarget: whatsappTarget.trim() || undefined,
@@ -241,11 +249,12 @@ export function FeedClient({
         setWhatsappTarget("");
         setTelegramChatId("");
         setComposerOpen(false);
+        setFilterMode("ALL");
         setNotice({
           kind: "success",
           text: deliverySummary
-            ? `Pengumuman diterbitkan. Status notifikasi: ${deliverySummary}.`
-            : "Pengumuman berhasil diterbitkan di papan feed.",
+            ? `Update unit diterbitkan. Status notifikasi: ${deliverySummary}.`
+            : "Update berhasil diterbitkan di feed unit.",
         });
       }
     } catch {
@@ -255,289 +264,56 @@ export function FeedClient({
     }
 
     if (publishSucceeded) {
-      try {
-        const refreshed = await refreshItems({ silent: true });
-        if (!refreshed) {
-          setReloadError("Pengumuman sudah diterbitkan, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
-        }
-      } catch {
-        setReloadError("Pengumuman sudah diterbitkan, namun linimasa gagal disegarkan otomatis. Klik Muat ulang.");
-      }
+      await refreshItems({ silent: true });
     }
   }
 
-  const urgentCount = useMemo(
-    () => items.filter((item) => isEmergencyKind(item.kind)).length,
-    [items],
-  );
-  const visibleItems = useMemo(
-    () => (filterMode === "URGENT" ? items.filter((item) => isEmergencyKind(item.kind)) : items),
-    [filterMode, items],
+  const counts = useMemo(() => {
+    let unread = 0;
+    let urgent = 0;
+    for (const item of items) {
+      if (!(item.acknowledgements ?? []).some((ack) => ack.user_id === currentUserId)) unread += 1;
+      if (isEmergencyKind(item.kind)) urgent += 1;
+    }
+    return { all: items.length, unread, urgent };
+  }, [items, currentUserId]);
+
+  const filterTabs: TabStripOption<FeedFilterMode>[] = useMemo(
+    () => [
+      { id: "UNREAD", label: "Belum Dibaca", badge: counts.unread, urgent: counts.unread > 0 },
+      { id: "ALL", label: "Semua", badge: counts.all },
+      ...(counts.urgent > 0
+        ? [{ id: "URGENT" as const, label: "Darurat", badge: counts.urgent, urgent: true }]
+        : []),
+    ],
+    [counts],
   );
 
-  const presetButtons = (
-    <div className="feed-presets" role="group" aria-label="Preset pesan cepat">
-      <button
-        type="button"
-        className="secondary feed-preset-btn"
-        onClick={() =>
-          openPreset(
-            "DELAY_ALERT",
-            "Alert keterlambatan sesi",
-            "Perhatian tim lapangan: terdapat pergeseran rundown selama [X] menit. Mohon sesuaikan kesiapan pos dan klik konfirmasi terima.",
-          )
-        }
-      >
-        Preset: Alert keterlambatan
-      </button>
-      <button
-        type="button"
-        className="secondary feed-preset-btn"
-        onClick={() =>
-          openPreset(
-            "WEATHER_PLAN_B",
-            "Aktivasi Plan B cuaca",
-            "Potensi hujan terdeteksi di area outdoor. Seluruh pos lapangan menyiapkan transisi ke lokasi cadangan sesuai SOP dan klik konfirmasi terima.",
-          )
-        }
-      >
-        Preset: Plan B cuaca
-      </button>
-      <button
-        type="button"
-        className="secondary feed-preset-btn"
-        onClick={() =>
-          openPreset(
-            "POS_CHECKIN",
-            "Laporan check-in pos siap",
-            "Pos [Nama Pos] telah siap beroperasi. Perlengkapan, banner, dan PIC lapangan sudah standby.",
-          )
-        }
-      >
-        Preset: Check-in pos
-      </button>
-    </div>
-  );
+  const visibleItems = useMemo(() => {
+    return items.filter((item) => {
+      if (filterMode === "UNREAD") {
+        return !(item.acknowledgements ?? []).some((ack) => ack.user_id === currentUserId);
+      }
+      if (filterMode === "URGENT") return isEmergencyKind(item.kind);
+      return true;
+    });
+  }, [filterMode, items, currentUserId]);
 
   return (
     <div className="feed-layout">
-      {canPost && (
-        <section
-          aria-labelledby="feed-compose-heading"
-          className={composerOpen ? "feed-card" : "feed-compose-strip"}
-        >
-          {!composerOpen ? (
-            <>
-              <h2 id="feed-compose-heading" className="sr-only">Terbitkan pengumuman</h2>
-              <div className="feed-compose-triggers">
-                <button
-                  type="button"
-                  className="primary"
-                  aria-expanded={false}
-                  onClick={() => setComposerOpen(true)}
-                >
-                  + Terbitkan pengumuman
-                </button>
-                {presetButtons}
-              </div>
-              {notice && (
-                <p
-                  className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`}
-                  role={notice.kind === "error" ? "alert" : "status"}
-                >
-                  {notice.text}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="feed-list-head">
-                <div>
-                  <h2 id="feed-compose-heading">Terbitkan pengumuman</h2>
-                  <p className="field-hint">
-                    Satu sumber kebenaran pengumuman. Fan-out ke WhatsApp/Telegram bersifat searah (notifikasi saja).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-expanded={true}
-                  onClick={() => setComposerOpen(false)}
-                >
-                  Tutup
-                </button>
-              </div>
-
-              {presetButtons}
-
-              <form onSubmit={handleSubmit} className="feed-form">
-                {notice && (
-                  <p className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`} role={notice.kind === "error" ? "alert" : "status"}>
-                    {notice.text}
-                  </p>
-                )}
-
-                <div className="feed-row-2">
-                  <div className="field">
-                    <label htmlFor="feed-kind">Jenis</label>
-                    <select id="feed-kind" value={kind} onChange={(e) => setKind(e.target.value as FeedKind)}>
-                      {feedKinds.map((option) => (
-                        <option key={option} value={option}>{feedKindLabels[option]}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="feed-sub-event">Sub-event (opsional)</label>
-                    <select
-                      id="feed-sub-event"
-                      value={isGlobal ? "" : subEventId}
-                      disabled={isGlobal}
-                      onChange={(e) => setSubEventId(e.target.value)}
-                    >
-                      <option value="">
-                        {isGlobal ? "Berlaku untuk seluruh panitia (Pusat)" : "Seluruh workspace"}
-                      </option>
-                      {!isGlobal && subEvents.map((event) => (
-                        <option key={event.id} value={event.id}>{event.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {canPostGlobal && (
-                  <div className={isGlobal ? "feed-global-toggle feed-global-toggle-active" : "feed-global-toggle"}>
-                    <label className="feed-check">
-                      <input
-                        type="checkbox"
-                        checked={isGlobal}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setIsGlobal(checked);
-                          if (checked) setSubEventId("");
-                        }}
-                      />
-                      <span>Siarkan ke seluruh panitia (Pengumuman Pusat)</span>
-                    </label>
-                    <p className="field-hint">
-                      {isGlobal
-                        ? "Pengumuman pusat tampil untuk seluruh divisi, sub-divisi, dan Staff di papan Pengumuman Panitia."
-                        : "Centang bila pengumuman ini perlu dibaca seluruh panitia ILITS 2028 lintas divisi."}
-                    </p>
-                  </div>
-                )}
-
-                <div className="field">
-                  <label htmlFor="feed-title">Judul</label>
-                  <input
-                    id="feed-title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                    maxLength={120}
-                    placeholder="Mis. Plan B cuaca untuk gerbang barat"
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="feed-body">Isi pengumuman</label>
-                  <textarea
-                    id="feed-body"
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    required
-                    rows={4}
-                    maxLength={2000}
-                    placeholder="Tulis informasi singkat dan jelas untuk panitia..."
-                  />
-                </div>
-
-                <fieldset className="feed-fanout">
-                  <legend>Kirim notifikasi searah (opsional)</legend>
-                  <label className="feed-check">
-                    <input
-                      type="checkbox"
-                      checked={sendWhatsapp}
-                      onChange={(e) => setSendWhatsapp(e.target.checked)}
-                    />
-                    <span>
-                      WhatsApp (Fonnte)
-                      {!whatsappConfigured && <small className="field-hint"> — belum dikonfigurasi, akan tercatat Dilewati</small>}
-                    </span>
-                  </label>
-                  {sendWhatsapp && (
-                    <div className="field">
-                      <label htmlFor="wa-target">Nomor / ID grup WhatsApp (kosongkan untuk default; override khusus PO/BPH/Kadiv/Wakadiv)</label>
-                      <input
-                        id="wa-target"
-                        value={whatsappTarget}
-                        onChange={(e) => setWhatsappTarget(e.target.value)}
-                        maxLength={64}
-                        placeholder="0812... atau 120363...@g.us"
-                      />
-                    </div>
-                  )}
-
-                  <label className="feed-check">
-                    <input
-                      type="checkbox"
-                      checked={sendTelegram}
-                      onChange={(e) => setSendTelegram(e.target.checked)}
-                    />
-                    <span>
-                      Telegram Bot API
-                      {!telegramConfigured && <small className="field-hint"> — belum dikonfigurasi, akan tercatat Dilewati</small>}
-                    </span>
-                  </label>
-                  {sendTelegram && (
-                    <div className="field">
-                      <label htmlFor="tg-target">Chat ID Telegram (kosongkan untuk default; override khusus PO/BPH/Kadiv/Wakadiv)</label>
-                      <input
-                        id="tg-target"
-                        value={telegramChatId}
-                        onChange={(e) => setTelegramChatId(e.target.value)}
-                        maxLength={24}
-                        placeholder="-100..."
-                      />
-                    </div>
-                  )}
-                </fieldset>
-
-                <div>
-                  <button type="submit" className="primary" disabled={submitting}>
-                    {submitting ? "Menerbitkan..." : "Terbitkan pengumuman"}
-                  </button>
-                </div>
-              </form>
-            </>
-          )}
-        </section>
-      )}
-
       <section aria-labelledby="feed-list-heading" className="feed-card">
         <div className="feed-list-head">
-          <div>
-            <h2 id="feed-list-heading">Linimasa pengumuman</h2>
-            <p className="field-hint">Gunakan tombol konfirmasi agar koordinator tahu pos lapangan sudah menerima instruksi.</p>
+          <div className="feed-toolbar-left">
+            <h2 id="feed-list-heading" className="sr-only">Linimasa pengumuman unit</h2>
+            <TabStrip
+              ariaLabel="Filter feed unit"
+              tabs={filterTabs}
+              activeId={filterMode}
+              onChange={setFilterMode}
+            />
           </div>
+
           <div className="feed-list-controls">
-            <div className="feed-filter-group" role="group" aria-label="Filter linimasa">
-              <button
-                type="button"
-                className={filterMode === "ALL" ? "primary" : "secondary"}
-                aria-pressed={filterMode === "ALL"}
-                onClick={() => setFilterMode("ALL")}
-              >
-                Semua ({items.length})
-              </button>
-              <button
-                type="button"
-                className={filterMode === "URGENT" ? "primary" : "secondary"}
-                aria-pressed={filterMode === "URGENT"}
-                onClick={() => setFilterMode("URGENT")}
-              >
-                Darurat ({urgentCount})
-              </button>
-            </div>
             <button
               type="button"
               className="secondary"
@@ -546,8 +322,29 @@ export function FeedClient({
             >
               {reloading ? "Memuat..." : "Muat ulang"}
             </button>
+            {canPost && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setNotice(null);
+                  setComposerOpen(true);
+                }}
+              >
+                + Kirim Update
+              </button>
+            )}
           </div>
         </div>
+
+        {notice && !composerOpen && (
+          <p
+            className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`}
+            role={notice.kind === "error" ? "alert" : "status"}
+          >
+            {notice.text}
+          </p>
+        )}
 
         {canAck && items.length > 0 && (
           <div className="feed-pos-bar">
@@ -562,11 +359,7 @@ export function FeedClient({
           </div>
         )}
 
-        {reloadError && (
-          <p className="notice notice-error" role="alert">
-            {reloadError}
-          </p>
-        )}
+        {reloadError && <p className="notice notice-error" role="alert">{reloadError}</p>}
 
         {ackFeedback && (
           <p
@@ -578,11 +371,25 @@ export function FeedClient({
         )}
 
         {visibleItems.length === 0 ? (
-          <p className="team-muted">
-            {items.length === 0
-              ? "Belum ada pengumuman atau pembaruan operasional."
-              : "Tidak ada alert darurat saat ini."}
-          </p>
+          <div className="feed-empty-box">
+            <strong>
+              {filterMode === "UNREAD" && items.length > 0
+                ? "Semua update unit sudah dikonfirmasi ✓"
+                : items.length === 0
+                  ? "Belum ada pengumuman atau update operasional"
+                  : "Tidak ada alert darurat saat ini"}
+            </strong>
+            <p className="team-muted">
+              {filterMode === "UNREAD" && items.length > 0
+                ? "Klik tab Semua untuk melihat kembali riwayat feed unit."
+                : "Arahan internal dan alert pos lapangan akan tampil di sini."}
+            </p>
+            {filterMode !== "ALL" && items.length > 0 && (
+              <button type="button" className="secondary" onClick={() => setFilterMode("ALL")}>
+                Lihat Semua ({items.length})
+              </button>
+            )}
+          </div>
         ) : (
           <ol className="feed-list">
             {visibleItems.map((item) => {
@@ -601,14 +408,9 @@ export function FeedClient({
                 .join(" ");
 
               return (
-                <li
-                  key={item.id}
-                  className={itemClass}
-                >
+                <li key={item.id} className={itemClass}>
                   <div className="feed-item-meta">
-                    {isGlobalItem && (
-                      <span className="feed-global-badge">Pusat · Semua Panitia</span>
-                    )}
+                    {isGlobalItem && <span className="feed-global-badge">Pusat · Semua Panitia</span>}
                     <span className={`feed-badge feed-badge-${item.kind.toLowerCase()}`}>
                       {feedKindLabels[item.kind]}
                     </span>
@@ -634,9 +436,7 @@ export function FeedClient({
                         className={
                           myAck
                             ? "secondary feed-ack-btn feed-ack-done"
-                            : isEmergency
-                              ? "primary feed-ack-btn"
-                              : "secondary feed-ack-btn"
+                            : "primary feed-ack-btn"
                         }
                         disabled={isAcking}
                         onClick={() => handleAcknowledge(item.id)}
@@ -683,6 +483,204 @@ export function FeedClient({
           </ol>
         )}
       </section>
+
+      {/* SlideOverDrawer Kirim Update / Pengumuman Unit */}
+      <SlideOverDrawer
+        open={canPost && composerOpen}
+        onClose={() => setComposerOpen(false)}
+        kicker="Feed Unit · Notifikasi Searah"
+        title="Kirim Update / Pengumuman"
+        subtitle="Pilih preset darurat atau tulis informasi singkat dengan opsi fan-out WA/Telegram searah."
+      >
+        <div className="feed-presets" role="group" aria-label="Preset pesan cepat">
+          <button
+            type="button"
+            className="secondary feed-preset-btn"
+            onClick={() =>
+              openPreset(
+                "DELAY_ALERT",
+                "Alert keterlambatan sesi",
+                "Perhatian tim lapangan: terdapat pergeseran rundown selama [X] menit. Mohon sesuaikan kesiapan pos dan klik konfirmasi terima.",
+              )
+            }
+          >
+            Preset: Delay Sesi
+          </button>
+          <button
+            type="button"
+            className="secondary feed-preset-btn"
+            onClick={() =>
+              openPreset(
+                "WEATHER_PLAN_B",
+                "Aktivasi Plan B cuaca",
+                "Potensi hujan terdeteksi di area outdoor. Seluruh pos lapangan menyiapkan transisi ke lokasi cadangan sesuai SOP.",
+              )
+            }
+          >
+            Preset: Plan B Cuaca
+          </button>
+          <button
+            type="button"
+            className="secondary feed-preset-btn"
+            onClick={() =>
+              openPreset(
+                "POS_CHECKIN",
+                "Laporan check-in pos siap",
+                "Pos [Nama Pos] telah siap beroperasi. Perlengkapan, banner, dan PIC lapangan sudah standby.",
+              )
+            }
+          >
+            Preset: Check-in Pos
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="feed-form">
+          {notice && (
+            <p
+              className={`notice ${notice.kind === "error" ? "notice-error" : "notice-success"}`}
+              role={notice.kind === "error" ? "alert" : "status"}
+            >
+              {notice.text}
+            </p>
+          )}
+
+          <div className="feed-row-2">
+            <div className="field">
+              <label htmlFor="feed-kind">Jenis</label>
+              <select id="feed-kind" value={kind} onChange={(e) => setKind(e.target.value as FeedKind)}>
+                {feedKinds.map((option) => (
+                  <option key={option} value={option}>
+                    {feedKindLabels[option]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="feed-sub-event">Sub-event (opsional)</label>
+              <select
+                id="feed-sub-event"
+                value={isGlobal ? "" : subEventId}
+                disabled={isGlobal}
+                onChange={(e) => setSubEventId(e.target.value)}
+              >
+                <option value="">
+                  {isGlobal ? "Berlaku untuk seluruh panitia (Pusat)" : "Seluruh workspace"}
+                </option>
+                {!isGlobal && subEvents.map((event) => (
+                  <option key={event.id} value={event.id}>{event.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {canPostGlobal && (
+            <div className={isGlobal ? "feed-global-toggle feed-global-toggle-active" : "feed-global-toggle"}>
+              <label className="feed-check">
+                <input
+                  type="checkbox"
+                  checked={isGlobal}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setIsGlobal(checked);
+                    if (checked) setSubEventId("");
+                  }}
+                />
+                <span>Siarkan ke seluruh panitia (Pengumuman Pusat)</span>
+              </label>
+            </div>
+          )}
+
+          <div className="field">
+            <label htmlFor="feed-title">Judul</label>
+            <input
+              id="feed-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              maxLength={120}
+              placeholder="Mis. Plan B cuaca untuk gerbang barat"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="feed-body">Isi pengumuman</label>
+            <textarea
+              id="feed-body"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              required
+              rows={4}
+              maxLength={2000}
+              placeholder="Tulis informasi singkat dan jelas untuk panitia..."
+            />
+          </div>
+
+          <fieldset className="feed-fanout">
+            <legend>Notifikasi searah (opsional)</legend>
+            <label className="feed-check">
+              <input
+                type="checkbox"
+                checked={sendWhatsapp}
+                onChange={(e) => setSendWhatsapp(e.target.checked)}
+              />
+              <span>
+                WhatsApp (Fonnte)
+                {!whatsappConfigured && <small className="field-hint"> — belum dikonfigurasi</small>}
+              </span>
+            </label>
+            {sendWhatsapp && (
+              <div className="field">
+                <label htmlFor="wa-target">Target WA kustom (opsional)</label>
+                <input
+                  id="wa-target"
+                  value={whatsappTarget}
+                  onChange={(e) => setWhatsappTarget(e.target.value)}
+                  maxLength={64}
+                  placeholder="0812... atau 120363...@g.us"
+                />
+              </div>
+            )}
+
+            <label className="feed-check">
+              <input
+                type="checkbox"
+                checked={sendTelegram}
+                onChange={(e) => setSendTelegram(e.target.checked)}
+              />
+              <span>
+                Telegram Bot API
+                {!telegramConfigured && <small className="field-hint"> — belum dikonfigurasi</small>}
+              </span>
+            </label>
+            {sendTelegram && (
+              <div className="field">
+                <label htmlFor="tg-target">Chat ID Telegram kustom (opsional)</label>
+                <input
+                  id="tg-target"
+                  value={telegramChatId}
+                  onChange={(e) => setTelegramChatId(e.target.value)}
+                  maxLength={24}
+                  placeholder="-100..."
+                />
+              </div>
+            )}
+          </fieldset>
+
+          <div className="feed-drawer-actions">
+            <button type="submit" className="primary" disabled={submitting}>
+              {submitting ? "Menerbitkan..." : "Terbitkan Pengumuman"}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={submitting}
+              onClick={() => setComposerOpen(false)}
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </div>
   );
 }

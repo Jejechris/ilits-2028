@@ -9,6 +9,7 @@ import { can, positionLabels } from "@/modules/access/policy";
 import { fetchAccessibleWorkspaces } from "@/modules/access/server";
 import { pickPrimaryWorkspace } from "@/modules/navigation/nav-config";
 import { logout } from "./actions";
+import "@/components/ui/ui.css";
 import "./workspace.css";
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {

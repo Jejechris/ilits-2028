@@ -1,0 +1,451 @@
+/* ============================================================================
+   KOMPONEN UI REUSABLE — SLIDE-OVER DRAWER, STEP WIZARD, & TAB STRIP
+   Mengikuti bahasa editorial ILITS 2028 (Bricolage + Plus Jakarta Sans + JetBrains Mono)
+   ============================================================================ */
+
+/* --- SlideOverDrawer (Samping di Desktop, Bottom-Sheet di Mobile) --- */
+.ui-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  background: rgba(11, 22, 40, .48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: ui-fade-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.ui-drawer-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 36rem);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: var(--surface);
+  color: var(--ink);
+  border-left: 1px solid rgba(217, 209, 194, .92);
+  box-shadow: -20px 0 56px -14px rgba(11, 22, 40, .34);
+  outline: none;
+  overflow: hidden;
+  animation: ui-drawer-in-right 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.ui-drawer-lg {
+  width: min(100%, 44rem);
+}
+
+.ui-drawer-handle {
+  display: none;
+}
+
+.ui-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .85rem;
+  padding: 1.15rem 1.35rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.ui-drawer-head-copy {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+}
+
+.ui-drawer-kicker {
+  font-family: var(--font-code);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+
+.ui-drawer-title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.2rem;
+  font-weight: 740;
+  letter-spacing: -.018em;
+  color: var(--navy);
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.ui-drawer-subtitle {
+  margin: 0;
+  font-size: .84rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.ui-drawer-close {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--motion-state), border-color var(--motion-state), transform var(--motion-press);
+}
+
+.ui-drawer-close svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.ui-drawer-close:active {
+  transform: scale(.97);
+}
+
+.ui-drawer-close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-drawer-close:hover {
+    border-color: var(--brand);
+    background: var(--info-surface);
+    color: var(--brand);
+  }
+}
+
+.ui-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.15rem 1.35rem 1.5rem;
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+}
+
+.ui-drawer-foot {
+  padding: .9rem 1.35rem calc(.9rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .55rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 47.99rem) {
+  .ui-drawer-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .ui-drawer-panel,
+  .ui-drawer-lg {
+    width: 100%;
+    height: auto;
+    max-height: 90dvh;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 253, 250, .85);
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -18px 48px -12px rgba(11, 22, 40, .38);
+    animation: ui-drawer-in-up 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .ui-drawer-handle {
+    display: block;
+    width: 2.5rem;
+    height: .28rem;
+    border-radius: 9999px;
+    background: var(--field-line);
+    margin: .55rem auto .1rem;
+    flex-shrink: 0;
+  }
+
+  .ui-drawer-head {
+    padding: .6rem 1rem .85rem;
+  }
+
+  .ui-drawer-body {
+    padding: 1rem 1rem calc(1.35rem + env(safe-area-inset-bottom));
+  }
+
+  .ui-drawer-foot {
+    padding: .75rem 1rem calc(.85rem + env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ui-drawer-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(1.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ui-drawer-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(1.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* --- StepWizard (1-2-3 Multi-Step Form) --- */
+.ui-wizard {
+  display: grid;
+  gap: 1.05rem;
+}
+
+.ui-wizard-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+}
+
+.ui-wizard-step-btn {
+  width: 100%;
+  min-height: 2.85rem;
+  padding: .45rem .55rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  text-align: left;
+  cursor: default;
+  transition: border-color var(--motion-state), background-color var(--motion-state), color var(--motion-state);
+}
+
+.ui-wizard-step[data-state="done"] .ui-wizard-step-btn {
+  cursor: pointer;
+  border-color: rgba(15, 118, 110, .35);
+  background: var(--tone-finance-bg);
+  color: var(--tone-finance);
+}
+
+.ui-wizard-step[data-state="active"] .ui-wizard-step-btn {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fffdfa;
+}
+
+.ui-wizard-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 9999px;
+  font-family: var(--font-code);
+  font-size: .75rem;
+  font-weight: 740;
+  background: rgba(15, 31, 56, .1);
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.ui-wizard-step[data-state="active"] .ui-wizard-num {
+  background: rgba(255, 253, 250, .18);
+  color: #fffdfa;
+}
+
+.ui-wizard-step[data-state="done"] .ui-wizard-num {
+  background: var(--tone-finance);
+  color: #fffdfa;
+}
+
+.ui-wizard-label {
+  display: grid;
+  gap: .05rem;
+  min-width: 0;
+}
+
+.ui-wizard-label strong {
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-wizard-label small {
+  display: none;
+}
+
+.ui-wizard-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .75rem;
+  padding: .5rem .75rem;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: .8rem;
+}
+
+.ui-wizard-progress-text {
+  font-family: var(--font-code);
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.ui-wizard-banner-sub {
+  color: var(--muted);
+}
+
+.ui-wizard-content {
+  display: grid;
+  gap: .95rem;
+}
+
+.ui-wizard-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--line);
+}
+
+.ui-wizard-footer button {
+  min-height: 2.75rem;
+}
+
+@media (max-width: 28rem) {
+  .ui-wizard-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- TabStrip (Tanpa Overflow Horizontal pada 320px) --- */
+.ui-tabstrip-wrap {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ui-tabstrip-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-tabstrip {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  padding: .28rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: rgba(235, 230, 220, .74);
+  min-width: fit-content;
+  box-sizing: border-box;
+}
+
+.ui-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .42rem;
+  min-height: 2.75rem;
+  padding: .42rem .88rem;
+  border: 0;
+  border-radius: calc(var(--radius-lg) - .2rem);
+  background: transparent;
+  color: var(--muted);
+  font-size: .855rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-state),
+    color var(--motion-state),
+    box-shadow var(--motion-state),
+    transform var(--motion-press);
+}
+
+.ui-tab-btn:active {
+  transform: scale(.97);
+}
+
+.ui-tab-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-tab-btn:hover {
+    color: var(--navy);
+  }
+}
+
+.ui-tab-btn[data-active="true"] {
+  background: var(--surface);
+  color: var(--navy);
+  font-weight: 720;
+  box-shadow: 0 2px 8px rgba(15, 31, 56, .1), inset 0 1px 0 rgba(255, 253, 250, .92);
+}
+
+.ui-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  padding: .08rem .4rem;
+  border-radius: 9999px;
+  font-size: .72rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  background: rgba(15, 31, 56, .08);
+  color: var(--navy);
+}
+
+.ui-tab-badge[data-urgent="true"] {
+  background: rgba(200, 83, 43, .16);
+  color: var(--accent-ink);
+}
+
+.ui-tab-btn[data-active="true"] .ui-tab-badge:not([data-urgent="true"]) {
+  background: rgba(15, 31, 56, .1);
+  color: var(--navy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-drawer-backdrop,
+  .ui-drawer-panel {
+    animation: none;
+  }
+}

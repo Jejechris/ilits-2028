@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import {
   computeWeightedKpiSummary,
   jakartaDateTime,
@@ -20,10 +21,12 @@ function KpiForm({
   scope,
   item,
   submitLabel,
+  onSaved,
 }: {
   scope: EventScope;
   item?: SubEventKpiItem;
   submitLabel: string;
+  onSaved?: () => void;
 }) {
   const [state, action, pending] = useActionState(saveKpi.bind(null, scope), {});
   const router = useRouter();
@@ -34,8 +37,9 @@ function KpiForm({
   useEffect(() => {
     if (!state.message || lastRefreshed.current === state.attempt) return;
     lastRefreshed.current = state.attempt;
+    onSaved?.();
     startTransition(() => router.refresh());
-  }, [state.message, state.attempt, router]);
+  }, [state.message, state.attempt, router, onSaved]);
 
   return (
     <form action={action} className="vip-inline-form">
@@ -124,10 +128,12 @@ function DeleteEntityButton({
   scope,
   id,
   mode,
+  onDeleted,
 }: {
   scope: EventScope;
   id: string;
   mode: "kpi" | "qc";
+  onDeleted?: () => void;
 }) {
   const fn = mode === "kpi" ? saveKpi.bind(null, scope) : saveQcLog.bind(null, scope);
   const [state, action, pending] = useActionState(fn, {});
@@ -138,8 +144,9 @@ function DeleteEntityButton({
   useEffect(() => {
     if (!state.message || lastRefreshed.current === state.attempt) return;
     lastRefreshed.current = state.attempt;
+    onDeleted?.();
     startTransition(() => router.refresh());
-  }, [state.message, state.attempt, router]);
+  }, [state.message, state.attempt, router, onDeleted]);
 
   return (
     <form action={action} className="vip-delete-form">
@@ -163,26 +170,28 @@ export function KpiScorecardSection({
   admin: boolean;
 }) {
   const summary = useMemo(() => computeWeightedKpiSummary(kpis), [kpis]);
+  const [kpiDrawer, setKpiDrawer] = useState<{ open: boolean; item?: SubEventKpiItem }>({ open: false });
 
   return (
     <section className="team-section event-section" aria-labelledby="event-kpi-heading">
-      <div className="vip-section-head">
+      <div className="event-section-bar">
         <div>
           <h2 id="event-kpi-heading">KPI Capaian Sub-Event</h2>
           <p className="team-muted">
-            Scorecard ketercapaian indikator berbobot otomatis untuk evaluasi performa sub-event dan Laporan Kinerja Pusat.
+            Scorecard ketercapaian indikator berbobot otomatis untuk evaluasi performa sub-event &amp; Laporan Kinerja.
           </p>
         </div>
-        <div className="vip-mini-stats">
-          <span>
-            Skor Berbobot: <strong>{summary.weightedAchievementPct.toFixed(1)}%</strong>
-          </span>
-          <span>
-            Total Bobot: <strong>{summary.totalWeightPct}%</strong>
-          </span>
-          <span>
-            Tercapai: <strong>{summary.onTargetCount}/{summary.totalIndicators}</strong>
-          </span>
+        <div className="event-panel-actions">
+          <div className="vip-mini-stats">
+            <span>Skor: <strong>{summary.weightedAchievementPct.toFixed(1)}%</strong></span>
+            <span>Bobot: <strong>{summary.totalWeightPct}%</strong></span>
+            <span>Tercapai: <strong>{summary.onTargetCount}/{summary.totalIndicators}</strong></span>
+          </div>
+          {admin && (
+            <button type="button" className="primary" onClick={() => setKpiDrawer({ open: true })}>
+              + Tambah KPI
+            </button>
+          )}
         </div>
       </div>
 
@@ -192,7 +201,7 @@ export function KpiScorecardSection({
           <p className="team-muted">
             {admin
               ? "Tambahkan indikator KPI beserta bobot dan target agar ketercapaian terhitung otomatis."
-              : "Pimpinan unit (Kasubdiv/Wakasubdiv ke atas) dapat menambahkan indikator KPI sub-event di sini."}
+              : "Pimpinan unit (Kasubdiv/Wakasubdiv ke atas) dapat menambahkan indikator KPI di sini."}
           </p>
         </div>
       ) : (
@@ -216,13 +225,15 @@ export function KpiScorecardSection({
                 <progress max={100} value={pct} aria-label={`${item.indicator_name}: ${pct}%`} />
                 {item.notes && <p className="team-muted">{item.notes}</p>}
                 {admin && (
-                  <details className="event-disclosure event-disclosure-quiet">
-                    <summary className="event-disclosure-toggle">Perbarui capaian / hapus KPI</summary>
-                    <KpiForm scope={scope} item={item} submitLabel="Simpan perubahan KPI" />
-                    <div className="vip-danger-zone">
-                      <DeleteEntityButton scope={scope} id={item.id} mode="kpi" />
-                    </div>
-                  </details>
+                  <div className="event-review-actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setKpiDrawer({ open: true, item })}
+                    >
+                      Perbarui KPI
+                    </button>
+                  </div>
                 )}
               </li>
             );
@@ -230,12 +241,29 @@ export function KpiScorecardSection({
         </ul>
       )}
 
-      {admin && (
-        <details className="event-disclosure">
-          <summary className="event-disclosure-toggle">+ Tambah indikator KPI</summary>
-          <KpiForm scope={scope} submitLabel="Tambah indikator KPI" />
-        </details>
-      )}
+      <SlideOverDrawer
+        open={kpiDrawer.open}
+        onClose={() => setKpiDrawer({ open: false })}
+        kicker="Scorecard Sub-Event"
+        title={kpiDrawer.item ? `Perbarui KPI — ${kpiDrawer.item.indicator_name}` : "Tambah Indikator KPI"}
+      >
+        <KpiForm
+          scope={scope}
+          item={kpiDrawer.item}
+          submitLabel={kpiDrawer.item ? "Simpan Perubahan KPI" : "Tambah Indikator KPI"}
+          onSaved={() => setKpiDrawer({ open: false })}
+        />
+        {kpiDrawer.item && admin && (
+          <div className="vip-danger-zone">
+            <DeleteEntityButton
+              scope={scope}
+              id={kpiDrawer.item.id}
+              mode="kpi"
+              onDeleted={() => setKpiDrawer({ open: false })}
+            />
+          </div>
+        )}
+      </SlideOverDrawer>
     </section>
   );
 }
@@ -244,10 +272,12 @@ function QcForm({
   scope,
   item,
   submitLabel,
+  onSaved,
 }: {
   scope: EventScope;
   item?: LogisticsQcLogItem;
   submitLabel: string;
+  onSaved?: () => void;
 }) {
   const [state, action, pending] = useActionState(saveQcLog.bind(null, scope), {});
   const router = useRouter();
@@ -258,8 +288,9 @@ function QcForm({
   useEffect(() => {
     if (!state.message || lastRefreshed.current === state.attempt) return;
     lastRefreshed.current = state.attempt;
+    onSaved?.();
     startTransition(() => router.refresh());
-  }, [state.message, state.attempt, router]);
+  }, [state.message, state.attempt, router, onSaved]);
 
   return (
     <form action={action} className="vip-inline-form">
@@ -295,7 +326,7 @@ function QcForm({
             name="specification"
             maxLength={300}
             defaultValue={state.values?.specification ?? item?.specification ?? ""}
-            placeholder="Mis. UHF 400-470 MHz, baterai penuh"
+            placeholder="UHF 400-470 MHz, baterai penuh"
           />
         </div>
         <div className="team-field">
@@ -329,7 +360,7 @@ function QcForm({
             name="condition_before"
             maxLength={400}
             defaultValue={state.values?.condition_before ?? item?.condition_before ?? ""}
-            placeholder="Mis. Mulus, tombol PTT & audio jernih"
+            placeholder="Mulus, tombol PTT & audio jernih"
           />
         </div>
         <div className="team-field">
@@ -339,7 +370,7 @@ function QcForm({
             name="condition_after"
             maxLength={400}
             defaultValue={state.values?.condition_after ?? item?.condition_after ?? ""}
-            placeholder="Mis. Lengkap, kembali tanpa lecet"
+            placeholder="Lengkap, kembali tanpa lecet"
           />
         </div>
         <div className="team-field">
@@ -383,6 +414,7 @@ export function LogisticsQcSection({
   admin: boolean;
 }) {
   const [filter, setFilter] = useState<QcFeasibilityStatus | "ALL">("ALL");
+  const [qcDrawer, setQcDrawer] = useState<{ open: boolean; item?: LogisticsQcLogItem }>({ open: false });
 
   const visibleLogs = useMemo(
     () => (filter === "ALL" ? logs : logs.filter((l) => l.feasibility_status === filter)),
@@ -403,17 +435,22 @@ export function LogisticsQcSection({
 
   return (
     <section className="team-section event-section" aria-labelledby="event-qc-heading">
-      <div className="vip-section-head">
+      <div className="event-section-bar">
         <div>
           <h2 id="event-qc-heading">Log QC Barang Pinjaman &amp; Vendor</h2>
           <p className="team-muted">
-            Dokumentasikan kondisi fisik sebelum &amp; sesudah pemakaian beserta tautan foto Google Drive untuk mencegah sengketa pengembalian.
+            Catat kondisi sebelum/sesudah pemakaian beserta tautan foto Google Drive untuk mencegah sengketa pengembalian.
           </p>
         </div>
-        <div className="vip-mini-stats">
-          <span>Layak: <strong>{counts.layak}</strong></span>
-          <span>Rusak Ringan: <strong>{counts.rusakRingan}</strong></span>
-          <span>Tidak Layak: <strong>{counts.tidakLayak}</strong></span>
+        <div className="event-panel-actions">
+          <div className="vip-mini-stats">
+            <span>Layak: <strong>{counts.layak}</strong></span>
+            <span>Rusak Ringan: <strong>{counts.rusakRingan}</strong></span>
+            <span>Tidak Layak: <strong>{counts.tidakLayak}</strong></span>
+          </div>
+          <button type="button" className="primary" onClick={() => setQcDrawer({ open: true })}>
+            + Catat Barang QC
+          </button>
         </div>
       </div>
 
@@ -431,7 +468,7 @@ export function LogisticsQcSection({
       {visibleLogs.length === 0 ? (
         <div className="vip-empty-box">
           <strong>{logs.length === 0 ? "Belum ada log QC barang pinjaman" : "Tidak ada barang pada status ini"}</strong>
-          <p className="team-muted">Catat serah terima perlengkapan dari departemen/vendor beserta tautan foto kondisi awal dan akhir.</p>
+          <p className="team-muted">Catat serah terima perlengkapan dari departemen/vendor beserta tautan foto kondisi awal &amp; akhir.</p>
         </div>
       ) : (
         <ul className="team-list event-list">
@@ -473,24 +510,43 @@ export function LogisticsQcSection({
                 </div>
               )}
 
-              <details className="event-disclosure event-disclosure-quiet">
-                <summary className="event-disclosure-toggle">Perbarui kondisi QC</summary>
-                <QcForm scope={scope} item={item} submitLabel="Simpan pembaruan QC" />
-                {admin && (
-                  <div className="vip-danger-zone">
-                    <DeleteEntityButton scope={scope} id={item.id} mode="qc" />
-                  </div>
-                )}
-              </details>
+              <div className="event-review-actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setQcDrawer({ open: true, item })}
+                >
+                  Perbarui QC
+                </button>
+              </div>
             </li>
           ))}
         </ul>
       )}
 
-      <details className="event-disclosure">
-        <summary className="event-disclosure-toggle">+ Catat barang QC baru</summary>
-        <QcForm scope={scope} submitLabel="Simpan log QC" />
-      </details>
+      <SlideOverDrawer
+        open={qcDrawer.open}
+        onClose={() => setQcDrawer({ open: false })}
+        kicker="Quality Control Logistik"
+        title={qcDrawer.item ? `Perbarui QC — ${qcDrawer.item.item_name}` : "Catat Barang QC Baru"}
+      >
+        <QcForm
+          scope={scope}
+          item={qcDrawer.item}
+          submitLabel={qcDrawer.item ? "Simpan Pembaruan QC" : "Simpan Log QC"}
+          onSaved={() => setQcDrawer({ open: false })}
+        />
+        {qcDrawer.item && admin && (
+          <div className="vip-danger-zone">
+            <DeleteEntityButton
+              scope={scope}
+              id={qcDrawer.item.id}
+              mode="qc"
+              onDeleted={() => setQcDrawer({ open: false })}
+            />
+          </div>
+        )}
+      </SlideOverDrawer>
     </section>
   );
 }

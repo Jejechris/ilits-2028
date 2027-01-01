@@ -226,9 +226,9 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
     await expect(page.getByRole("heading", { name: "DEMO Safari" })).toBeVisible();
     const eventUrl = page.url();
     const hub = page.getByRole("navigation", { name: "Event Hub" });
-    await hub.getByRole("link", { name: "Pos lapangan" }).click();
+    await hub.getByRole("link", { name: /Lapangan & Mobilisasi/ }).click();
     await expect(page.getByRole("heading", { name: "Pos lapangan" })).toBeVisible();
-    await page.getByRole("link", { name: "Tambah pos" }).click();
+    await page.getByRole("button", { name: /Tambah pos/i }).click();
     await page.getByLabel("Nama pos", { exact: true }).fill("DEMO Registrasi");
     await page.getByLabel("Lokasi pos (opsional)").fill("DEMO Pintu utama");
     await page.getByRole("button", { name: "Simpan pos" }).click();
@@ -236,10 +236,9 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
     await page.getByRole("button", { name: "Tandai siap" }).click();
     await expect(page.getByText("Siap", { exact: true })).toBeVisible();
 
-    await hub.getByRole("link", { name: "Progres tugas" }).click();
+    await hub.getByRole("link", { name: /Tugas & VIP/ }).click();
     await expect(page.getByRole("heading", { name: "Progres tugas" })).toBeVisible();
-    await page.getByRole("link", { name: "Tambah tugas" }).click();
-    await expect(page).toHaveURL(/open=new-task/);
+    await page.getByRole("button", { name: /Tambah tugas/i }).click();
     await page.getByLabel("Nama tugas").fill("DEMO Siapkan meja");
     await page.getByLabel("Penanggung jawab").selectOption(newMember);
     await page.getByLabel("Pos tugas (opsional)").selectOption({ label: "DEMO Registrasi" });
@@ -261,7 +260,7 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
         await expect(proposal.or(formError)).toBeVisible();
         await expect(formError).toHaveCount(0);
         await expect(proposal).toBeVisible();
-        await expect(page).toHaveURL(/\?view=progres#event-progress$/);
+        await expect(page).toHaveURL(/\?view=tugas#event-progress$/);
       } catch (error) {
         await page.screenshot({ path: "test-results/layout/event-submit-error.png", fullPage: true });
         throw error;
@@ -283,9 +282,9 @@ test("Aktivasi OTP + password, login NRP + password, isolasi workspace, Keuangan
 
     const eventId = new URL(eventUrl).pathname.split("/").at(-1);
     await db.query("update public.workspace_members set role = 'MEMBER', position = 'STAFF', sub_event_id = $2 where user_id = $1", [user.rows[0].id, eventId]);
-    await page.goto(eventUrl);
+    await page.goto(`${eventUrl}?view=tugas`);
     await expect(page.getByRole("heading", { name: "DEMO Siapkan meja" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Tambah tugas", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Tambah tugas/i })).toHaveCount(0);
     await page.getByRole("link", { name: "Ajukan progres", exact: true }).click();
     const completed = page.getByRole("radio", { name: "100%", exact: true });
     await completed.check();

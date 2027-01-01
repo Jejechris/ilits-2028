@@ -414,3 +414,31 @@
     transform: none !important;
   }
 }
+
+
+/* Fase 3 UX Refactor — Feed Unit Empty Box & Drawer Actions */
+.feed-toolbar-left {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.feed-empty-box {
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--field-line);
+  background: var(--paper);
+}
+
+.feed-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  padding-top: .5rem;
+}
+
+.feed-drawer-actions button {
+  min-height: 2.75rem;
+}

@@ -2019,3 +2019,145 @@
   color: var(--danger);
   overflow-wrap: anywhere;
 }
+
+
+/* ==========================================================================
+   FASE 3 UX REFACTOR — INBOX REQUESTS, 3-STEP WIZARD & DETAIL DRAWER
+   ========================================================================== */
+.req-inbox-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+}
+
+.req-inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .65rem;
+}
+
+.req-inbox-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--elevation-sm), inset 0 1px 0 rgba(255, 253, 250, .92);
+  transition: border-color var(--motion-state), box-shadow var(--motion-state), transform var(--motion-press);
+}
+
+.req-inbox-row[data-sla="OVERDUE"] {
+  border-left: 4px solid var(--danger);
+}
+
+.req-inbox-row[data-sla="DUE_SOON"] {
+  border-left: 4px solid var(--accent);
+}
+
+.req-inbox-row:active {
+  transform: scale(.985);
+}
+
+.req-inbox-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .req-inbox-row:hover {
+    border-color: var(--brand);
+    box-shadow: var(--elevation-hover);
+    transform: translateY(-1px);
+  }
+}
+
+.req-inbox-main {
+  display: grid;
+  gap: .38rem;
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+
+.req-inbox-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+}
+
+.req-inbox-title {
+  font-family: var(--heading);
+  font-size: 1.05rem;
+  font-weight: 720;
+  letter-spacing: -.015em;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.req-inbox-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .45rem;
+  font-size: .83rem;
+  color: var(--muted);
+}
+
+.req-inbox-meta strong {
+  color: var(--ink);
+}
+
+.req-inbox-chevron {
+  font-size: .84rem;
+  font-weight: 700;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.req-wizard-pane,
+.req-drawer-detail,
+.req-audit-drawer-section {
+  display: grid;
+  gap: .95rem;
+  min-width: 0;
+}
+
+.req-wizard-summary-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .65rem .9rem;
+  padding: .9rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.req-wizard-sum-full {
+  grid-column: 1 / -1;
+}
+
+.req-wizard-sum-label {
+  display: block;
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+}
+
+.req-audit-drawer-section h3 {
+  margin: 0;
+  font-size: .95rem;
+  color: var(--navy);
+}

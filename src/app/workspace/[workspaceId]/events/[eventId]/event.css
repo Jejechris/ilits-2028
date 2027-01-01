@@ -857,3 +857,176 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+
+/* ==========================================================================
+   FASE 4 UX REFACTOR — FIELD MODE EVENT HUB, PLAYBOOK DARURAT & DRAWERS
+   ========================================================================== */
+.event-field-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+.event-field-header-main {
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+  flex: 1 1 20rem;
+}
+
+.event-field-header-cta {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* Tombol Darurat Kontras Tinggi — 1 ketukan buka Playbook Offline */
+.event-emergency-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.85rem;
+  padding: .5rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid #991b1b;
+  background: #b91c1c;
+  color: #fffdfa;
+  font-family: var(--heading);
+  font-size: .88rem;
+  font-weight: 740;
+  letter-spacing: -.005em;
+  cursor: pointer;
+  box-shadow: 0 8px 22px -8px rgba(185, 28, 28, .48), inset 0 1px 0 rgba(255, 255, 255, .2);
+  transition: background-color var(--motion-state), transform var(--motion-press), box-shadow var(--motion-state);
+}
+
+.event-emergency-btn svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+}
+
+.event-emergency-btn:active {
+  transform: scale(.97);
+}
+
+.event-emergency-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .event-emergency-btn:hover {
+    background: #991b1b;
+    transform: translateY(-1px);
+  }
+}
+
+.event-emergency-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45rem;
+  padding: .08rem .4rem;
+  border-radius: 9999px;
+  background: rgba(255, 253, 250, .2);
+  color: #fffdfa;
+  font-family: var(--font-code);
+  font-size: .74rem;
+  font-weight: 760;
+}
+
+.event-field-tabs {
+  margin-bottom: 1.35rem;
+}
+
+.event-field-stack {
+  display: grid;
+  gap: 1.65rem;
+}
+
+.event-section-bar,
+.event-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+}
+
+.event-section-bar h2 {
+  margin: 0;
+}
+
+.event-section-bar button,
+.event-panel-actions button,
+.event-drawer-btn {
+  min-height: 2.75rem;
+}
+
+.event-drawer-btn-quiet {
+  font-size: .82rem;
+  padding: .35rem .75rem;
+}
+
+.event-slot-edit-wrap {
+  margin-top: .45rem;
+}
+
+.jukjuk-filter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
+}
+
+.delay-toggle-btn {
+  min-height: 2.5rem;
+  font-size: .8rem;
+  padding: .32rem .75rem;
+}
+
+.delay-bar-panel {
+  padding-top: .75rem;
+  border-top: 1px dashed var(--line);
+}
+
+.playbook-drawer-stack {
+  display: grid;
+  gap: .95rem;
+}
+
+.playbook-drawer-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+
+.playbook-drawer-search input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+
+.playbook-drawer-search button {
+  min-height: 2.75rem;
+}
+
+.playbook-add-box {
+  padding: .9rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-emergency-btn:hover {
+    transform: none;
+  }
+}

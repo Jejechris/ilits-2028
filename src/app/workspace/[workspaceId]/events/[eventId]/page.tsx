@@ -1,32 +1,23 @@
-import { RouteLink } from "@/components/route-link";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
-import { ViewNav } from "@/components/view-nav";
+import { RouteLink } from "@/components/route-link";
+import { TabStripLinks, type TabStripLinkItem } from "@/components/ui/tab-strip";
 import { can, positionLabels } from "@/modules/access/policy";
 import { requireItsSession, requireWorkspace } from "@/modules/access/server";
 import { getJakartaCountdown } from "@/modules/event/rundown-utils";
 import { buildEventFieldSnapshot } from "@/modules/events/offline-cache";
 import { computeWeightedKpiSummary } from "@/modules/events/types";
-import { EventDisclosure } from "./disclosure";
+import { resolveEventHubView } from "@/modules/navigation/ux-flow";
+import { EventDrawerTrigger } from "./event-drawer-trigger";
 import { EventForm } from "./event-form";
-import { ContingencyPlaybookSection, FieldZonesAndMobilizationSection } from "./field-ops-panels";
+import { FieldZonesAndMobilizationSection } from "./field-ops-panels";
 import { KpiScorecardSection, LogisticsQcSection } from "./kpi-qc-panels";
 import { EventOfflineSync } from "./offline-sync";
-import { Progress } from "./progress";
 import { Rundown, Stations } from "./plan";
+import { PlaybookDrawerTrigger } from "./playbook-drawer";
+import { Progress } from "./progress";
 import { VipSection } from "./vip";
 import "./event.css";
-
-const tabs = [
-  { id: "progres", label: "Progres tugas" },
-  { id: "rundown", label: "Rundown & Jukjuk" },
-  { id: "pos", label: "Pos lapangan" },
-  { id: "zona", label: "Zona & Mobilisasi" },
-  { id: "playbook", label: "Playbook Darurat" },
-  { id: "vip", label: "VIP & Tamu" },
-  { id: "kpi", label: "KPI Capaian" },
-  { id: "qc", label: "QC Logistik" },
-] as const;
 
 const eventDateFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -54,7 +45,7 @@ export default async function EventPage({ params, searchParams }: {
   if (event.error) throw new Error("Sub-event belum dapat dimuat.");
   if (!event.data || result.error?.code === "42501") notFound();
 
-  const tab = tabs.find(({ id }) => id === view)?.id ?? "progres";
+  const { tab, openPlaybook } = resolveEventHubView(view);
   const detail = result.data;
   const vips = vipResult.data ?? [];
   const admin = can(membership, workspaceId, "event.manage");
@@ -69,79 +60,144 @@ export default async function EventPage({ params, searchParams }: {
   const kpiSummary = computeWeightedKpiSummary(kpis);
   const countdown = event.data.event_date ? getJakartaCountdown(event.data.event_date) : null;
 
+  const fieldTabs: TabStripLinkItem[] = [
+    {
+      id: "rundown",
+      label: "Rundown & Jukjuk",
+      href: "?view=rundown",
+      badge: detail?.rundown.length ?? 0,
+    },
+    {
+      id: "lapangan",
+      label: "Lapangan & Mobilisasi",
+      href: "?view=lapangan",
+      badge: fieldZones.length + mobilizationWaves.length + (detail?.stations.length ?? 0),
+    },
+    {
+      id: "tugas",
+      label: "Tugas & VIP",
+      href: "?view=tugas",
+      badge: pending > 0 ? `${pending} pending` : (detail?.tasks.length ?? 0) + vips.length,
+      urgent: pending > 0,
+    },
+    {
+      id: "kpi",
+      label: "KPI & QC Alat",
+      href: "?view=kpi",
+      badge: kpis.length > 0 ? `${kpiSummary.weightedAchievementPct.toFixed(0)}%` : qcLogs.length,
+    },
+  ];
+
   return (
     <main id="konten" className="team event-shell page-surface" tabIndex={-1}>
-      <header className="event-header page-heading">
-        <RouteLink className="workspace-link" href={`/workspace/${workspaceId}#sub-event`}>{name}</RouteLink>
-        <div className="heading-title-row">
-          <h1>{event.data.name}</h1>
-          {countdown ? (
-            <span className="event-countdown" data-today={countdown.daysLeft === 0}>
-              {countdown.label} · {eventDateFormatter.format(new Date(`${event.data.event_date}T00:00:00+07:00`))}
-            </span>
-          ) : (
-            <span className="event-countdown event-countdown-unset">Tanggal belum diatur</span>
-          )}
-        </div>
-        <div className="event-header-meta">
-          <p className="team-muted">{positionLabels[membership.position]}</p>
-          {detail && (
-            <EventOfflineSync
-              snapshot={buildEventFieldSnapshot({
-                workspaceId,
-                workspaceName: name,
-                eventId,
-                eventName: event.data.name,
-                eventDate: event.data.event_date,
-                detail,
-                vips,
-              })}
-            />
-          )}
-          {admin && (
-            <EventDisclosure
-              label={event.data.event_date ? "Ubah tanggal acara" : "Atur tanggal acara"}
-              view={tab}
-              panel="event-date"
-              opened={open}
-              quiet
-            >
-              <EventForm
-                scope={scope}
-                command="EVENT_DATE_SET"
-                request={randomUUID()}
-                label="Simpan tanggal"
-                fields={[
-                  {
-                    key: "event_date",
-                    label: "Tanggal pelaksanaan (WIB, kosongkan untuk hapus)",
-                    type: "date",
-                    value: event.data.event_date,
-                    optional: true,
-                  },
-                ]}
+      <header className="event-header page-heading event-field-header">
+        <div className="event-field-header-main">
+          <RouteLink className="workspace-link" href={`/workspace/${workspaceId}#sub-event`}>
+            ← {name}
+          </RouteLink>
+          <div className="heading-title-row">
+            <h1>{event.data.name}</h1>
+            {countdown ? (
+              <span className="event-countdown" data-today={countdown.daysLeft === 0}>
+                {countdown.label} · {eventDateFormatter.format(new Date(`${event.data.event_date}T00:00:00+07:00`))}
+              </span>
+            ) : (
+              <span className="event-countdown event-countdown-unset">Tanggal belum diatur</span>
+            )}
+          </div>
+          <div className="event-header-meta">
+            <span className="role-pill role-pill-subtle">{positionLabels[membership.position]}</span>
+            {detail && (
+              <EventOfflineSync
+                snapshot={buildEventFieldSnapshot({
+                  workspaceId,
+                  workspaceName: name,
+                  eventId,
+                  eventName: event.data.name,
+                  eventDate: event.data.event_date,
+                  detail,
+                  vips,
+                })}
               />
-            </EventDisclosure>
-          )}
+            )}
+            {admin && (
+              <EventDrawerTrigger
+                buttonLabel={event.data.event_date ? "Ubah tanggal" : "Atur tanggal"}
+                drawerTitle="Tanggal Pelaksanaan Sub-Event"
+                kicker="Jadwal Hari-H"
+                variant="quiet"
+                defaultOpen={open === "event-date"}
+              >
+                <EventForm
+                  scope={scope}
+                  command="EVENT_DATE_SET"
+                  request={randomUUID()}
+                  label="Simpan tanggal"
+                  fields={[
+                    {
+                      key: "event_date",
+                      label: "Tanggal pelaksanaan (WIB, kosongkan untuk hapus)",
+                      type: "date",
+                      value: event.data.event_date,
+                      optional: true,
+                    },
+                  ]}
+                />
+              </EventDrawerTrigger>
+            )}
+          </div>
+        </div>
+
+        {/* Tombol Darurat Lapangan Kontras Tinggi (Buka Playbook Offline dalam 1 ketukan) */}
+        <div className="event-field-header-cta">
+          <PlaybookDrawerTrigger
+            scope={scope}
+            playbooks={playbooks}
+            admin={admin}
+            defaultOpen={openPlaybook}
+          />
         </div>
       </header>
-      {detail && <dl className="event-overview stagger-children" aria-label="Ringkasan sub-event">
-        <div><dt>Tugas selesai</dt><dd>{complete}/{detail.tasks.length}</dd></div>
-        <div><dt>Pos siap</dt><dd>{ready}/{detail.stations.length}</dd></div>
-        <div data-alert={pending > 0 ? "true" : undefined}><dt>Menunggu tinjauan</dt><dd>{pending}</dd></div>
-        <div><dt>KPI Berbobot</dt><dd>{kpis.length > 0 ? `${kpiSummary.weightedAchievementPct.toFixed(0)}%` : `${vips.length} VIP`}</dd></div>
-      </dl>}
-      <ViewNav label="Event Hub" current={tab} views={tabs} />
+
+      {detail && (
+        <dl className="event-overview event-overview-compact stagger-children" aria-label="Ringkasan sub-event">
+          <div><dt>Pos siap</dt><dd>{ready}/{detail.stations.length}</dd></div>
+          <div><dt>Tugas selesai</dt><dd>{complete}/{detail.tasks.length}</dd></div>
+          <div data-alert={pending > 0 ? "true" : undefined}><dt>Menunggu review</dt><dd>{pending}</dd></div>
+          <div><dt>KPI Berbobot</dt><dd>{kpis.length > 0 ? `${kpiSummary.weightedAchievementPct.toFixed(0)}%` : `${vips.length} VIP`}</dd></div>
+        </dl>
+      )}
+
+      <TabStripLinks ariaLabel="Event Hub" activeId={tab} tabs={fieldTabs} className="event-field-tabs" />
+
       {detail ? (
-        tab === "rundown" ? <Rundown scope={scope} eventName={event.data.name} detail={detail} admin={admin} opened={open} /> :
-        tab === "pos" ? <Stations scope={scope} detail={detail} admin={admin} opened={open} /> :
-        tab === "zona" ? <FieldZonesAndMobilizationSection scope={scope} zones={fieldZones} waves={mobilizationWaves} members={detail.members} admin={admin} /> :
-        tab === "playbook" ? <ContingencyPlaybookSection scope={scope} playbooks={playbooks} admin={admin} /> :
-        tab === "vip" ? <VipSection scope={scope} vips={vips} admin={admin} opened={open} /> :
-        tab === "kpi" ? <KpiScorecardSection scope={scope} kpis={kpis} admin={admin} /> :
-        tab === "qc" ? <LogisticsQcSection scope={scope} logs={qcLogs} admin={admin} /> :
-        <Progress scope={scope} detail={detail} admin={admin} opened={open} />
-      ) : <p role="alert" className="error">Event Hub belum dapat dimuat. Muat ulang halaman.</p>}
+        tab === "lapangan" ? (
+          <div className="event-field-stack">
+            <FieldZonesAndMobilizationSection
+              scope={scope}
+              zones={fieldZones}
+              waves={mobilizationWaves}
+              members={detail.members}
+              admin={admin}
+            />
+            <Stations scope={scope} detail={detail} admin={admin} opened={open} />
+          </div>
+        ) : tab === "tugas" ? (
+          <div className="event-field-stack">
+            <Progress scope={scope} detail={detail} admin={admin} opened={open} />
+            <VipSection scope={scope} vips={vips} admin={admin} opened={open} />
+          </div>
+        ) : tab === "kpi" ? (
+          <div className="event-field-stack">
+            <KpiScorecardSection scope={scope} kpis={kpis} admin={admin} />
+            <LogisticsQcSection scope={scope} logs={qcLogs} admin={admin} />
+          </div>
+        ) : (
+          <Rundown scope={scope} eventName={event.data.name} detail={detail} admin={admin} opened={open} />
+        )
+      ) : (
+        <p role="alert" className="error">Event Hub belum dapat dimuat. Muat ulang halaman.</p>
+      )}
     </main>
   );
 }

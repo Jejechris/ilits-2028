@@ -14,6 +14,7 @@ import {
 } from "@/modules/events/types";
 
 const DELAY_PRESETS = [-15, 0, 15, 30, 45, 60] as const;
+const JUKJUK_STORAGE_KEY = "ilits_jukjuk_division_v1";
 
 function localDateTime(value: string): string {
   return jakartaDateTime.format(new Date(`${value}:00+07:00`));
@@ -22,6 +23,10 @@ function localDateTime(value: string): string {
 function formatDelayLabel(minutes: number): string {
   if (minutes === 0) return "Normal";
   return `${minutes > 0 ? "+" : ""}${minutes} mnt`;
+}
+
+function isValidDivision(val: string | null): val is JukjukDivision {
+  return Boolean(val && (jukjukDivisions as readonly string[]).includes(val));
 }
 
 export function RundownBoard({
@@ -36,10 +41,25 @@ export function RundownBoard({
   editPanels: Record<string, ReactNode>;
 }) {
   const [delayMinutes, setDelayMinutes] = useState<number>(0);
+  const [showDelayTools, setShowDelayTools] = useState<boolean>(false);
   const [selectedDivision, setSelectedDivision] = useState<JukjukDivision | "ALL">("ALL");
   const [selectedRotation, setSelectedRotation] = useState<string>("ALL");
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
+
+  // Pulihkan filter divisi Jukjuk terakhir dari localStorage agar panitia lapangan tidak perlu memilih ulang
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(JUKJUK_STORAGE_KEY);
+      if (saved === "ALL") {
+        setSelectedDivision("ALL");
+      } else if (isValidDivision(saved)) {
+        setSelectedDivision(saved);
+      }
+    } catch {
+      // Abaikan jika storage tidak tersedia
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -49,6 +69,15 @@ export function RundownBoard({
       }
     };
   }, []);
+
+  function selectDivision(next: JukjukDivision | "ALL") {
+    setSelectedDivision(next);
+    try {
+      window.localStorage.setItem(JUKJUK_STORAGE_KEY, next);
+    } catch {
+      // Abaikan jika storage tidak tersedia
+    }
+  }
 
   const rotationGroups = useMemo(() => {
     const groups = new Set<string>();
@@ -140,9 +169,7 @@ export function RundownBoard({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => {
         setCopied(false);
         timerRef.current = null;
@@ -154,45 +181,32 @@ export function RundownBoard({
 
   return (
     <>
-      <div className="delay-bar" role="region" aria-label="Simulasi geser jadwal rundown dan filter Jukjuk">
-        <div className="delay-bar-head">
-          <div>
-            <strong>Simulasi geser rundown (WIB)</strong>
-            <p className="team-muted">Pratinjau cepat bila agenda di lapangan maju atau mundur tanpa mengubah jadwal resmi.</p>
-          </div>
-          <div className="delay-pills" role="group" aria-label="Preset pergeseran waktu">
-            {DELAY_PRESETS.map((minutes) => (
-              <button
-                key={minutes}
-                type="button"
-                className="delay-pill"
-                aria-pressed={delayMinutes === minutes}
-                onClick={() => {
-                  setDelayMinutes(minutes);
-                  setCopied(false);
-                  if (timerRef.current !== null) {
-                    window.clearTimeout(timerRef.current);
-                    timerRef.current = null;
-                  }
-                }}
-              >
-                {formatDelayLabel(minutes)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Filter Chip Tampilan Jukjuk per Divisi (Mode HP Lapangan) */}
+      <div className="delay-bar field-rundown-controls" role="region" aria-label="Filter Jukjuk per divisi dan simulasi geser jadwal">
+        {/* Bar Filter 1-Ketukan Jukjuk per Divisi (Tersimpan di perangkat) */}
         <div className="jukjuk-filter-strip">
-          <span className="jukjuk-filter-label">Tampilan Jukjuk per Divisi</span>
+          <div className="jukjuk-filter-head">
+            <span className="jukjuk-filter-label">Tampilan Jukjuk per Divisi</span>
+            <button
+              type="button"
+              className="secondary delay-toggle-btn"
+              aria-expanded={showDelayTools || delayMinutes !== 0}
+              onClick={() => setShowDelayTools((prev) => !prev)}
+            >
+              {delayMinutes !== 0
+                ? `Geser Jadwal (${formatDelayLabel(delayMinutes)})`
+                : showDelayTools
+                  ? "Tutup Simulasi Delay"
+                  : "Simulasi Delay WIB"}
+            </button>
+          </div>
           <div className="delay-pills" role="group" aria-label="Filter Jukjuk per divisi">
             <button
               type="button"
               className="jukjuk-chip"
               aria-pressed={selectedDivision === "ALL"}
-              onClick={() => setSelectedDivision("ALL")}
+              onClick={() => selectDivision("ALL")}
             >
-              Semua ({items.length})
+              Semua Divisi ({items.length})
             </button>
             {jukjukDivisions.map((div) => (
               <button
@@ -201,7 +215,7 @@ export function RundownBoard({
                 className="jukjuk-chip"
                 aria-pressed={selectedDivision === div}
                 title={jukjukDivisionLabels[div]}
-                onClick={() => setSelectedDivision(div)}
+                onClick={() => selectDivision(div)}
               >
                 {div} {divisionCounts[div] > 0 ? `(${divisionCounts[div]})` : ""}
               </button>
@@ -237,10 +251,39 @@ export function RundownBoard({
           </div>
         )}
 
+        {(showDelayTools || delayMinutes !== 0) && (
+          <div className="delay-bar-head delay-bar-panel">
+            <div>
+              <strong>Simulasi geser rundown (WIB)</strong>
+              <p className="team-muted">Pratinjau cepat bila agenda lapangan maju/mundur tanpa mengubah jadwal resmi.</p>
+            </div>
+            <div className="delay-pills" role="group" aria-label="Preset pergeseran waktu">
+              {DELAY_PRESETS.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  className="delay-pill"
+                  aria-pressed={delayMinutes === minutes}
+                  onClick={() => {
+                    setDelayMinutes(minutes);
+                    setCopied(false);
+                    if (timerRef.current !== null) {
+                      window.clearTimeout(timerRef.current);
+                      timerRef.current = null;
+                    }
+                  }}
+                >
+                  {formatDelayLabel(minutes)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {delayMinutes !== 0 && (
           <div className="delay-alert-strip" role="status">
             <span>
-              Pratinjau aktif: seluruh sesi digeser <strong>{formatDelayLabel(delayMinutes)}</strong> (belum tersimpan permanen).
+              Pratinjau aktif: jadwal digeser <strong>{formatDelayLabel(delayMinutes)}</strong>.
             </span>
             <div className="delay-alert-actions">
               <button type="button" className="secondary delay-action-btn" onClick={copyAlertSnippet}>
@@ -271,10 +314,16 @@ export function RundownBoard({
 
       {visibleItems.length === 0 ? (
         <div className="vip-empty-box">
-          <strong>Belum ada instruksi Jukjuk untuk filter ini</strong>
+          <strong>Belum ada instruksi Jukjuk untuk divisi ini</strong>
           <p className="team-muted">
-            Pilih &ldquo;Semua&rdquo; atau tambahkan instruksi divisi {selectedDivision !== "ALL" ? selectedDivision : ""} pada editor agenda rundown.
+            Pilih &ldquo;Semua Divisi&rdquo; untuk melihat seluruh agenda, atau tambahkan instruksi{" "}
+            {selectedDivision !== "ALL" ? selectedDivision : ""} lewat tombol Kelola Rundown.
           </p>
+          {selectedDivision !== "ALL" && (
+            <button type="button" className="secondary" onClick={() => selectDivision("ALL")}>
+              Tampilkan Semua Divisi ({items.length})
+            </button>
+          )}
         </div>
       ) : (
         <ol className="team-list event-list">
@@ -312,7 +361,7 @@ export function RundownBoard({
                         className="screen-cue-badge"
                         data-emphasis={selectedDivision === "LTE" || selectedDivision === "SCREEN" ? "true" : "false"}
                       >
-                        Layar LTE: {screenCueLabels[item.screen_cue_type]}
+                        Screen Cue: {screenCueLabels[item.screen_cue_type]}
                       </span>
                     )}
                   </div>

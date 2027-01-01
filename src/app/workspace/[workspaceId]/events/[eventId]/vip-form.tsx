@@ -14,9 +14,10 @@ function useVipSoftRefresh(attempt?: number, message?: string) {
   useEffect(() => {
     if (!message || attempt === undefined || lastRefreshed.current === attempt) return;
     lastRefreshed.current = attempt;
+    window.dispatchEvent(new CustomEvent("ilits:event-form-saved"));
     startTransition(() => {
       if (new URLSearchParams(window.location.search).has("open")) {
-        router.replace("?view=vip#event-vip");
+        router.replace("?view=tugas#event-vip");
       } else {
         router.refresh();
       }

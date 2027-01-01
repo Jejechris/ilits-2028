@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FormNotice } from "@/components/form-notice";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import {
   corridorSideLabels,
   corridorSides,
@@ -12,28 +13,15 @@ import {
   mobilizationTransportModes,
   planVariantLabels,
   planVariants,
-  playbookCategories,
-  playbookCategoryLabels,
-  playbookSeverities,
-  playbookSeverityLabels,
-  type ContingencyPlaybookItem,
   type EventScope,
   type FieldZoneItem,
   type MobilizationStatus,
   type MobilizationWaveItem,
   type PlanVariant,
-  type PlaybookCategory,
-  type PlaybookSeverity,
 } from "@/modules/events/types";
-import { saveFieldZone, saveMobilizationWave, savePlaybook } from "./actions";
+import { saveFieldZone, saveMobilizationWave } from "./actions";
 
-function ActivatePlanButton({
-  scope,
-  plan,
-}: {
-  scope: EventScope;
-  plan: PlanVariant;
-}) {
+function ActivatePlanButton({ scope, plan }: { scope: EventScope; plan: PlanVariant }) {
   const [state, action, pending] = useActionState(saveFieldZone.bind(null, scope), {});
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
@@ -62,11 +50,13 @@ function FieldZoneForm({
   members,
   item,
   submitLabel,
+  onSaved,
 }: {
   scope: EventScope;
   members: Array<{ id: string; label: string }>;
   item?: FieldZoneItem;
   submitLabel: string;
+  onSaved?: () => void;
 }) {
   const [state, action, pending] = useActionState(saveFieldZone.bind(null, scope), {});
   const router = useRouter();
@@ -77,8 +67,9 @@ function FieldZoneForm({
   useEffect(() => {
     if (!state.message || lastRefreshed.current === state.attempt) return;
     lastRefreshed.current = state.attempt;
+    onSaved?.();
     startTransition(() => router.refresh());
-  }, [state.message, state.attempt, router]);
+  }, [state.message, state.attempt, router, onSaved]);
 
   return (
     <form action={action} className="vip-inline-form">
@@ -148,7 +139,7 @@ function FieldZoneForm({
             id={`${id}-depts`}
             name="departments"
             defaultValue={state.values?.departments ?? (item?.departments ?? []).join(", ")}
-            placeholder="Teknik Informatika, Sistem Informasi, Teknologi Informasi"
+            placeholder="Teknik Informatika, Sistem Informasi"
           />
         </div>
       </div>
@@ -159,7 +150,7 @@ function FieldZoneForm({
           name="contingency_notes"
           maxLength={1000}
           defaultValue={state.values?.contingency_notes ?? item?.contingency_notes ?? ""}
-          placeholder="Mis. Plan B: simulasi Tinkercad / pemindahan ke TW3 jika lab hujan atau penuh."
+          placeholder="Mis. Plan B: simulasi Tinkercad / pindah TW3 jika hujan."
         />
       </div>
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
@@ -213,10 +204,12 @@ function MobilizationWaveForm({
   scope,
   item,
   submitLabel,
+  onSaved,
 }: {
   scope: EventScope;
   item?: MobilizationWaveItem;
   submitLabel: string;
+  onSaved?: () => void;
 }) {
   const [state, action, pending] = useActionState(saveMobilizationWave.bind(null, scope), {});
   const router = useRouter();
@@ -227,8 +220,9 @@ function MobilizationWaveForm({
   useEffect(() => {
     if (!state.message || lastRefreshed.current === state.attempt) return;
     lastRefreshed.current = state.attempt;
+    onSaved?.();
     startTransition(() => router.refresh());
-  }, [state.message, state.attempt, router]);
+  }, [state.message, state.attempt, router, onSaved]);
 
   return (
     <form action={action} className="vip-inline-form">
@@ -290,7 +284,7 @@ function MobilizationWaveForm({
             required
             maxLength={160}
             defaultValue={state.values?.origin_point ?? item?.origin_point ?? ""}
-            placeholder="Mis. Bundaran ITS / Tower 2"
+            placeholder="Bundaran ITS / Tower 2"
           />
         </div>
         <div className="team-field">
@@ -301,7 +295,6 @@ function MobilizationWaveForm({
             required
             maxLength={160}
             defaultValue={state.values?.destination_point ?? item?.destination_point ?? "Graha ITS / Final Show"}
-            placeholder="Graha ITS / Final Show"
           />
         </div>
         <div className="team-field">
@@ -334,7 +327,7 @@ function MobilizationWaveForm({
             name="scheduled_start"
             maxLength={32}
             defaultValue={state.values?.scheduled_start ?? item?.scheduled_start ?? ""}
-            placeholder="Mis. 14:30 WIB"
+            placeholder="14:30 WIB"
           />
         </div>
         <div className="team-field">
@@ -344,7 +337,7 @@ function MobilizationWaveForm({
             name="scheduled_end"
             maxLength={32}
             defaultValue={state.values?.scheduled_end ?? item?.scheduled_end ?? ""}
-            placeholder="Mis. 14:55 WIB"
+            placeholder="14:55 WIB"
           />
         </div>
         <div className="team-field">
@@ -366,112 +359,8 @@ function MobilizationWaveForm({
             name="field_notes"
             maxLength={500}
             defaultValue={state.values?.field_notes ?? item?.field_notes ?? ""}
-            placeholder="Mis. Prioritas koridor kanan untuk peserta dari Manyar"
           />
         </div>
-      </div>
-      <FormNotice error={state.error} message={state.message} revision={state.attempt} />
-      <button type="submit" className="primary" disabled={pending || refreshing}>
-        {pending ? "Menyimpan..." : submitLabel}
-      </button>
-    </form>
-  );
-}
-
-function PlaybookForm({
-  scope,
-  item,
-  submitLabel,
-}: {
-  scope: EventScope;
-  item?: ContingencyPlaybookItem;
-  submitLabel: string;
-}) {
-  const [state, action, pending] = useActionState(savePlaybook.bind(null, scope), {});
-  const router = useRouter();
-  const [refreshing, startTransition] = useTransition();
-  const lastRefreshed = useRef<number | undefined>(undefined);
-  const id = useId();
-
-  useEffect(() => {
-    if (!state.message || lastRefreshed.current === state.attempt) return;
-    lastRefreshed.current = state.attempt;
-    startTransition(() => router.refresh());
-  }, [state.message, state.attempt, router]);
-
-  return (
-    <form action={action} className="vip-inline-form">
-      <input type="hidden" name="action" value="SAVE" />
-      {item && <input type="hidden" name="id" value={item.id} />}
-      <div className="vip-inline-fields">
-        <div className="team-field">
-          <label htmlFor={`${id}-cat`}>Kategori Risiko</label>
-          <select
-            id={`${id}-cat`}
-            name="category"
-            defaultValue={state.values?.category ?? item?.category ?? "NARASUMBER"}
-          >
-            {playbookCategories.map((cat) => (
-              <option key={cat} value={cat}>{playbookCategoryLabels[cat]}</option>
-            ))}
-          </select>
-        </div>
-        <div className="team-field">
-          <label htmlFor={`${id}-sev`}>Tingkat Keparahan</label>
-          <select
-            id={`${id}-sev`}
-            name="severity"
-            defaultValue={state.values?.severity ?? item?.severity ?? "HIGH"}
-          >
-            {playbookSeverities.map((sev) => (
-              <option key={sev} value={sev}>{playbookSeverityLabels[sev]}</option>
-            ))}
-          </select>
-        </div>
-        <div className="team-field">
-          <label htmlFor={`${id}-owner`}>Divisi Eksekutor</label>
-          <input
-            id={`${id}-owner`}
-            name="owner_division"
-            required
-            maxLength={80}
-            defaultValue={state.values?.owner_division ?? item?.owner_division ?? ""}
-            placeholder="Mis. PR + HMD / CE + SFS / LTE + MEDIC"
-          />
-        </div>
-        <div className="team-field">
-          <label htmlFor={`${id}-esc`}>Jabatan Eskalasi (tanpa nomor HP)</label>
-          <input
-            id={`${id}-esc`}
-            name="escalation_contact_role"
-            maxLength={120}
-            defaultValue={state.values?.escalation_contact_role ?? item?.escalation_contact_role ?? ""}
-            placeholder="Mis. Koordinator Lapangan Central Event (HT Ch. 1)"
-          />
-        </div>
-      </div>
-      <div className="team-field">
-        <label htmlFor={`${id}-trigger`}>Skenario Pemicu (Worst-Case)</label>
-        <input
-          id={`${id}-trigger`}
-          name="trigger_scenario"
-          required
-          maxLength={240}
-          defaultValue={state.values?.trigger_scenario ?? item?.trigger_scenario ?? ""}
-          placeholder="Mis. Dosen ODL terlambat > 10 menit tanpa kabar"
-        />
-      </div>
-      <div className="team-field">
-        <label htmlFor={`${id}-steps`}>Langkah Mitigasi Berurutan</label>
-        <textarea
-          id={`${id}-steps`}
-          name="mitigation_steps"
-          rows={3}
-          required
-          maxLength={2000}
-          defaultValue={state.values?.mitigation_steps ?? item?.mitigation_steps ?? ""}
-          placeholder="1. LO menghubungi perwakilan HMD untuk aktivasi pembicara backup.&#10;2. MC mengisi ice-breaking & Pre-Test Wooclap 10 menit.&#10;3. Lapor Korlap di HT Ch. 1."
-        />
       </div>
       <FormNotice error={state.error} message={state.message} revision={state.attempt} />
       <button type="submit" className="primary" disabled={pending || refreshing}>
@@ -485,17 +374,14 @@ function DeleteFieldEntityButton({
   scope,
   id,
   kind,
+  onDeleted,
 }: {
   scope: EventScope;
   id: string;
-  kind: "zone" | "wave" | "playbook";
+  kind: "zone" | "wave";
+  onDeleted?: () => void;
 }) {
-  const fn =
-    kind === "zone"
-      ? saveFieldZone.bind(null, scope)
-      : kind === "wave"
-        ? saveMobilizationWave.bind(null, scope)
-        : savePlaybook.bind(null, scope);
+  const fn = kind === "zone" ? saveFieldZone.bind(null, scope) : saveMobilizationWave.bind(null, scope);
   const [state, action, pending] = useActionState(fn, {});
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
@@ -504,8 +390,9 @@ function DeleteFieldEntityButton({
   useEffect(() => {
     if (!state.message || lastRefreshed.current === state.attempt) return;
     lastRefreshed.current = state.attempt;
+    onDeleted?.();
     startTransition(() => router.refresh());
-  }, [state.message, state.attempt, router]);
+  }, [state.message, state.attempt, router, onDeleted]);
 
   return (
     <form action={action} className="inline-form">
@@ -540,6 +427,10 @@ export function FieldZonesAndMobilizationSection({
   const [selectedPlan, setSelectedPlan] = useState<PlanVariant | "ALL">(activePlan);
   const [corridorFilter, setCorridorFilter] = useState<string>("ALL");
 
+  // SlideOverDrawer state untuk tambah/ubah Zona & Gelombang Mobilisasi
+  const [zoneDrawer, setZoneDrawer] = useState<{ open: boolean; item?: FieldZoneItem }>({ open: false });
+  const [waveDrawer, setWaveDrawer] = useState<{ open: boolean; item?: MobilizationWaveItem }>({ open: false });
+
   const visibleZones = useMemo(() => {
     if (selectedPlan === "ALL") return zones;
     return zones.filter((z) => z.plan_variant === selectedPlan);
@@ -565,25 +456,28 @@ export function FieldZonesAndMobilizationSection({
       <section className="event-panel" aria-labelledby="zones-heading">
         <div className="event-panel-head">
           <div>
-            <h2 id="zones-heading">Plotting Wilayah Geografis &amp; Switch Plan A / Plan B</h2>
+            <h2 id="zones-heading">Wilayah Geografis &amp; Switch Plan A / Plan B</h2>
             <p className="team-muted">
-              Plan aktif saat ini: <strong>{planVariantLabels[activePlan]}</strong> · Otomatis tersinkron ke Mode Baca Offline.
+              Plan aktif: <strong>{planVariantLabels[activePlan]}</strong> · Otomatis tersinkron ke Mode Offline.
             </p>
           </div>
-          {admin && selectedPlan !== "ALL" && selectedPlan !== activePlan && (
-            <ActivatePlanButton scope={scope} plan={selectedPlan} />
-          )}
+          <div className="event-panel-actions">
+            {admin && selectedPlan !== "ALL" && selectedPlan !== activePlan && (
+              <ActivatePlanButton scope={scope} plan={selectedPlan} />
+            )}
+            {admin && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setZoneDrawer({ open: true })}
+              >
+                + Tambah Wilayah
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="jukjuk-filter-bar" role="group" aria-label="Pilih varian plan wilayah">
-          <button
-            type="button"
-            className="jukjuk-chip"
-            aria-pressed={selectedPlan === "ALL"}
-            onClick={() => setSelectedPlan("ALL")}
-          >
-            Semua Plan ({zones.length})
-          </button>
           {planVariants.map((variant) => {
             const count = zones.filter((z) => z.plan_variant === variant).length;
             return (
@@ -599,18 +493,19 @@ export function FieldZonesAndMobilizationSection({
               </button>
             );
           })}
+          <button
+            type="button"
+            className="jukjuk-chip"
+            aria-pressed={selectedPlan === "ALL"}
+            onClick={() => setSelectedPlan("ALL")}
+          >
+            Semua ({zones.length})
+          </button>
         </div>
-
-        {admin && (
-          <details className="event-disclosure">
-            <summary className="secondary">+ Tambah Wilayah / Varian Plan</summary>
-            <FieldZoneForm scope={scope} members={members} submitLabel="Simpan Zona Wilayah" />
-          </details>
-        )}
 
         {visibleZones.length === 0 ? (
           <p className="team-muted">
-            Belum ada plotting wilayah geografis pada varian plan ini. Tambahkan pembagian WILAYAH-1 s.d. WILAYAH-10 untuk Plan A dan Plan B.
+            Belum ada plotting wilayah geografis pada varian plan ini.
           </p>
         ) : (
           <ul className="field-zone-grid">
@@ -629,9 +524,7 @@ export function FieldZonesAndMobilizationSection({
                     <span className="field-plan-pill" data-plan={zone.plan_variant}>
                       {planVariantLabels[zone.plan_variant]}
                     </span>
-                    {zone.is_active_plan && (
-                      <span className="qc-status-pill">Aktif di Lapangan</span>
-                    )}
+                    {zone.is_active_plan && <span className="qc-status-pill">Aktif</span>}
                   </div>
                 </div>
 
@@ -652,10 +545,13 @@ export function FieldZonesAndMobilizationSection({
 
                 {admin && (
                   <div className="field-card-actions">
-                    <details className="event-disclosure">
-                      <summary className="plain-button">Ubah Zona</summary>
-                      <FieldZoneForm scope={scope} members={members} item={zone} submitLabel="Simpan Perubahan" />
-                    </details>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setZoneDrawer({ open: true, item: zone })}
+                    >
+                      Ubah Zona
+                    </button>
                     <DeleteFieldEntityButton scope={scope} id={zone.id} kind="zone" />
                   </div>
                 )}
@@ -669,11 +565,20 @@ export function FieldZonesAndMobilizationSection({
       <section className="event-panel" aria-labelledby="waves-heading">
         <div className="event-panel-head">
           <div>
-            <h2 id="waves-heading">Mobilization Wave Tracker — &ldquo;Jalur Gaza&rdquo; &amp; Armada Kerkil</h2>
+            <h2 id="waves-heading">Mobilisasi &ldquo;Jalur Gaza&rdquo; &amp; Armada Kerkil</h2>
             <p className="team-muted">
-              {arrivedWaves}/{waves.length} gelombang tiba · Total armada terjadwal: {totalKerkilUnits} unit Kerkil/Bus. Kru lapangan dapat memperbarui status keberangkatan langsung dari HP.
+              {arrivedWaves}/{waves.length} gelombang tiba · Total armada: {totalKerkilUnits} unit Kerkil/Bus.
             </p>
           </div>
+          {admin && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setWaveDrawer({ open: true })}
+            >
+              + Tambah Gelombang
+            </button>
+          )}
         </div>
 
         <div className="jukjuk-filter-bar" role="group" aria-label="Filter sisi koridor mobilisasi">
@@ -698,16 +603,9 @@ export function FieldZonesAndMobilizationSection({
           ))}
         </div>
 
-        {admin && (
-          <details className="event-disclosure">
-            <summary className="secondary">+ Tambah Gelombang Mobilisasi</summary>
-            <MobilizationWaveForm scope={scope} submitLabel="Simpan Gelombang" />
-          </details>
-        )}
-
         {visibleWaves.length === 0 ? (
           <p className="team-muted">
-            Belum ada gelombang mobilisasi pada koridor ini. Catat urutan gelombang, koridor kanan/kiri, rute asal → Graha ITS, serta armada Kerkil/Bus.
+            Belum ada gelombang mobilisasi pada koridor ini.
           </p>
         ) : (
           <ul className="field-wave-list">
@@ -749,10 +647,13 @@ export function FieldZonesAndMobilizationSection({
                   <WaveQuickStatusForm scope={scope} wave={wave} targetStatus="TERHAMBAT" label="Terhambat!" />
                   {admin && (
                     <>
-                      <details className="event-disclosure">
-                        <summary className="plain-button">Ubah</summary>
-                        <MobilizationWaveForm scope={scope} item={wave} submitLabel="Simpan Perubahan" />
-                      </details>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => setWaveDrawer({ open: true, item: wave })}
+                      >
+                        Ubah
+                      </button>
                       <DeleteFieldEntityButton scope={scope} id={wave.id} kind="wave" />
                     </>
                   )}
@@ -762,130 +663,37 @@ export function FieldZonesAndMobilizationSection({
           </ul>
         )}
       </section>
+
+      {/* SlideOverDrawer Zona Wilayah */}
+      <SlideOverDrawer
+        open={zoneDrawer.open}
+        onClose={() => setZoneDrawer({ open: false })}
+        kicker="Plotting Geografis · Plan A / B"
+        title={zoneDrawer.item ? `Ubah Wilayah ${zoneDrawer.item.zone_code}` : "Tambah Wilayah / Varian Plan"}
+      >
+        <FieldZoneForm
+          scope={scope}
+          members={members}
+          item={zoneDrawer.item}
+          submitLabel={zoneDrawer.item ? "Simpan Perubahan" : "Simpan Zona Wilayah"}
+          onSaved={() => setZoneDrawer({ open: false })}
+        />
+      </SlideOverDrawer>
+
+      {/* SlideOverDrawer Gelombang Mobilisasi */}
+      <SlideOverDrawer
+        open={waveDrawer.open}
+        onClose={() => setWaveDrawer({ open: false })}
+        kicker="Mobilisasi Jalur Gaza & Armada"
+        title={waveDrawer.item ? `Ubah Gelombang W${waveDrawer.item.wave_order}` : "Tambah Gelombang Mobilisasi"}
+      >
+        <MobilizationWaveForm
+          scope={scope}
+          item={waveDrawer.item}
+          submitLabel={waveDrawer.item ? "Simpan Perubahan" : "Simpan Gelombang"}
+          onSaved={() => setWaveDrawer({ open: false })}
+        />
+      </SlideOverDrawer>
     </div>
-  );
-}
-
-export function ContingencyPlaybookSection({
-  scope,
-  playbooks,
-  admin,
-}: {
-  scope: EventScope;
-  playbooks: ContingencyPlaybookItem[];
-  admin: boolean;
-}) {
-  const [categoryFilter, setCategoryFilter] = useState<PlaybookCategory | "ALL">("ALL");
-  const [severityFilter, setSeverityFilter] = useState<PlaybookSeverity | "ALL">("ALL");
-
-  const visible = useMemo(() => {
-    return playbooks.filter((item) => {
-      if (categoryFilter !== "ALL" && item.category !== categoryFilter) return false;
-      if (severityFilter !== "ALL" && item.severity !== severityFilter) return false;
-      return true;
-    });
-  }, [playbooks, categoryFilter, severityFilter]);
-
-  return (
-    <section className="event-panel" aria-labelledby="playbook-heading">
-      <div className="event-panel-head">
-        <div>
-          <h2 id="playbook-heading">Offline Contingency Playbook (Katalog Worst-Case Lapangan)</h2>
-          <p className="team-muted">
-            Panduan mitigasi cepat saat kondisi darurat Hari-H. Seluruh skenario di bawah ini otomatis tersimpan ke Mode Baca Offline (<code>/offline.html</code>) ketika halaman dibuka.
-          </p>
-        </div>
-        <span className="qc-status-pill">Siap Baca Offline ✓</span>
-      </div>
-
-      <div className="jukjuk-filter-bar" role="group" aria-label="Filter kategori playbook darurat">
-        <button
-          type="button"
-          className="jukjuk-chip"
-          aria-pressed={categoryFilter === "ALL"}
-          onClick={() => setCategoryFilter("ALL")}
-        >
-          Semua Kategori ({playbooks.length})
-        </button>
-        {playbookCategories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            className="jukjuk-chip"
-            aria-pressed={categoryFilter === cat}
-            onClick={() => setCategoryFilter(cat)}
-          >
-            {playbookCategoryLabels[cat]} ({playbooks.filter((p) => p.category === cat).length})
-          </button>
-        ))}
-      </div>
-
-      <div className="jukjuk-filter-bar" role="group" aria-label="Filter tingkat keparahan">
-        <button
-          type="button"
-          className="jukjuk-chip"
-          aria-pressed={severityFilter === "ALL"}
-          onClick={() => setSeverityFilter("ALL")}
-        >
-          Semua Tingkat
-        </button>
-        {playbookSeverities.map((sev) => (
-          <button
-            key={sev}
-            type="button"
-            className="jukjuk-chip"
-            aria-pressed={severityFilter === sev}
-            onClick={() => setSeverityFilter(sev)}
-          >
-            {playbookSeverityLabels[sev]}
-          </button>
-        ))}
-      </div>
-
-      {admin && (
-        <details className="event-disclosure">
-          <summary className="secondary">+ Tambah Skenario Darurat</summary>
-          <PlaybookForm scope={scope} submitLabel="Simpan Playbook" />
-        </details>
-      )}
-
-      {visible.length === 0 ? (
-        <p className="team-muted">
-          Belum ada katalog skenario darurat yang cocok. Catat protokol worst-case (dosen ODL terlambat, mobilisasi molor, hujan deras, atau medis) agar panitia lapangan bisa bertindak tanpa panik.
-        </p>
-      ) : (
-        <ul className="playbook-list">
-          {visible.map((item) => (
-            <li key={item.id} className="playbook-card" data-severity={item.severity}>
-              <div className="field-zone-head">
-                <div className="field-zone-badges">
-                  <span className="playbook-sev-pill" data-severity={item.severity}>
-                    {playbookSeverityLabels[item.severity]}
-                  </span>
-                  <span className="field-corridor-pill">{playbookCategoryLabels[item.category]}</span>
-                  <span className="field-dept-chip">PIC: {item.owner_division}</span>
-                </div>
-                {item.escalation_contact_role && (
-                  <span className="team-muted">Eskalasi: <strong>{item.escalation_contact_role}</strong></span>
-                )}
-              </div>
-
-              <h3 className="playbook-trigger">{item.trigger_scenario}</h3>
-              <p className="playbook-steps">{item.mitigation_steps}</p>
-
-              {admin && (
-                <div className="field-card-actions">
-                  <details className="event-disclosure">
-                    <summary className="plain-button">Ubah Playbook</summary>
-                    <PlaybookForm scope={scope} item={item} submitLabel="Simpan Perubahan" />
-                  </details>
-                  <DeleteFieldEntityButton scope={scope} id={item.id} kind="playbook" />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

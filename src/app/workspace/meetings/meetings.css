@@ -2083,3 +2083,185 @@
     animation: none;
   }
 }
+
+
+/* ==========================================================================
+   FASE 3 UX REFACTOR — QUICK CHECK-IN BAR, 3-TAB MEETINGS & DRAWERS
+   ========================================================================== */
+.meetings-quick-checkin-bar {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radius-xl);
+  border: 1px solid rgba(200, 83, 43, .3);
+  background: linear-gradient(180deg, #fffaf5 0%, #fffdfa 100%);
+  box-shadow: var(--elevation-sm), inset 0 1px 0 rgba(255, 253, 250, .95);
+}
+
+.meetings-quick-checkin-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+}
+
+.meetings-quick-checkin-copy {
+  display: grid;
+  gap: .1rem;
+}
+
+.meetings-quick-checkin-title {
+  font-family: var(--heading);
+  font-size: 1.02rem;
+  font-weight: 740;
+  color: var(--navy);
+}
+
+.meetings-quick-checkin-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.meetings-code-input-compact {
+  width: 8.5rem;
+  min-height: 2.75rem;
+  font-size: 1rem !important;
+  letter-spacing: .16em !important;
+  text-align: center;
+}
+
+.meetings-quick-note-input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+
+.meetings-quick-submit {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+
+.meetings-nav-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+}
+
+.meetings-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.meetings-nav-actions button {
+  min-height: 2.75rem;
+}
+
+.meetings-tab-pane {
+  display: grid;
+  gap: 1rem;
+}
+
+.meetings-sub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+}
+
+.meetings-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.meetings-pill-btn {
+  min-height: 2.5rem;
+  padding: .35rem .78rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 640;
+  cursor: pointer;
+  transition: background-color var(--motion-state), border-color var(--motion-state), color var(--motion-state), transform var(--motion-press);
+}
+
+.meetings-pill-btn:active {
+  transform: scale(.97);
+}
+
+.meetings-pill-active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fffdfa;
+}
+
+.meetings-cards-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .95rem;
+}
+
+.meetings-schedule-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 1.15rem 1.2rem;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--elevation-sm), inset 0 1px 0 rgba(255, 253, 250, .9);
+}
+
+.meetings-schedule-card[data-open="true"] {
+  border-color: rgba(15, 110, 86, .38);
+}
+
+.meetings-schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .45rem;
+  font-size: .84rem;
+  color: var(--muted);
+}
+
+.meetings-minutes-excerpt {
+  margin: 0;
+  font-size: .86rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.meetings-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding-top: .5rem;
+  border-top: 1px solid var(--line);
+}
+
+.meetings-card-actions button {
+  min-height: 2.75rem;
+}
+
+.meetings-drawer-body,
+.meetings-drawer-section {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
